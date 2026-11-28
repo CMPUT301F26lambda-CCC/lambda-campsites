@@ -1,0 +1,53 @@
+/*
+ * Purpose: Reads, posts and removes star ratings in Firestore for Flow 27.
+ * Outstanding issues: Admin campsite cleanup (#113) must also remove the
+ * ratings subcollection when a campsite is deleted.
+ * AI use: GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav Sethi write
+ * this Firestore rating repository, following the review repository; human
+ * review is pending.
+ */
+package com.lambda.campsite.model.repository
+
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
+import com.lambda.campsite.model.Rating
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.tasks.await
+
+/** Firestore version of [CampsiteRatingRepository], one document per entrant and campsite. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class FirestoreCampsiteRatingRepository(
+    private val auth: FirebaseAuth,
+    private val firestore: FirebaseFirestore,
+) : CampsiteRatingRepository {
+    private fun ratingCollection(campsiteId: String) =
+        firestore.collection("campsites").document(campsiteId).collection("ratings")
+
+    override fun ratings(campsiteId: String): Flow<List<Rating>> =
+        auth.signedInUserId().flatMapLatest {
+            ratingCollection(campsiteId).liveSnapshots().map { snapshot ->
+                snapshot.documents.mapNotNull { document ->
+                    RatingFields.fromMap(document.id, document.data.orEmpty())
+                }.sortedByDescending(Rating::ratedAt)
+            }
+        }
+
+    override suspend fun rate(campsiteId: String, reservationId: String, stars: Int) {
+        require(stars in RatingFields.MIN_STARS..RatingFields.MAX_STARS) {
+            "A rating has to be 1 to 5 stars."
+        }
+        val uid = auth.signedInUserId().first()
+        ratingCollection(campsiteId).document(uid)
+            .set(RatingFields.forRate(reservationId, stars)).await()
+    }
+
+    override suspend fun remove(campsiteId: String, raterId: String) {
+        // A write made before sign-in finishes would never be sent.
+        auth.signedInUserId().first()
+        ratingCollection(campsiteId).document(raterId).delete().await()
+    }
+}
