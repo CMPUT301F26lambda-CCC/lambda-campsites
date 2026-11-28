@@ -36,6 +36,8 @@ import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -120,6 +122,20 @@ class FirestoreProfileRepositoryTest {
         // Firestore gets as far as NOT_FOUND. Either way nothing is created.
         assertNotNull(error)
         assertEquals(Profile(deviceId = uid, name = "", email = ""), firstProfile { true })
+    }
+
+    @Test
+    fun deletingProfileStartsNewUserWithoutRecreatingOldDocument() {
+        val oldUid = uid
+        firstProfile { true }
+
+        runBlocking { withTimeout(TIMEOUT_MS) { repository.deleteCurrentProfile() } }
+        val newProfile = firstProfile { it.deviceId != oldUid }
+
+        assertNotEquals(oldUid, newProfile.deviceId)
+        assertEquals("", newProfile.name)
+        assertEquals(null, newProfile.policyVersionAgreed)
+        assertFalse(FirestoreEmulator.existsIgnoringRules("profiles/$oldUid"))
     }
 
     /** The first profile from [FirestoreProfileRepository.currentProfile] that matches [predicate]. */

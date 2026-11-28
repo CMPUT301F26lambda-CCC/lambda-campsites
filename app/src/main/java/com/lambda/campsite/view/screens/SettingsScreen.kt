@@ -4,15 +4,13 @@ This screen is connected to ProfileScreen.kt and allows users to turn
 notifications on or off. Users can also view the campsite policy at any
 time to review the policy they agreed to earlier on FirstLaunchScreen.kt.
 
-If users wish to delete their profile, they can select the Delete Profile
-option and proceed with the profile deletion. Once the profile is deleted,
-they will be redirected to LaunchScreen.kt.
+If users wish to delete their profile, they can confirm from the Delete
+Profile option. After deletion and a new anonymous sign-in, the app opens
+FirstLaunchScreen.kt.
 (US 01.10.01), (US 01.11.01) and (US 01.08.01).
 
 Outstanding Issues:
-1.Clicking on Delete Profile does not currently delete the user's profile
-from Firestore. The UI navigation is already implemented, so once the
-deletion is completed, the user will be redirected to LaunchScreen.kt.
+- Linked-data cleanup runs asynchronously after the profile document is deleted.
 
 */
 /*
@@ -74,6 +72,8 @@ import com.lambda.campsite.view.theme.Mint
  * @param onBack callback when the user clicks the back button.
  * @param saveFailed indicates whether saving the notification preference failed.
  * @param onDeleteProfile callback when the user confirms profile deletion.
+ * @param isDeleting whether the deletion request is still running.
+ * @param deleteFailed whether the last deletion request failed.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -84,6 +84,8 @@ fun SettingScreen(
     onBack: () -> Unit,
     saveFailed: Boolean = false,
     onDeleteProfile: () -> Unit = {},
+    isDeleting: Boolean = false,
+    deleteFailed: Boolean = false,
 ) {
     var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
     var showPolicy by rememberSaveable { mutableStateOf(false) }
@@ -100,7 +102,7 @@ fun SettingScreen(
                 .padding(horizontal = 4.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack) {
+            IconButton(onClick = onBack, enabled = !isDeleting) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Back",
@@ -132,6 +134,7 @@ fun SettingScreen(
                     // and send the new preference to the controller to save the change.
                     Switch(
                         checked = switchOn,
+                        enabled = !isDeleting,
                         onCheckedChange = { enabled ->
                             switchOn = enabled
                             onNotificationsChange(enabled)
@@ -148,7 +151,7 @@ fun SettingScreen(
                 },
             )
             SettingsRow(
-                modifier = Modifier.clickable { showPolicy = true },
+                modifier = Modifier.clickable(enabled = !isDeleting) { showPolicy = true },
                 icon = { Icon(Icons.Default.Info, null, tint = DeepGreen) },
                 title = stringResource(R.string.settings_policy),
                 subtitle = stringResource(R.string.settings_policy_desc),
@@ -159,7 +162,7 @@ fun SettingScreen(
             HorizontalDivider(color = DeepGreen.copy(alpha = 0.25f))
             SectionLabel(stringResource(R.string.settings_account))
             SettingsRow(
-                modifier = Modifier.clickable{ showDeleteDialog = true },
+                modifier = Modifier.clickable(enabled = !isDeleting) { showDeleteDialog = true },
                 icon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error) },
                 title = stringResource(R.string.settings_delete_profile),
                 subtitle = stringResource(R.string.settings_delete_profile_desc),
@@ -182,24 +185,37 @@ fun SettingScreen(
     }
     if (showDeleteDialog) {
         AlertDialog(
-            onDismissRequest = { showDeleteDialog = false },
+            onDismissRequest = { if (!isDeleting) showDeleteDialog = false },
             containerColor = Mint,
             icon = { Icon(Icons.Default.Delete, contentDescription = null, tint = DeepGreen) },
             title = { Text(stringResource(R.string.delete_dialog_title), color = DeepGreen) },
-            text = { Text(stringResource(R.string.delete_dialog_message), color = DeepGreen) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.delete_dialog_message), color = DeepGreen)
+                    if (deleteFailed) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            stringResource(R.string.delete_profile_failed),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            },
             dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) {
+                TextButton(onClick = { showDeleteDialog = false }, enabled = !isDeleting) {
                     Text(stringResource(R.string.cancel), color = DeepGreen)
                 }
             },
             confirmButton = {
                 TextButton(
-                    onClick = {
-                        showDeleteDialog = false
-                        onDeleteProfile()
-                    },
+                    onClick = onDeleteProfile,
+                    enabled = !isDeleting,
                 ) {
-                    Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
+                    if (isDeleting) {
+                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    } else {
+                        Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
+                    }
                 }
             },
         )

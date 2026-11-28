@@ -36,6 +36,7 @@ import com.lambda.campsite.LambdaApplication
 import com.lambda.campsite.model.Profile
 import com.lambda.campsite.model.Role
 import com.lambda.campsite.model.repository.ProfileRepository
+import com.lambda.campsite.model.repository.ProfileSignInException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -58,6 +59,9 @@ enum class ProfileError {
 
     /** The profile couldn't be loaded, for example because Firestore refused to send it. */
     LOAD_FAILED,
+
+    /** The confirmed profile deletion could not be completed. */
+    DELETE_FAILED,
 }
 
 /**
@@ -66,11 +70,13 @@ enum class ProfileError {
  * @property profile the signed-in profile, or `null` while it's still loading.
  * @property activeRole the role the app is being used as, which picks the nav bar.
  * @property error why the last action failed, or `null` if it worked.
+ * @property isDeleting whether the confirmed profile deletion is still running.
  */
 data class ProfileUiState(
     val profile: Profile? = null,
     val activeRole: Role = Role.ENTRANT,
     val error: ProfileError? = null,
+    val isDeleting: Boolean = false,
 )
 
 /**
@@ -101,7 +107,11 @@ class ProfileController(
                     _state.update { current ->
                         // If the active role was taken away, for example by an admin, go back to entrant.
                         val role = if (profile.hasRole(current.activeRole)) current.activeRole else Role.ENTRANT
-                        current.copy(profile = profile, activeRole = role)
+                        current.copy(
+                            profile = profile,
+                            activeRole = role,
+                            isDeleting = current.isDeleting && profile.deviceId == current.profile?.deviceId,
+                        )
                     }
                 }
         }
@@ -241,6 +251,27 @@ class ProfileController(
      */
     fun onEditProfileClosed() {
         _state.update { it.copy(error = null) }
+    }
+
+    /** Deletes the profile after confirmation (US 01.08.01). */
+    fun onDeleteProfile() {
+        if (_state.value.profile == null || _state.value.isDeleting) return
+        _state.update { it.copy(isDeleting = true, error = null) }
+        viewModelScope.launch {
+            try {
+                // The repository switches to a new anonymous user after the
+                // delete. Its empty profile opens FirstLaunchScreen.
+                repository.deleteCurrentProfile()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ProfileSignInException) {
+                _state.update {
+                    it.copy(profile = null, isDeleting = false, error = ProfileError.LOAD_FAILED)
+                }
+            } catch (e: Exception) {
+                _state.update { it.copy(isDeleting = false, error = ProfileError.DELETE_FAILED) }
+            }
+        }
     }
 
     /** Clears the error once the screen has shown it. */

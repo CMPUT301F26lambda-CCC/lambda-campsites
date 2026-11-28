@@ -193,4 +193,43 @@ class ProfileControllerTest {
             controller.state.value.error
         )
     }
+
+    @Test
+    fun `deleting a profile starts a new user profile`() {
+        val repository = FakeProfileRepository(entrant)
+        val controller = ProfileController(repository)
+
+        controller.onDeleteProfile()
+
+        assertEquals(1, repository.deleteCalls)
+        assertEquals("new-user", controller.state.value.profile?.deviceId)
+        assertNull(controller.state.value.profile?.policyVersionAgreed)
+        assertNull(controller.state.value.error)
+        assertTrue(!controller.state.value.isDeleting)
+    }
+
+    @Test
+    fun `a failed deletion keeps the current profile and shows an error`() {
+        val repository = FakeProfileRepository(entrant).apply { failDeletes = true }
+        val controller = ProfileController(repository)
+
+        controller.onDeleteProfile()
+
+        assertEquals(1, repository.deleteCalls)
+        assertEquals(entrant, controller.state.value.profile)
+        assertEquals(ProfileError.DELETE_FAILED, controller.state.value.error)
+        assertTrue(!controller.state.value.isDeleting)
+    }
+
+    @Test
+    fun `a new sign-in failure after deletion clears the old profile`() {
+        val repository = FakeProfileRepository(entrant).apply { failNewSignIn = true }
+        val controller = ProfileController(repository)
+
+        controller.onDeleteProfile()
+
+        assertEquals(1, repository.deleteCalls)
+        assertNull(controller.state.value.profile)
+        assertEquals(ProfileError.LOAD_FAILED, controller.state.value.error)
+    }
 }

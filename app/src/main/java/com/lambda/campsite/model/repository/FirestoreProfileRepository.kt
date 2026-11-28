@@ -8,9 +8,8 @@
  *   the push token is saved in the same moment, the create can wipe it.
  *   ProfileController.onPushTokenAvailable saves it again on every app
  *   start, which puts it back.
- * - Deleting a profile (US 01.08.01) has to sign the user out too, or
- *   currentProfile creates a new empty profile straight away. That story
- *   isn't built yet.
+ * - The linked-data cleanup runs in a Cloud Function after deletion, so it
+ *   may finish after the app has shown the new-user screen.
  *
  * AI use: Claude Opus 5.5 (Anthropic), used through Claude Code, helped write
  * this file in October 2026. It helped with the Kotlin code, the Flow and
@@ -32,6 +31,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.MetadataChanges
 import com.lambda.campsite.model.Profile
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -62,6 +62,10 @@ class FirestoreProfileRepository(
 
     private val profiles = firestore.collection(COLLECTION)
 
+    // Prevent the profile listener from recreating a document just deleted
+    // while Firebase Auth is switching to a new user.
+    @Volatile private var blockedProfileId: String? = null
+
     /**
      * Sends the profile once sign-in has finished and the profile has loaded,
      * then again every time it changes, on this phone or anywhere else, like
@@ -87,7 +91,7 @@ class FirestoreProfileRepository(
                     snapshot.exists() -> ProfileFields.fromMap(uid, snapshot.data.orEmpty())
                     // The phone's copy can be empty just because it hasn't loaded
                     // yet, so only create the profile when the server says so.
-                    !snapshot.metadata.isFromCache -> {
+                    !snapshot.metadata.isFromCache && blockedProfileId != uid -> {
                         save(Profile(deviceId = uid, name = "", email = ""))
                         null
                     }
@@ -131,6 +135,26 @@ class FirestoreProfileRepository(
     override suspend fun savePushToken(token: String) {
         val uid = auth.signedInUserId().first()
         profiles.document(uid).update(ProfileFields.PUSH_TOKEN, token).await()
+    }
+
+    /** Deletes the current profile before signing out, then signs in as a new user. */
+    override suspend fun deleteCurrentProfile() {
+        val uid = auth.signedInUserId().first()
+        blockedProfileId = uid
+        try {
+            profiles.document(uid).delete().await()
+        } catch (error: Exception) {
+            blockedProfileId = null
+            throw error
+        }
+        auth.signOut()
+        try {
+            auth.signInAnonymously().await()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            throw ProfileSignInException(error)
+        }
     }
 
     private companion object {

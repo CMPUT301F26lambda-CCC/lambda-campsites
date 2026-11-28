@@ -19,6 +19,9 @@ package com.lambda.campsite.model.repository
 import com.lambda.campsite.model.Profile
 import kotlinx.coroutines.flow.Flow
 
+/** The old profile is gone, but Firebase could not start the replacement session. */
+class ProfileSignInException(cause: Throwable) : Exception(cause)
+
 /**
  * Loads and saves the profile for this device.
  *
@@ -50,4 +53,13 @@ interface ProfileRepository {
      *   profile doesn't exist yet or the phone is offline.
      */
     suspend fun savePushToken(token: String)
+
+    /**
+     * Deletes this user's profile and starts a new anonymous session
+     * (US 01.08.01). The cleanup function removes linked data after the
+     * profile document is deleted.
+     *
+     * @throws Exception if the profile could not be deleted.
+     */
+    suspend fun deleteCurrentProfile()
 }

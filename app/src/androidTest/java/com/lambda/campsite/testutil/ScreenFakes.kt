@@ -122,4 +122,8 @@ class ScreenFakeProfile(
         // No lottery screen test changes a push token; check the profile's
         // test fakes for how a real fake would store it.
     }
+
+    override suspend fun deleteCurrentProfile() {
+        stored.value = Profile(deviceId = "new-user", name = "", email = "")
+    }
 }

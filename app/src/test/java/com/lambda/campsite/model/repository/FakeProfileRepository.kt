@@ -39,6 +39,16 @@ class FakeProfileRepository(initial: Profile) : ProfileRepository {
     /** Every token passed to [savePushToken], in order. */
     val savedPushTokens = mutableListOf<String>()
 
+    /** Number of profile deletions requested by the controller. */
+    var deleteCalls = 0
+        private set
+
+    /** When true, deletion fails without changing the stored profile. */
+    var failDeletes = false
+
+    /** When true, deletion works but starting the next anonymous user fails. */
+    var failNewSignIn = false
+
     /** When `true`, [save] and [savePushToken] throw as if the phone were offline. */
     var failSaves = false
 
@@ -60,6 +70,13 @@ class FakeProfileRepository(initial: Profile) : ProfileRepository {
         if (failSaves) throw IOException("Offline")
         savedPushTokens += token
         stored.value = stored.value.copy(pushToken = token)
+    }
+
+    override suspend fun deleteCurrentProfile() {
+        deleteCalls++
+        if (failDeletes) throw IOException("Offline")
+        if (failNewSignIn) throw ProfileSignInException(IOException("Sign-in failed"))
+        stored.value = Profile(deviceId = "new-user", name = "", email = "")
     }
 
     /** Changes the stored profile without a save, like an admin editing it elsewhere. */
