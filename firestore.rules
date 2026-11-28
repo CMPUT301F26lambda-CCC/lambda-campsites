@@ -5,10 +5,9 @@
 // hold, like who owns a campsite or which nights are free, is enforced here.
 //
 // Outstanding issues:
-// - Admins can remove campsite ratings. The rest of the admin access, like
-//   reading every campsite, removing reviews, browsing profiles and images,
-//   removing campsites and setting ownerBanned, comes with the admin stories
-//   (#113).
+// - Admins can read every campsite and remove its ratings and reviews. The
+//   rest of the admin access, like browsing profiles and images, removing
+//   campsites and setting ownerBanned, comes with the admin stories (#113).
 // - Cancelling and rejecting are allowed until the end of check-in day in
 //   UTC, a few hours past what the app allows, because the rules don't
 //   know the phone's time zone. The app stops them at local midnight.
@@ -47,8 +46,8 @@
 // Flow 17 (#192): GPT-6 (OpenAI), through Codex, assisted Sreeman Reddy with
 // the campsite review read/write rules. Human review is pending.
 // Flow 27 (#195, #196): GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav
-// Sethi add isAdmin() and the campsite rating rules, in November 2026. Human
-// review is pending.
+// Sethi add isAdmin(), the admins' campsite read, the campsite rating rules
+// and the admins' review removal, in November 2026. Human review is pending.
 rules_version = '2';
 
 service cloud.firestore {
@@ -333,8 +332,9 @@ service cloud.firestore {
             || resource.data.get('ownerBanned', false) == false);
     }
 
-    // Signed-in users can read published campsites, and owners can also read
-    // their own unpublished ones (US 02.03.01). Reading a campsite that doesn't
+    // Signed-in users can read published campsites, owners can also read
+    // their own unpublished ones, and admins can read every campsite
+    // (US 02.03.01, 03.09.01). Reading a campsite that doesn't
     // exist is allowed, so a QR code for a deleted campsite shows "not found"
     // instead of an error (US 01.12.01). Rules don't filter queries: a query
     // has to ask for published campsites or the user's own, or it's refused.
@@ -342,7 +342,8 @@ service cloud.firestore {
       allow read: if signedIn()
         && (resource == null
             || resource.data.published == true
-            || resource.data.ownerId == request.auth.uid);
+            || resource.data.ownerId == request.auth.uid
+            || isAdmin());
 
       // An owner lists a campsite as themselves, with no ratings yet and a
       // photo they uploaded, if any (US 02.01.01).
@@ -421,7 +422,8 @@ service cloud.firestore {
 
       // Every entrant may post one written review per campsite after a
       // completed reservation (US 01.13.02). Reposting replaces their own
-      // text; nobody can change another entrant's review.
+      // text; nobody but an admin can remove another entrant's review
+      // (US 03.10.01).
       match /reviews/{reviewerId} {
         allow read: if signedIn();
 
@@ -438,6 +440,11 @@ service cloud.firestore {
           && request.resource.data.text.size() <= 1000
           && request.resource.data.postedAt == request.time
           && completedStay(campsiteId, reviewerId, request.resource.data.reservationId);
+
+        // Only an admin removes a review that breaks the app's policy
+        // (US 03.10.01). It then disappears from every campsite details
+        // screen that shows reviews.
+        allow delete: if isAdmin();
       }
     }
 
