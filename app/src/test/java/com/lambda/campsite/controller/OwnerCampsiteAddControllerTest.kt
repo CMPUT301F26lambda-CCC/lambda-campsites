@@ -256,6 +256,42 @@ class OwnerCampsiteAddControllerTest {
     }
 
     @Test
+    fun `choosing only an opening date marks the season incomplete`() {
+        val controller = OwnerCampsiteAddController(FakeCampsiteRepository(), FakeProfileRepository(profile))
+
+        controller.onSeasonChange(LocalDate.of(2027, 5, 1), null)
+
+        val opened = controller.state.value.form
+        assertEquals(LocalDate.of(2027, 5, 1), opened.seasonStart)
+        assertNull(opened.seasonEnd)
+        assertEquals(CampsiteFormError.INCOMPLETE_SEASON, opened.seasonError)
+
+        controller.onSeasonChange(opened.seasonStart, LocalDate.of(2027, 10, 15))
+
+        val closed = controller.state.value.form
+        assertEquals(LocalDate.of(2027, 10, 15), closed.seasonEnd)
+        assertNull(closed.seasonError)
+    }
+
+    @Test
+    fun `a season close that is not after the opening blocks saving`() {
+        val repository = FakeCampsiteRepository()
+        val controller = OwnerCampsiteAddController(repository, FakeProfileRepository(profile))
+        fillValidDraft(controller)
+
+        controller.onSeasonChange(controller.state.value.form.seasonStart, LocalDate.of(2027, 4, 30))
+        var savedCampsite: Campsite? = null
+        controller.onSave { savedCampsite = it }
+
+        assertNull(savedCampsite)
+        assertTrue(repository.saved.isEmpty())
+        assertEquals(
+            CampsiteFormError.INVALID_SEASON_RANGE,
+            controller.state.value.form.seasonError,
+        )
+    }
+
+    @Test
     fun `tag addition and removal update draft state correctly`() {
         val repository = FakeCampsiteRepository()
         val controller = OwnerCampsiteAddController(repository, FakeProfileRepository(profile))
