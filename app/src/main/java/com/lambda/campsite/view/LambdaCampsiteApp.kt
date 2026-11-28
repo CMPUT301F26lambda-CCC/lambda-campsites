@@ -37,12 +37,19 @@
 // assisted me with entrant reservation list and detail navigation.
 // Flow 16 feature owner: Sreeman Reddy. GPT-6 (OpenAI), through Codex,
 // assisted me with the Home scan button and full-screen scanner route.
+// Flow 17 (#192): GPT-6 (OpenAI), through Codex, assisted Sreeman Reddy with
+// the entrant campsite review controller route. Human review is pending.
 // Follow-up #172: Lalith Valluru, 2026-11-04. OpenAI GPT-6 (OpenAI), through Codex,
 // assisted with edit guards, race handling and merge preservation. Human review pending.
 /*
 * Flow 14: Harmanjoth Kaur, November 2026. Claude Opus 5.5 (Anthropic), through
 * Claude Code, helped add the Settings, Edit Profile and First Launch routes
- */
+*
+*  Flow 18: Harmanjoth Kaur, November 2026. Claude Opus 5.5 (Anthropic), through
+* Claude Code, helped connect ProfilePhotoController to the Profile and Edit Profile
+* routes, to add, change and remove the photo (US 01.08.02).
+*
+*/
 package com.lambda.campsite.view
 
 import android.net.Uri
@@ -87,6 +94,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.lambda.campsite.R
 import com.lambda.campsite.controller.CampsiteQrCodeController
+import com.lambda.campsite.controller.CampsiteReviewController
 import com.lambda.campsite.controller.MapLocationController
 import com.lambda.campsite.controller.NewLotteryController
 import com.lambda.campsite.controller.OwnerCampsiteAddController
@@ -143,6 +151,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.IconButton
+import com.lambda.campsite.controller.ProfilePhotoController
 
 /** Entrant pushed routes retain Home selection and the selected campsite's parent state. */
 private const val ENTRANT_DETAILS_ROUTE = "entrant/home/details/{campsiteId}"
@@ -351,12 +360,19 @@ fun LambdaCampsiteApp(
                                     navController.navigate("entrant/home/details/${Uri.encode(campsiteId)}")
                                 })
                             }
-                            AppTab.PROFILE -> ProfileScreen(
-                                controller = profileController,
-                                onEditProfile = { navController.navigate(EDIT_PROFILE_ROUTE) },
-                                onSettings = { navController.navigate(SETTINGS_ROUTE) },
-                                onBack = { navController.navigateToTab(tabs.first()) },
-                            )
+                            AppTab.PROFILE -> {
+                                // Flow 18: the profile photo (US 01.08.02).
+                                val photoController: ProfilePhotoController =
+                                    viewModel(factory = ProfilePhotoController.Factory)
+                                val photo by photoController.state.collectAsStateWithLifecycle()
+                                ProfileScreen(
+                                    controller = profileController,
+                                    onEditProfile = { navController.navigate(EDIT_PROFILE_ROUTE) },
+                                    onSettings = { navController.navigate(SETTINGS_ROUTE) },
+                                    onBack = { navController.navigateToTab(tabs.first()) },
+                                    photoUrl = photo.photoUrl,
+                                )
+                            }
                             AppTab.ENTRANT_RESERVATIONS -> {
                                 val reservationsController: EntrantReservationsController =
                                     viewModel(factory = EntrantReservationsController.Factory)
@@ -459,9 +475,14 @@ fun LambdaCampsiteApp(
                         key = "entrant-lottery-$campsiteId",
                         factory = LotteryController.createFactory(campsiteId),
                     )
+                    val reviewController: CampsiteReviewController = viewModel(
+                        key = "entrant-reviews-$campsiteId",
+                        factory = CampsiteReviewController.createFactory(campsiteId),
+                    )
                     CampsiteScreen(campsiteController, lotteryController, onBack = { navController.popBackStack() },
                         onLotteryClick = { lotteryId -> navController.navigate(
-                            "entrant/home/details/${Uri.encode(campsiteId)}/lottery/${Uri.encode(lotteryId)}") })
+                            "entrant/home/details/${Uri.encode(campsiteId)}/lottery/${Uri.encode(lotteryId)}") },
+                        reviewController = reviewController)
                 }
 
                 composable(ENTRANT_LOTTERY_ROUTE, arguments = listOf(
@@ -742,11 +763,21 @@ fun LambdaCampsiteApp(
                 composable(EDIT_PROFILE_ROUTE) {
                     val profile = state.profile
                     if (profile != null) {
+                        // Flow 18: the profile photo (US 01.08.02).
+                        val photoController: ProfilePhotoController =
+                            viewModel(factory = ProfilePhotoController.Factory)
+                        val photo by photoController.state.collectAsStateWithLifecycle()
                         EditProfileScreen(
                             name = profile.name,
                             email = profile.email,
                             phone = profile.phone,
                             saveFailed = state.error == ProfileError.SAVE_FAILED,
+                            photoUrl = photo.photoUrl,
+                            photoSaving = photo.saving,
+                            photoFailed = photo.failed,
+                            onPhotoPicked = photoController::onPhotoPicked,
+                            hasPhoto = photo.hasPhoto,
+                            onRemovePhoto = photoController::onRemovePhoto,
                             onCancel = {
                                 profileController.onEditProfileClosed()
                                 navController.popBackStack()
