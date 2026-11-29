@@ -15,6 +15,9 @@
  * Flow 27 update: Raghav Sethi, November 2026. GLM 5.3 Flash (Z.ai), through
  * OpenCode, helped update the admin campsites tab's description; human review
  * is pending.
+ * Flow 24 update: Raghav Sethi, November 2026. GLM 5.3 Flash (Z.ai), through
+ * OpenCode, helped update the three admin browse tabs' descriptions
+ * (US 03.04, 03.05, 03.06); human review is pending.
  */
 package com.lambda.campsite.view
 
@@ -80,16 +83,19 @@ enum class AppTab(
     ),
     ADMIN_CAMPSITES(
         "admin/campsites", R.string.tab_campsites, Icons.Filled.Place,
-        "Browsing and removing campsites (US 03.01 and 03.04, Aarush). Ratings and " +
-            "reviews moderation (US 03.09 and 03.10, Raghav) is wired here.",
+        "Browsing campsites with name, owner and location (US 03.04, Raghav), leading " +
+            "to full details and ratings and reviews moderation (US 03.09 and 03.10, " +
+            "Raghav). Removing campsites (US 03.01, Aarush) is next.",
     ),
     ADMIN_PROFILES(
         "admin/profiles", R.string.tab_profiles, Icons.Filled.Person,
-        "Browsing and removing profiles and owners (US 03.02, 03.05 and 03.07, Aarush).",
+        "Browsing profiles with name and roles (US 03.05, Raghav), leading to full " +
+            "details. Removing profiles and owners (US 03.02 and 03.07, Aarush) is next.",
     ),
     ADMIN_IMAGES(
         "admin/images", R.string.tab_images, Icons.Filled.Face,
-        "Browsing and removing images (US 03.03 and 03.06, Aarush).",
+        "Browsing and removing images, with the campsite or profile using each " +
+            "(US 03.06, Raghav; removal US 03.03).",
     ),
     ADMIN_LOGS(
         "admin/logs", R.string.tab_logs, Icons.AutoMirrored.Filled.List,
