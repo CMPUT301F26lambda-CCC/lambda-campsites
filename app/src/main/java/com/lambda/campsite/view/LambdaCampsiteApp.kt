@@ -142,6 +142,9 @@ import com.lambda.campsite.view.screens.EntrantLotteryDetailsScreen
 import com.lambda.campsite.view.screens.ProfileScreen
 import com.lambda.campsite.view.screens.EntrantReservationsScreen
 import com.lambda.campsite.view.screens.EntrantReservationDetailsScreen
+import com.lambda.campsite.view.screens.ConversationScreen
+import com.lambda.campsite.view.screens.ConversationRouteState
+import com.lambda.campsite.controller.ConversationController
 import com.lambda.campsite.controller.WinnerBookingController
 import com.lambda.campsite.controller.WinnerOffersController
 import com.lambda.campsite.view.screens.WinnerBookingScreen
@@ -167,6 +170,7 @@ private const val ENTRANT_INBOX_ROUTE = "entrant/home/inbox"
 private const val WINNER_OFFERS_ROUTE = "entrant/reservations/wins"
 private const val ENTRANT_LOTTERY_ROUTE = "entrant/home/details/{campsiteId}/lottery/{lotteryId}"
 private const val ENTRANT_RESERVATION_DETAILS_ROUTE = "entrant/reservations/details/{reservationId}"
+private const val ENTRANT_CONVERSATION_ROUTE = "entrant/reservations/conversation/{reservationId}"
 private const val ENTRANT_SCAN_ROUTE = "entrant/home/scan"
 
 /** Owner campsite routes keep the Campsites tab selected. */
@@ -177,6 +181,7 @@ private const val OWNER_QR_ROUTE = "owner/campsites/qr/{campsiteId}"
 private const val OWNER_BOOKED_DATES_ROUTE = "owner/campsites/booked/{campsiteId}"
 private const val OWNER_HOME_BOOKED_DATES_ROUTE = "owner/home/booked"
 private const val OWNER_RESERVATIONS_ROUTE = "owner/home/reservations/{tab}"
+private const val OWNER_CONVERSATION_ROUTE = "owner/home/conversation/{reservationId}"
 
 /** The owner lotteries tab's screens: the wizard, a lottery's details and its results (US 02.04, 02.05). */
 private const val OWNER_LOTTERY_NEW_ROUTE = "owner/lotteries/new"
@@ -444,7 +449,8 @@ fun LambdaCampsiteApp(
                     val reservationsController: OwnerReservationsController = viewModel(
                         viewModelStoreOwner = homeEntry, factory = OwnerReservationsController.Factory)
                     OwnerReservationsScreen(reservationsController,
-                        onBack = { navController.popBackStack() }, initialTab = tab)
+                        onBack = { navController.popBackStack() }, initialTab = tab,
+                        onMessage = { id -> navController.navigate("owner/home/conversation/${Uri.encode(id)}") })
                 }
 
                 composable(ENTRANT_RESERVATION_DETAILS_ROUTE,
@@ -459,7 +465,56 @@ fun LambdaCampsiteApp(
                         viewModel(key = "reservation-site-$id", factory = CampsiteController.createFactory(id))
                     }
                     EntrantReservationDetailsScreen(reservationId, reservationsController,
-                        campsiteController, onBack = { navController.popBackStack() })
+                        campsiteController, onBack = { navController.popBackStack() },
+                        onMessage = { navController.navigate("entrant/reservations/conversation/${Uri.encode(reservationId)}") })
+                }
+
+                composable(OWNER_CONVERSATION_ROUTE,
+                    arguments = listOf(navArgument("reservationId") { type = NavType.StringType })) { entry ->
+                    val id = requireNotNull(entry.arguments?.getString("reservationId"))
+                    val parent = navController.getBackStackEntry(AppTab.OWNER_HOME.route)
+                    val reservationsController: OwnerReservationsController = viewModel(
+                        viewModelStoreOwner = parent, factory = OwnerReservationsController.Factory)
+                    val reservations by reservationsController.state.collectAsStateWithLifecycle()
+                    val reservation = reservations.reservations.firstOrNull { it.id == id }
+                    val viewerId = state.profile?.deviceId
+                    if (reservation != null && viewerId != null && viewerId == reservation.ownerId) {
+                        val chat: ConversationController = viewModel(factory = ConversationController.createFactory(id))
+                        ConversationScreen(reservation, viewerId,
+                            state.profile?.name?.takeIf { it.isNotBlank() }
+                                ?: stringResource(R.string.flow20_owner_fallback),
+                            chat, onBack = { navController.popBackStack() })
+                    } else {
+                        ConversationRouteState(reservations.isLoading || state.profile == null,
+                            reservations.loadFailed, reservationsController::onRetry,
+                            onBack = { navController.popBackStack() })
+                    }
+                }
+
+                composable(ENTRANT_CONVERSATION_ROUTE,
+                    arguments = listOf(navArgument("reservationId") { type = NavType.StringType })) { entry ->
+                    val id = requireNotNull(entry.arguments?.getString("reservationId"))
+                    val parent = navController.getBackStackEntry(AppTab.ENTRANT_RESERVATIONS.route)
+                    val reservationsController: EntrantReservationsController = viewModel(
+                        viewModelStoreOwner = parent, factory = EntrantReservationsController.Factory)
+                    val reservations by reservationsController.state.collectAsStateWithLifecycle()
+                    val reservation = reservations.reservation(id)
+                    val viewerId = state.profile?.deviceId
+                    if (reservation != null && viewerId != null && viewerId == reservation.guestId) {
+                        val campsiteController: CampsiteController = viewModel(
+                            key = "conversation-site-${reservation.campsiteId}",
+                            factory = CampsiteController.createFactory(reservation.campsiteId))
+                        val campsite by campsiteController.state.collectAsStateWithLifecycle()
+                        val ownerName = campsite.campsite?.ownerName?.takeIf { it.isNotBlank() }
+                            ?: reservation.campsiteName
+                        val chat: ConversationController = viewModel(factory = ConversationController.createFactory(id))
+                        ConversationScreen(reservation, viewerId, ownerName, chat,
+                            onBack = { navController.popBackStack() })
+                    } else {
+                        ConversationRouteState(reservations.isLoading || state.profile == null,
+                            reservations.loadFailed, reservationsController::onRetry,
+                            onBack = { navController.popBackStack() })
+                    }
                 }
 
                 composable(ENTRANT_SCAN_ROUTE) {
