@@ -143,6 +143,8 @@ fun EntrantReservationDetailsScreen(
             }
             exportInProgress = false
             pendingCsv = null
+            // A successful retry replaces the previous error instead of waiting behind it.
+            snackbar.currentSnackbarData?.dismiss()
             snackbar.showSnackbar(message)
         } else {
             exportInProgress = false
