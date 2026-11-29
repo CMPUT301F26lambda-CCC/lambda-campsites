@@ -49,6 +49,8 @@
 * Claude Code, helped connect ProfilePhotoController to the Profile and Edit Profile
 * routes, to add, change and remove the photo (US 01.08.02).
 *
+* Flow 26: Harmanjoth Kaur, November 2026. Claude Opus 5.5 (Anthropic), through
+* Claude Code, helped connect the admin Logs tab (US 03.08.01).
 */
 package com.lambda.campsite.view
 
@@ -152,6 +154,7 @@ import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.IconButton
 import com.lambda.campsite.controller.ProfilePhotoController
+import com.lambda.campsite.view.screens.AdminLogsTab
 
 /** Entrant pushed routes retain Home selection and the selected campsite's parent state. */
 private const val ENTRANT_DETAILS_ROUTE = "entrant/home/details/{campsiteId}"
@@ -280,7 +283,8 @@ fun LambdaCampsiteApp(
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
-                if (state.activeRole == Role.ADMIN && currentRoute in AppTab.forRole(Role.ADMIN).map { it.route }) {
+                if (state.activeRole == Role.ADMIN && currentRoute in AppTab.forRole(Role.ADMIN).map { it.route } &&
+                    currentRoute != AppTab.ADMIN_LOGS.route) {
                     TopAppBar(
                         title = { Text(stringResource(R.string.app_name)) },
                         actions = {
@@ -391,6 +395,10 @@ fun LambdaCampsiteApp(
                             }
                             AppTab.OWNER_CAMPSITES -> OwnerCampsitesList(navController)
                             AppTab.OWNER_LOTTERIES -> OwnerLotteriesList(navController)
+                            AppTab.ADMIN_LOGS -> AdminLogsTab(
+                            adminName = state.profile?.name.orEmpty(),
+                            onOpenProfile = { navController.navigateToTab(AppTab.PROFILE) },
+                                )
                             else -> PlaceholderScreen(tab)
                         }
                     }
