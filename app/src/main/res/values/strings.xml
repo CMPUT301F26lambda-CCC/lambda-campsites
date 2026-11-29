@@ -462,6 +462,7 @@
     <string name="settings_delete_profile_desc">Permanently remove your profile from this phone</string>
     <string name="delete_dialog_title">Delete your profile?</string>
     <string name="delete_dialog_message">This permanently deletes your name, contact details and profile picture, and removes you from any waiting lists you\'ve joined. This can\'t be undone.</string>
+    <string name="delete_profile_failed">Could not delete your profile. Check your connection and try again.</string>
     <string name="delete">Delete</string>
     <string name="cancel">Cancel</string>
     <!-- Owner waiting-list flow (US 02.09.01). -->
@@ -587,6 +588,9 @@
     <string name="admin_moderation_rating_removed">Rating removed.</string>
     <string name="admin_moderation_review_removed">Review removed.</string>
     <string name="admin_moderation_removing">Removing…</string>
+    <string name="reservation_csv_download">Download reservation CSV</string>
+    <string name="reservation_csv_saved">Reservation CSV saved.</string>
+    <string name="reservation_csv_failed">Could not save the CSV. Tap Download again to retry.</string>
     <string name="admin_remove_campsite_button">Remove campsite</string>
     <string name="admin_remove_confirm_title">Remove this campsite?</string>
     <string name="admin_remove_confirm_body">This deletes %1$s. Entrants and the owner will be notified.</string>

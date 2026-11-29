@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.test.platform.app.InstrumentationRegistry
 import com.google.firebase.Firebase
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.auth
@@ -102,7 +103,8 @@ class OwnerReservationsFirebaseTest {
 
     @Test fun ownerSeesScopedListsAndCalendarUpdatesAfterCancellation() {
         lateinit var profile: ProfileController
-        compose.runOnUiThread { profile = ProfileController(FirestoreProfileRepository(Firebase.auth, Firebase.firestore)) }
+        compose.runOnUiThread { profile = ProfileController(FirestoreProfileRepository(Firebase.auth, Firebase.firestore,
+            InstrumentationRegistry.getInstrumentation().targetContext)) }
         compose.waitUntil(15_000) { profile.state.value.profile?.deviceId == ownerId }
         compose.runOnUiThread { profile.onSwitchRole(Role.OWNER) }
         compose.setContent { LambdaCampsiteTheme { LambdaCampsiteApp(profile) } }

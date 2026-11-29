@@ -79,7 +79,8 @@ class OwnerWaitingListFirebaseTest {
 
     @Test fun ownerNavigatesSelectsSeesLiveOrderedEntriesAndReturnsHome() {
         lateinit var profile: ProfileController
-        compose.runOnUiThread { profile = ProfileController(FirestoreProfileRepository(Firebase.auth, Firebase.firestore)) }
+        compose.runOnUiThread { profile = ProfileController(FirestoreProfileRepository(Firebase.auth, Firebase.firestore,
+            InstrumentationRegistry.getInstrumentation().targetContext)) }
         compose.waitUntil(15000) { profile.state.value.profile?.deviceId == uid }
         compose.runOnUiThread { profile.onSwitchRole(Role.OWNER) }
         compose.setContent { LambdaCampsiteTheme { LambdaCampsiteApp(profile) } }

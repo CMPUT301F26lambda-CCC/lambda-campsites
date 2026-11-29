@@ -36,12 +36,12 @@ import com.lambda.campsite.LambdaApplication
 import com.lambda.campsite.model.Profile
 import com.lambda.campsite.model.Role
 import com.lambda.campsite.model.repository.ProfileRepository
+import com.lambda.campsite.model.repository.ProfileSignInException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -58,6 +58,9 @@ enum class ProfileError {
 
     /** The profile couldn't be loaded, for example because Firestore refused to send it. */
     LOAD_FAILED,
+
+    /** The confirmed profile deletion could not be completed. */
+    DELETE_FAILED,
 }
 
 /**
@@ -66,11 +69,13 @@ enum class ProfileError {
  * @property profile the signed-in profile, or `null` while it's still loading.
  * @property activeRole the role the app is being used as, which picks the nav bar.
  * @property error why the last action failed, or `null` if it worked.
+ * @property isDeleting whether the confirmed profile deletion is still running.
  */
 data class ProfileUiState(
     val profile: Profile? = null,
     val activeRole: Role = Role.ENTRANT,
     val error: ProfileError? = null,
+    val isDeleting: Boolean = false,
 )
 
 /**
@@ -88,12 +93,21 @@ class ProfileController(
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ProfileUiState())
+    private var tokenForProfile: Pair<String, String>? = null
 
     /** The current state. Screens read it with `collectAsStateWithLifecycle()`. */
     val state: StateFlow<ProfileUiState> = _state.asStateFlow()
 
     init {
         viewModelScope.launch {
+            try {
+                repository.resumePendingDeletion()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(error = ProfileError.LOAD_FAILED) }
+                return@launch
+            }
             repository.currentProfile()
                 // Without this, a loading error would crash the app.
                 .catch { _state.update { it.copy(error = ProfileError.LOAD_FAILED) } }
@@ -101,7 +115,11 @@ class ProfileController(
                     _state.update { current ->
                         // If the active role was taken away, for example by an admin, go back to entrant.
                         val role = if (profile.hasRole(current.activeRole)) current.activeRole else Role.ENTRANT
-                        current.copy(profile = profile, activeRole = role)
+                        current.copy(
+                            profile = profile,
+                            activeRole = role,
+                            isDeleting = current.isDeleting && profile.deviceId == current.profile?.deviceId,
+                        )
                     }
                 }
         }
@@ -145,14 +163,18 @@ class ProfileController(
      * starts, so a token `FcmTokenService` couldn't save, or one the first
      * launch's profile create wiped, is put back.
      *
-     * A failed save shows no error, since the user didn't ask for it. The
-     * next start tries again.
+     * MainActivity calls this whenever the profile UID changes. A failed save
+     * shows no error, since the user didn't ask for it; the next app start
+     * or a missing-token profile update tries again.
      */
-    fun onPushTokenAvailable(token: String) {
+    fun onPushTokenAvailable(token: String, expectedUid: String? = null) {
+        val profile = _state.value.profile ?: return
+        if (_state.value.isDeleting || (expectedUid != null && expectedUid != profile.deviceId)) return
+        tokenForProfile = profile.deviceId to token
+        if (profile.pushToken == token) return
         viewModelScope.launch {
             try {
-                val profile = repository.currentProfile().first()
-                if (profile.pushToken != token) repository.savePushToken(token)
+                repository.savePushToken(token)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -176,7 +198,12 @@ class ProfileController(
                 repository.save(
                     profile.copy(
                         name = name.trim(),
-                        policyVersionAgreed = 1
+                        policyVersionAgreed = 1,
+                        // A token update can still be in flight while the
+                        // user finishes onboarding. Keep that token in the
+                        // whole-document profile save.
+                        pushToken = profile.pushToken ?: tokenForProfile
+                            ?.takeIf { it.first == profile.deviceId }?.second,
                     )
                 )
                 _state.update { it.copy(error = null) }
@@ -241,6 +268,27 @@ class ProfileController(
      */
     fun onEditProfileClosed() {
         _state.update { it.copy(error = null) }
+    }
+
+    /** Deletes the profile after confirmation (US 01.08.01). */
+    fun onDeleteProfile() {
+        if (_state.value.profile == null || _state.value.isDeleting) return
+        _state.update { it.copy(isDeleting = true, error = null) }
+        viewModelScope.launch {
+            try {
+                // The repository switches to a new anonymous user after the
+                // delete. Its empty profile opens FirstLaunchScreen.
+                repository.deleteCurrentProfile()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ProfileSignInException) {
+                _state.update {
+                    it.copy(profile = null, isDeleting = false, error = ProfileError.LOAD_FAILED)
+                }
+            } catch (e: Exception) {
+                _state.update { it.copy(isDeleting = false, error = ProfileError.DELETE_FAILED) }
+            }
+        }
     }
 
     /** Clears the error once the screen has shown it. */

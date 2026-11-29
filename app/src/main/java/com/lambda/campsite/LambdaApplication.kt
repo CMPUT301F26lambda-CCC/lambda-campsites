@@ -39,7 +39,7 @@ class LambdaApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        container = AppContainer()
+        container = AppContainer(this)
         createNotificationChannel()
         signInIfNeeded()
     }

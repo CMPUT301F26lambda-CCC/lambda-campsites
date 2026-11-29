@@ -1,5 +1,8 @@
 # Lambda Campsite architecture
 
+> Flow 21 (#201, #56): GPT-6 (OpenAI), through Codex, assisted Lalith Valluru
+> with the reservation-confirmation trigger description below.
+
 Sashreek and Sreeman · original architecture updated November 1, 2026
 
 Flow 11 update: Sreeman Reddy · last updated 2026-11-03.
@@ -173,6 +176,8 @@ A few conventions keep the data consistent:
 | Function | Runs when | What it does |
 |---|---|---|
 | `drawLotteries` | Every 5 minutes, on a schedule | Finds open lotteries whose registration has closed. For each one, a transaction picks the winners at random, marks everyone else NOT_SELECTED, sets the lottery to DRAWN and writes the WIN and LOSE notifications. The transaction checks the status first, so a lottery is never drawn twice. |
+| `notify_confirmed_reservation` | A reservation document is created | For a confirmed booking, creates one `RESERVATION_CONFIRMED` inbox receipt containing the campsite, ISO stay dates, short number and full reservation ID (#201, #56). Uses the booking event snapshot and a deterministic notification ID; the shared notice writer retries transient errors. Existing `sendPush` respects the guest's push preference. |
+| `recover_reservation_confirmations` | Every five minutes | Recovers missing confirmation receipts only for reservations whose server `createdAt` is at or after the fixed `confirmationRecovery/config.startedAt` rollout boundary, including eligible bookings cancelled or rejected after their original trigger failed. Run `python functions/enable_confirmation_recovery.py --project PROJECT_ID` before deploying either confirmation function; it sets server time once and preserves it on reruns. Missing configuration fails closed instead of backfilling historical bookings. Processes at most 200 reservations per run using a server-only cursor in `confirmationRecovery/state`, and cycles back to the start after reaching the end. Failed pages retain their previous cursor; existing notices and their read flags are preserved. |
 | `sendPush` | A notification or message document is created | Reads the recipient's `pushToken` and `notificationsOn`. If notifications are on, it sends the push through FCM. The in-app copy exists either way, which is what 01.10.01 needs. |
 | `owner_waiting_list_contacts` | Authenticated callable request | Checks active owner, lottery ownership and current entry membership on every call; returns only name/email/phone projections for requested registrations (US 02.09.01). It uses the standard deployed Firestore client; emulator tests configure the emulator separately. |
 | `updateRatingStats` | A rating is written, changed or deleted | Recomputes `ratingCount` and `ratingSum` on the campsite from its ratings subcollection, in a transaction. A rating an admin removes (03.09.01) stops counting toward the average, and a repeated trigger finds the totals already right and writes nothing. |

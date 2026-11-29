@@ -63,6 +63,23 @@ object FirestoreEmulator {
         send("DELETE", "$baseUrl/v1/projects/$projectId/databases/(default)/documents/$path")
     }
 
+    /** Returns whether a document exists, bypassing rules for test assertions. */
+    fun existsIgnoringRules(path: String): Boolean {
+        val url = "$baseUrl/v1/projects/$projectId/databases/(default)/documents/$path"
+        val connection = URL(url).openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "GET"
+            connection.setRequestProperty("Authorization", "Bearer owner")
+            return when (connection.responseCode) {
+                200 -> true
+                404 -> false
+                else -> error("The Firestore emulator refused GET $url: ${connection.responseCode}")
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     private fun encodeFields(fields: Map<String, Any?>): JSONObject =
         JSONObject().apply { fields.forEach { (key, value) -> put(key, encode(value)) } }
 

@@ -46,7 +46,8 @@ class OwnerDrawFirebaseTest {
             LocalDate.now().plusMonths(1),LocalDate.now().plusMonths(2),numberOfWinners=1,entryCount=2)
         FirestoreEmulator.setIgnoringRules("lotteries/${lottery.id}",LotteryFields.toMap(lottery)+("entryCount" to 2))
         for(id in listOf("demo-a","demo-b")) FirestoreEmulator.setIgnoringRules("lotteries/${lottery.id}/entries/$id",LotteryEntryFields.toMap(LotteryEntry(lottery.id,id,Timestamp(1,0))))
-        val profile=ProfileController(FirestoreProfileRepository(Firebase.auth,Firebase.firestore))
+        val profile=ProfileController(FirestoreProfileRepository(Firebase.auth,Firebase.firestore,
+            InstrumentationRegistry.getInstrumentation().targetContext))
         compose.setContent{LambdaCampsiteTheme{LambdaCampsiteApp(profile)}}
         compose.waitUntil(15_000){profile.state.value.profile!=null}
         compose.runOnIdle{profile.onSwitchRole(Role.OWNER)}
