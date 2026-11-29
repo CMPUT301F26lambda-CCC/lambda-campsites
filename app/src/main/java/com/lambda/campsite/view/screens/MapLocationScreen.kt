@@ -14,8 +14,8 @@
  * Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
  * Sashreek Addanki replace the drawn map with a real Google map: tapping it
  * moves the pin, searching looks up addresses, and picking a result moves
- * the map there (US 02.01.02), on November 29, 2026. Sashreek Addanki
- * reviewed it.
+ * the map there (US 02.01.02), and wait for the map to load before moving
+ * it, on November 29, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -82,6 +82,9 @@ import com.google.maps.android.compose.rememberUpdatedMarkerState
 import com.lambda.campsite.R
 import com.lambda.campsite.controller.MapLocationController
 import com.lambda.campsite.view.theme.StatusBarIconStyle
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 
 /** How far in the picker starts and zooms to a picked place: a town and the roads around it. */
 private const val PICKER_ZOOM = 10f
@@ -110,10 +113,12 @@ fun MapLocationScreen(
     val cameraPositionState = rememberCameraPositionState {
         position = CameraPosition.fromLatLngZoom(LatLng(state.latitude, state.longitude), PICKER_ZOOM)
     }
+    // The camera can only move once Google Maps has started.
+    var mapLoaded by remember { mutableStateOf(false) }
     // Picking a search result moves the map to it. Tapping doesn't, since the
     // owner is already looking at that spot.
-    LaunchedEffect(state.cameraMoves) {
-        if (state.cameraMoves > 0) {
+    LaunchedEffect(state.cameraMoves, mapLoaded) {
+        if (mapLoaded && state.cameraMoves > 0) {
             cameraPositionState.animate(
                 CameraUpdateFactory.newLatLngZoom(LatLng(state.latitude, state.longitude), PICKER_ZOOM))
         }
@@ -161,6 +166,7 @@ fun MapLocationScreen(
                 // the bottom card.
                 contentPadding = PaddingValues(top = 88.dp, bottom = 200.dp),
                 onMapClick = { point -> controller.onMapTapped(point.latitude, point.longitude) },
+                onMapLoaded = { mapLoaded = true },
             ) {
                 Marker(
                     state = rememberUpdatedMarkerState(position = LatLng(state.latitude, state.longitude)),
