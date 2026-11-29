@@ -13,6 +13,10 @@
  * Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
  * Sashreek Addanki add savePushToken, on November 1, 2026. Sashreek Addanki
  * reviewed it.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
+ * Sashreek Addanki add allProfiles and otherProfiles, on November 28, 2026.
+ * Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.model.repository
 
@@ -20,6 +24,7 @@ import com.lambda.campsite.model.Profile
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 
@@ -42,12 +47,20 @@ class FakeProfileRepository(initial: Profile) : ProfileRepository {
     /** When `true`, [save] and [savePushToken] throw as if the phone were offline. */
     var failSaves = false
 
-    /** When `true`, [currentProfile] fails as if Firestore refused to send the profile. */
+    /** When `true`, [currentProfile] and [allProfiles] fail as if Firestore refused to send them. */
     var failLoads = false
+
+    /** Everyone else's profiles, which [allProfiles] lists along with this device's. */
+    val otherProfiles = MutableStateFlow<List<Profile>>(emptyList())
 
     override fun currentProfile(): Flow<Profile> = flow {
         if (failLoads) throw IOException("Can't load")
         emitAll(stored)
+    }
+
+    override fun allProfiles(): Flow<List<Profile>> = flow {
+        if (failLoads) throw IOException("Can't load")
+        emitAll(combine(stored, otherProfiles) { mine, others -> (others + mine).sortedBy { it.name.lowercase() } })
     }
 
     override suspend fun save(profile: Profile) {

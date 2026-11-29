@@ -11,8 +11,9 @@
  * this file on November 27, 2026, following the admin rules in
  * firestore.rules. It helped with the test cases, the Kotlin code and KDoc.
  * Sashreek Addanki reviewed it. It also helped Sashreek Addanki add the
- * conversation and message read tests, on November 29, 2026. Sashreek
- * Addanki reviewed them.
+ * conversation and message read tests, and the tests for reading every
+ * message in one query (#50), on November 28, 2026. Sashreek Addanki
+ * reviewed them.
  */
 package com.lambda.campsite.rules
 
@@ -20,6 +21,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.firebase.Firebase
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
@@ -133,6 +135,32 @@ class AdminRulesTest {
         seedConversation()
 
         val error = firestoreErrorFrom { db.document("conversations/stay-1").get(Source.SERVER).await() }
+
+        assertPermissionDenied(error)
+    }
+
+    @Test
+    fun adminCanReadEveryMessageInOneQuery() {
+        makeMeAdmin()
+        seedConversation()
+
+        // The message log's query: every conversation's messages, newest first.
+        var found = -1
+        val error = firestoreErrorFrom {
+            found = db.collectionGroup("messages").orderBy("sentAt", Query.Direction.DESCENDING)
+                .get(Source.SERVER).await().size()
+        }
+
+        assertNull(error)
+        assertEquals(1, found)
+    }
+
+    @Test
+    fun entrantCantReadEveryMessage() {
+        makeMeEntrant()
+        seedConversation()
+
+        val error = firestoreErrorFrom { db.collectionGroup("messages").get(Source.SERVER).await() }
 
         assertPermissionDenied(error)
     }

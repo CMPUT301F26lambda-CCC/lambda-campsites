@@ -5,6 +5,10 @@
  * AI use: OpenAI GPT-6 through Codex assisted with Compose UI, navigation callbacks and KDoc; human review pending.
  * AI use: GPT-6 (OpenAI), through Codex, assisted with the US 02.08.01
  * reservation rejection notification label. Human review pending.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki add the Mark as read TalkBack action to unread rows (#83), on
+ * November 28, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -83,7 +87,8 @@ fun InboxScreen(controller: NotificationController, onBack: () -> Unit, onBrowse
         controller::onErrorShown, controller::onBackToInbox, onBack, onBrowse, result,
         onAccept = { if (lotteryId != null) onAccept(lotteryId) }, onCampsite = onCampsite,
         onRetryResult = { resultController?.onRetry() }, onDecline = { resultController?.onRequestDecline() },
-        onCancelDecline = { resultController?.onCancelDecline() }, onConfirmDecline = { resultController?.onConfirmDecline() })
+        onCancelDecline = { resultController?.onCancelDecline() }, onConfirmDecline = { resultController?.onConfirmDecline() },
+        onMarkRead = controller::onMarkRead)
 }
 
 /**
@@ -96,6 +101,8 @@ fun InboxScreen(controller: NotificationController, onBack: () -> Unit, onBrowse
  * @param onBackToInbox returns from a notice to the list.
  * @param onBack leaves the inbox route.
  * @param onBrowse returns to campsite browsing.
+ * @param onMarkRead marks a notice read without opening it, through TalkBack's
+ *   actions menu on an unread row (US 04.10.01).
  */
 @Composable
 fun InboxContent(
@@ -104,6 +111,7 @@ fun InboxContent(
     onBack: () -> Unit, onBrowse: () -> Unit,
     result: WinnerBookingUiState? = null, onAccept: () -> Unit = {}, onCampsite: (String) -> Unit = {},
     onRetryResult: () -> Unit = {}, onDecline: () -> Unit = {}, onCancelDecline: () -> Unit = {}, onConfirmDecline: () -> Unit = {},
+    onMarkRead: (String) -> Unit = {},
 ) {
     StatusBarIconStyle(darkIcons = false)
     val showingDetail = state.selectedId != null
@@ -145,11 +153,11 @@ fun InboxContent(
                     }
                     if (recent.isNotEmpty()) {
                         item { NoticeGroupTitle(stringResource(R.string.flow8_today)) }
-                        items(recent, key = { it.id }) { notice -> NoticeRow(notice, true) { onOpen(notice.id) } }
+                        items(recent, key = { it.id }) { notice -> NoticeRow(notice, true, { onMarkRead(notice.id) }) { onOpen(notice.id) } }
                     }
                     if (earlier.isNotEmpty()) {
                         item { NoticeGroupTitle(stringResource(R.string.flow8_earlier)) }
-                        items(earlier, key = { it.id }) { notice -> NoticeRow(notice, false) { onOpen(notice.id) } }
+                        items(earlier, key = { it.id }) { notice -> NoticeRow(notice, false, { onMarkRead(notice.id) }) { onOpen(notice.id) } }
                     }
                 }
             }
@@ -206,10 +214,16 @@ private fun NoticeGroupTitle(title: String) {
 }
 
 @Composable
-private fun NoticeRow(notice: Notification, today: Boolean, onOpen: () -> Unit) {
+private fun NoticeRow(notice: Notification, today: Boolean, onMarkRead: () -> Unit, onOpen: () -> Unit) {
     val readLabel = stringResource(if (notice.read) R.string.flow8_read else R.string.flow8_unread)
+    val markReadLabel = stringResource(R.string.flow8_mark_read)
+    // An unread row offers Mark as read in TalkBack's actions menu. By touch,
+    // opening the notice marks it read (US 04.10.01).
     Surface(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onOpen)
-        .semantics { stateDescription = readLabel },
+        .semantics {
+            stateDescription = readLabel
+            if (!notice.read) customActions = listOf(CustomAccessibilityAction(markReadLabel) { onMarkRead(); true })
+        },
         color = if (notice.read) MaterialTheme.colorScheme.primaryContainer else InboxUnreadSurface,
         contentColor = InboxText) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 14.dp),

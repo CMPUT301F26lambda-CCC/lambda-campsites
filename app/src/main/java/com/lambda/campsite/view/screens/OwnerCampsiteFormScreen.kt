@@ -2,6 +2,11 @@
  * Purpose: Arranges the shared owner campsite form and its submit and navigation actions.
  * Outstanding issues: None known.
  * AI use: For issue #150, GPT-6 (OpenAI), through Codex, assisted me with the owner form layout.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki mark the title as a heading, announce a form error, stop repeating
+ * the price error under the field and count save attempts for the fields'
+ * focus (#81, #82), on November 28, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -42,6 +47,11 @@ import com.lambda.campsite.controller.CampsiteFormError
 import com.lambda.campsite.view.theme.ForestGreen
 import com.lambda.campsite.view.theme.Mint
 import com.lambda.campsite.view.theme.StatusBarIconStyle
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.runtime.mutableIntStateOf
 
 internal fun campsiteFormErrorRes(error: CampsiteFormError): Int = when (error) {
     CampsiteFormError.SAVE_FAILED -> R.string.error_campsite_save_failed
@@ -66,6 +76,7 @@ internal fun OwnerCampsiteFormScreen(
     modifier: Modifier = Modifier,
 ) {
     var confirmDiscard by remember { mutableStateOf(false) }
+    var saveAttempts by remember { mutableIntStateOf(0) }
     val requestClose = { if (isDirty) confirmDiscard = true else onClose() }
     BackHandler { requestClose() }
     StatusBarIconStyle(darkIcons = false)
@@ -85,7 +96,7 @@ internal fun OwnerCampsiteFormScreen(
     Scaffold(
         modifier = modifier, containerColor = Mint,
         topBar = { TopAppBar(
-            title = { Text(stringResource(titleRes)) },
+            title = { Text(stringResource(titleRes), Modifier.semantics { heading() }) },
             navigationIcon = { IconButton(onClick = requestClose) {
                 Icon(Icons.Default.Close, contentDescription = stringResource(R.string.owner_cancel))
             } },
@@ -96,7 +107,7 @@ internal fun OwnerCampsiteFormScreen(
         ) },
         bottomBar = { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
-                onClick = onSave, enabled = !form.isSaving,
+                onClick = { saveAttempts++; onSave() }, enabled = !form.isSaving,
                 colors = ButtonDefaults.buttonColors(containerColor = ForestGreen),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -112,8 +123,12 @@ internal fun OwnerCampsiteFormScreen(
             Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            OwnerCampsiteFormFields(form, selectedPhoto, existingPhotoUrl, actions)
-            form.formError?.let { Text(stringResource(campsiteFormErrorRes(it)), color = MaterialTheme.colorScheme.error) }
+            OwnerCampsiteFormFields(form, selectedPhoto, existingPhotoUrl, actions, saveAttempts = saveAttempts)
+            // The price field shows its own error, so it isn't repeated here.
+            form.formError?.takeIf { it != CampsiteFormError.INVALID_PRICE }?.let {
+                Text(stringResource(campsiteFormErrorRes(it)), color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            }
         }
     }
 }

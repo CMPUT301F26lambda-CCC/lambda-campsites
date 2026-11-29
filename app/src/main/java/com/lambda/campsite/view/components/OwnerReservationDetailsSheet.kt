@@ -3,6 +3,10 @@
  * Outstanding issues: None known.
  * AI use: GPT-6 (OpenAI), through Codex, assisted with the Flow 11 reservation
  * details and the read-only Figma booked-day sheet (frame 59355:2804).
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki widen the sheet's drag handle touch target (#74), on November 28,
+ * 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.components
 
@@ -66,6 +70,7 @@ fun OwnerReservationDetailsSheet(
     var showFull by remember(reservation.id, bookedDate) { mutableStateOf(bookedDate == null) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        dragHandle = { SheetDragHandle() },
         containerColor = Flow11Colors.card,
         contentColor = Flow11Colors.text,
         scrimColor = Color.Black.copy(alpha = 0.32f),
