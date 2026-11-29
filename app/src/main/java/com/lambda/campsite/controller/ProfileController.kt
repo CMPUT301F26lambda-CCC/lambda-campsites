@@ -35,6 +35,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.lambda.campsite.LambdaApplication
 import com.lambda.campsite.model.Profile
+import com.lambda.campsite.model.CampsitePreferences
 import com.lambda.campsite.model.Role
 import com.lambda.campsite.model.repository.ProfileRepository
 import com.lambda.campsite.model.repository.ProfileSignInException
@@ -71,12 +72,14 @@ enum class ProfileError {
  * @property activeRole the role the app is being used as, which picks the nav bar.
  * @property error why the last action failed, or `null` if it worked.
  * @property isDeleting whether the confirmed profile deletion is still running.
+ * @property isSavingPreferences whether a featured choice save is in progress.
  */
 data class ProfileUiState(
     val profile: Profile? = null,
     val activeRole: Role = Role.ENTRANT,
     val error: ProfileError? = null,
     val isDeleting: Boolean = false,
+    val isSavingPreferences: Boolean = false,
 )
 
 /**
@@ -270,6 +273,27 @@ class ProfileController(
                 throw e
             } catch (e: Exception) {
                 _state.update { it.copy(error = ProfileError.SAVE_FAILED) }
+            }
+        }
+    }
+
+    /** Saves or clears the entrant's featured choices without replacing their other profile fields. */
+    fun onSaveCampsitePreferences(preferences: CampsitePreferences, onSaved: () -> Unit = {}) {
+        if (_state.value.profile == null || _state.value.isDeleting || _state.value.isSavingPreferences) return
+        if (!preferences.isValid()) {
+            _state.update { it.copy(error = ProfileError.SAVE_FAILED) }
+            return
+        }
+        _state.update { it.copy(isSavingPreferences = true, error = null) }
+        viewModelScope.launch {
+            try {
+                repository.saveCampsitePreferences(preferences)
+                _state.update { it.copy(isSavingPreferences = false, error = null) }
+                onSaved()
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (_: Exception) {
+                _state.update { it.copy(isSavingPreferences = false, error = ProfileError.SAVE_FAILED) }
             }
         }
     }

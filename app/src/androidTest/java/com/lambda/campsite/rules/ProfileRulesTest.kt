@@ -68,6 +68,30 @@ class ProfileRulesTest {
     }
 
     @Test
+    fun userCanSaveFeaturedChoicesAndClearThem() {
+        FirestoreEmulator.setIgnoringRules("profiles/$uid", profileFields())
+        val choices = mapOf("locations" to listOf("Banff"), "typicalGuests" to 2,
+            "minPrice" to 40.0, "maxPrice" to 120.0, "amenities" to listOf("Showers"))
+
+        assertNull(firestoreErrorFrom {
+            profiles.document(uid).update("campsitePreferences", choices).await()
+        })
+        assertNull(firestoreErrorFrom {
+            profiles.document(uid).update("campsitePreferences", emptyMap<String, Any>()).await()
+        })
+    }
+
+    @Test
+    fun userCannotSaveAnInvalidFeaturedPriceRange() {
+        FirestoreEmulator.setIgnoringRules("profiles/$uid", profileFields())
+        val choices = mapOf("minPrice" to 120.0, "maxPrice" to 40.0)
+
+        assertPermissionDenied(firestoreErrorFrom {
+            profiles.document(uid).update("campsitePreferences", choices).await()
+        })
+    }
+
+    @Test
     fun userCanReadTheirOwnProfile() {
         FirestoreEmulator.setIgnoringRules("profiles/$uid", profileFields())
 
