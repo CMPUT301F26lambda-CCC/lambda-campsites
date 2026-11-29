@@ -3,13 +3,19 @@
  * Feature owner: Lalith Valluru. Last updated: 2026-11-03 (#149).
  * Outstanding issues: none known in these controller scenarios.
  * AI use: OpenAI GPT-6 (OpenAI), through Codex, assisted with test cases; human review pending.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki write the photo URL tests on November 29, 2026. Sashreek Addanki
+ * reviewed them.
  */
 package com.lambda.campsite.controller
 
 import com.lambda.campsite.model.Campsite
 import com.lambda.campsite.model.CampsiteSearch
 import com.lambda.campsite.model.repository.CampsiteRepository
+import com.lambda.campsite.model.Image
 import com.lambda.campsite.model.repository.FakeCampsiteRepository
+import com.lambda.campsite.model.repository.FakeImageRepository
 import com.lambda.campsite.testutil.MainDispatcherRule
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
@@ -92,5 +98,18 @@ class SearchControllerTest {
         assertEquals("cedar", control.state.value.query)
         assertEquals(listOf(cedar), control.state.value.results)
         assertFalse(control.state.value.loadFailed)
+    }
+
+    @Test fun `each result with a photo gets its download URL`() {
+        val images = FakeImageRepository(initial = listOf(Image("photo-1", "owner")))
+        val control = SearchController(FakeCampsiteRepository(initial = listOf(aspen.copy(imageId = "photo-1"), cedar)), images)
+        assertEquals(mapOf("photo-1" to "fake://images/photo-1.jpg"), control.state.value.photoUrls)
+    }
+
+    @Test fun `a photo whose file is missing keeps the placeholder`() {
+        val images = FakeImageRepository(initial = listOf(Image("photo-1", "owner"))).apply { missingFiles += "photo-1" }
+        val control = SearchController(FakeCampsiteRepository(initial = listOf(aspen.copy(imageId = "photo-1"))), images)
+        assertTrue(control.state.value.photoUrls.isEmpty())
+        assertEquals(listOf("photo-1"), control.state.value.results.mapNotNull { it.imageId })
     }
 }

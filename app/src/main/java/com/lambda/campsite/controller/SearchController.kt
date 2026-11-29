@@ -3,6 +3,10 @@
  * Feature owner: Lalith Valluru. Last updated: 2026-11-03 (#149).
  * Outstanding issues: Flow 15 will add location/date/guest filter controls.
  * AI use: OpenAI GPT-6 through Codex assisted with state/listener logic and KDoc; human review pending.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki load each result's photo URL for the search cards (US 01.01.04),
+ * on November 29, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.controller
 
@@ -15,6 +19,7 @@ import com.lambda.campsite.LambdaApplication
 import com.lambda.campsite.model.Campsite
 import com.lambda.campsite.model.CampsiteSearch
 import com.lambda.campsite.model.repository.CampsiteRepository
+import com.lambda.campsite.model.repository.ImageRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,21 +36,26 @@ import kotlinx.coroutines.launch
  * @property isLoading waiting for the first repository result.
  * @property loadFailed listener failed; show a retry action, not an empty-results message.
  * @property submittedQuery last explicit Search submission; typing does not replace its results.
+ * @property photoUrls download URLs by image ID, filled in as each photo's URL arrives.
  */
 data class SearchUiState(
     val query: String = "", val results: List<Campsite> = emptyList(),
     val isLoading: Boolean = true, val loadFailed: Boolean = false,
     val submittedQuery: String = "",
+    val photoUrls: Map<String, String> = emptyMap(),
 )
 
 /**
  * Observes one published catalogue and searches cached values on explicit submission.
  * @param repository existing campsite data source; no new Firestore query is made per keystroke.
+ * @param images looks up photo download URLs, or `null` to show the placeholder.
  */
-class SearchController(repository: CampsiteRepository) : ViewModel() {
+class SearchController(repository: CampsiteRepository, private val images: ImageRepository? = null) : ViewModel() {
     private val search = CampsiteSearch(repository)
     private var sites = emptyList<Campsite>()
     private var listener: Job? = null
+    // Image IDs whose URL was asked for, so a live update doesn't ask again.
+    private val requestedPhotos = mutableSetOf<String>()
     private val mutableState = MutableStateFlow(SearchUiState())
     /** State collected by SearchScreen. */
     val state: StateFlow<SearchUiState> = mutableState.asStateFlow()
@@ -61,6 +71,25 @@ class SearchController(repository: CampsiteRepository) : ViewModel() {
             }.collect { loaded ->
                 sites = loaded
                 mutableState.update { it.copy(results = matching(it.submittedQuery), isLoading = false, loadFailed = false) }
+                loadPhotoUrls(loaded)
+            }
+        }
+    }
+
+    private fun loadPhotoUrls(campsites: List<Campsite>) {
+        val repository = images ?: return
+        campsites.mapNotNull { it.imageId }.filter { requestedPhotos.add(it) }.forEach { imageId ->
+            viewModelScope.launch {
+                val url = try {
+                    repository.downloadUrl(imageId)
+                } catch (failure: CancellationException) {
+                    throw failure
+                } catch (_: Exception) {
+                    null
+                }
+                // Without a URL the card keeps its placeholder. A later update asks again.
+                if (url == null) requestedPhotos.remove(imageId)
+                else mutableState.update { it.copy(photoUrls = it.photoUrls + (imageId to url)) }
             }
         }
     }
@@ -86,7 +115,7 @@ class SearchController(repository: CampsiteRepository) : ViewModel() {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as LambdaApplication
-                SearchController(app.container.campsiteRepository)
+                SearchController(app.container.campsiteRepository, app.container.imageRepository)
             }
         }
     }
