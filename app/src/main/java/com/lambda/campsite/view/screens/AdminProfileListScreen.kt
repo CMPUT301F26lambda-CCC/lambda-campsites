@@ -6,6 +6,10 @@
  * AI use: GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav Sethi write
  * this Flow 24 list screen, following AdminCampsiteListScreen; human review
  * is pending.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki show "No name given" for a profile without a name, on November 29,
+ * 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -43,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -137,7 +142,9 @@ fun AdminProfileListContent(
 @Composable
 private fun AdminProfileListRow(profile: Profile, onClick: () -> Unit) {
     val subtitle = rolesLabel(profile)
-    val rowDescription = "${profile.name}, $subtitle"
+    val unnamed = profile.name.isBlank()
+    val name = if (unnamed) stringResource(R.string.admin_profile_no_name) else profile.name
+    val rowDescription = "$name, $subtitle"
 
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
         .background(CampSurfaceHigh).clickable(onClick = onClick)
@@ -148,7 +155,9 @@ private fun AdminProfileListRow(profile: Profile, onClick: () -> Unit) {
         ProfileAvatar(name = profile.name, photoUrl = null, size = 40.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(profile.name, style = MaterialTheme.typography.bodyMedium, color = CampOnSurface)
+            Text(name, style = MaterialTheme.typography.bodyMedium,
+                color = if (unnamed) CampSecondaryText else CampOnSurface,
+                fontStyle = if (unnamed) FontStyle.Italic else FontStyle.Normal)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = CampSecondaryText)
         }
         Spacer(Modifier.width(8.dp))

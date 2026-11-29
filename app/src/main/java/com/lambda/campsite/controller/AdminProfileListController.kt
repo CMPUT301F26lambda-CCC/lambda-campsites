@@ -4,6 +4,10 @@
  * AI use: GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav Sethi write
  * this Flow 24 list controller, following AdminCampsiteListController; human
  * review is pending.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki list profiles without a name last, on November 29, 2026. Sashreek
+ * Addanki reviewed it.
  */
 package com.lambda.campsite.controller
 
@@ -64,8 +68,9 @@ class AdminProfileListController(
                 .collect { profiles ->
                     mutableState.update {
                         it.copy(
+                            // Profiles without a name go last, so real people come first.
                             profiles = profiles.filterNot(Profile::removed).sortedWith(
-                                compareBy({ it.name.lowercase() }, { it.deviceId }),
+                                compareBy({ it.name.isBlank() }, { it.name.lowercase() }, { it.deviceId }),
                             ),
                             isLoading = false,
                             loadFailed = false,

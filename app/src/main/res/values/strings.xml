@@ -669,6 +669,11 @@
     <string name="admin_profile_details_status_removed">Removed</string>
     <string name="admin_profile_details_owner_banned">Owner banned</string>
     <string name="admin_profile_unnamed">this user</string>
+    <!-- A profile that never saved a name, in the admin's list and details. -->
+    <string name="admin_profile_no_name">No name given</string>
+    <string name="admin_profile_details_no_email">Not given.</string>
+    <string name="admin_profile_details_section">Details</string>
+    <string name="admin_profile_moderation_section">Moderation</string>
     <string name="admin_profile_remove_owner">Remove owner role</string>
     <string name="admin_profile_remove_profile">Remove profile</string>
     <string name="admin_profile_remove_title">Remove %1$s\'s profile?</string>
