@@ -42,6 +42,24 @@ def test_an_owner_draws_their_open_lottery_straight_away(db):
     assert all(now.isoformat() in n["body"] for n in notifications)
 
 
+def test_an_already_closed_registration_keeps_its_closing_time(db):
+    # The schedule hasn't drawn it yet, so the button is still there.
+    now = datetime.now(timezone.utc)
+    closed = now - timedelta(hours=2)
+    _seed_owner(db, "owner-1")
+    lottery_ref = _create_lottery(db, number_of_winners=1, registration_closes=closed)
+    _create_entries(lottery_ref, ["alice", "bob"])
+
+    main.draw_lottery_for_owner(db, "owner-1", {"lotteryId": lottery_ref.id}, now)
+
+    lottery = lottery_ref.get().to_dict()
+    assert lottery["status"] == "DRAWN"
+    assert abs(lottery["registrationCloses"].timestamp() - closed.timestamp()) < 0.001
+    notifications = _notifications(db)
+    assert all(closed.isoformat() in n["body"] for n in notifications)
+    assert not any(now.isoformat() in n["body"] for n in notifications)
+
+
 def test_a_co_owner_can_draw_a_shared_lottery(db):
     now = datetime.now(timezone.utc)
     _seed_owner(db, "co-owner")

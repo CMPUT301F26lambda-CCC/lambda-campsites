@@ -327,8 +327,8 @@ def _draw_in_transaction(transaction, db, lottery_ref, now):
 
 
 # Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
-# Addanki write draw_lottery_now, on November 29, 2026. Sashreek Addanki
-# reviewed it.
+# Addanki write draw_lottery_now, and keep a closing time that has already
+# passed, on November 29, 2026. Sashreek Addanki reviewed it.
 @https_fn.on_call()
 def draw_lottery_now(request: https_fn.CallableRequest) -> dict:
     """Closes one lottery's registration now and draws it straight away (US 02.05.01).
@@ -346,8 +346,9 @@ def draw_lottery_for_owner(db, uid, data, now):
     """What draw_lottery_now runs, split out so tests can pass their own `now`.
 
     Only an active owner of the lottery can draw it, and only while it's OPEN
-    and its registration has opened. Registration closes at `now`, then the
-    draw runs exactly as the scheduled one does, in the same transaction.
+    and its registration has opened. A registration still open closes at
+    `now`, then the draw runs exactly as the scheduled one does, in the same
+    transaction.
     Returns how many entrants won out of how many were waiting.
     """
     lottery_id = data.get("lotteryId") if isinstance(data, dict) else None
@@ -384,8 +385,8 @@ def _draw_open_lottery(transaction, db, lottery_ref, lottery, now, close_registr
 
     Shared by the scheduled draw and draw_lottery_now. It does every read
     before any write, as a Firestore transaction needs. With
-    `close_registration`, the lottery's registrationCloses becomes `now`, so
-    it shows when the owner ended registration.
+    `close_registration`, a registration still open closes at `now`, so the
+    lottery shows when the owner ended it; one already closed keeps its time.
     """
     waiting = (
         lottery_ref.collection("entries")
@@ -401,7 +402,9 @@ def _draw_open_lottery(transaction, db, lottery_ref, lottery, now, close_registr
     winners = random.sample(waiting, k=min(lottery["numberOfWinners"], len(waiting)))
     winner_ids = {entry.id for entry in winners}
     # An owner closing registration early ends it now, and the notices say so.
-    closes = now if close_registration else lottery["registrationCloses"]
+    # A registration that already closed keeps its own closing time, so
+    # nothing reports a later one.
+    closes = min(now, lottery["registrationCloses"]) if close_registration else lottery["registrationCloses"]
 
     for entry in waiting:
         won = entry.id in winner_ids
@@ -415,7 +418,7 @@ def _draw_open_lottery(transaction, db, lottery_ref, lottery, now, close_registr
         "drawnWinnerCount": len(winner_ids), "drawnEntryCount": len(waiting),
         "drawnCampsiteNames": campsite_names,
     }
-    if close_registration:
+    if closes != lottery["registrationCloses"]:
         drawn["registrationCloses"] = closes
     transaction.update(lottery_ref, drawn)
 
