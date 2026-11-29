@@ -32,7 +32,8 @@
   Addanki add the TalkBack stepper, selection, photo and label strings (#74,
   #76, #78, #80), on November 28, 2026. Sashreek Addanki reviewed them. It
   also helped Sashreek Addanki reword the campsite removal warning (#41), on
-  November 28, 2026.
+  November 28, 2026. It also helped Sashreek Addanki add the named image Remove
+  label (#46), on November 29, 2026.
 -->
 <!-- Follow-up #172: Lalith Valluru, 2026-11-04. OpenAI GPT-6 through Codex assisted with edit labels and plurals; human review pending. -->
 <resources>
@@ -644,6 +645,7 @@
     <string name="admin_image_uploader_unknown">Uploader unknown</string>
     <string name="admin_image_thumbnail">Image preview</string>
     <string name="admin_image_remove">Remove</string>
+    <string name="admin_image_remove_named">Remove image, %1$s</string>
     <string name="admin_image_remove_title">Remove this image?</string>
     <string name="admin_image_remove_body">Its file is deleted, and the campsite or profile using it falls back to its placeholder. This can\'t be undone.</string>
     <string name="admin_image_confirm_remove">Remove it</string>
