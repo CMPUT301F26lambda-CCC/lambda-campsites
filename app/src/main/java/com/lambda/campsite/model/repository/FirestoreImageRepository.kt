@@ -8,17 +8,26 @@
  * (Anthropic), through Claude Code, in November 2026, following the
  * pattern in FirestoreNotificationRepository. Aarush Bhat reviewed and
  * committed it.
+ *
+ * Flow 24 (#46): GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav Sethi
+ * add the all-images listener and the admins' image removal for US 03.06.01;
+ * human review is pending.
  */
 package com.lambda.campsite.model.repository
 
 import android.graphics.Bitmap
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.storage.FirebaseStorage
 import com.google.firebase.storage.StorageMetadata
 import com.lambda.campsite.model.Image
 import java.io.ByteArrayOutputStream
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 
 /**
@@ -58,6 +67,31 @@ class FirestoreImageRepository(
 
     override suspend fun downloadUrl(imageId: String): String? =
         photos.child("$imageId.jpg").downloadUrl.await().toString()
+
+    // Any signed-in user may read image documents, so this listener works for
+    // the admin image browse screen without extra rules.
+    override fun allImages(): Flow<List<Image>> =
+        auth.signedInUserId().flatMapLatest {
+            images.liveSnapshots().map { it.toImages() }
+        }
+
+    /**
+     * Returns once the server accepts the delete. The `cleanUpImage` Cloud
+     * Function then deletes the file from Storage and clears `imageId` on the
+     * campsite or profile that used it.
+     *
+     * @throws com.google.firebase.firestore.FirebaseFirestoreException if the
+     *   server refuses the delete, for example when this device's profile
+     *   isn't an admin's.
+     */
+    override suspend fun remove(imageId: String) {
+        // A write made before sign-in finishes would never be sent.
+        auth.signedInUserId().first()
+        images.document(imageId).delete().await()
+    }
+
+    private fun QuerySnapshot.toImages(): List<Image> =
+        documents.map { ImageFields.fromMap(it.id, it.data.orEmpty()) }
 
     private fun Bitmap.shrunkToWidth(maxWidth: Int): Bitmap {
         if (width <= maxWidth) return this

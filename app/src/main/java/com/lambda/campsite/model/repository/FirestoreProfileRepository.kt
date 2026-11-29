@@ -25,19 +25,26 @@
  * Sashreek Addanki make savePushToken an update, so it can't create a
  * profile holding only the token, on November 2, 2026. Sashreek Addanki
  * reviewed it.
+ *
+ * Flow 24 (#44): GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav Sethi
+ * add the admins' all-profiles query and the single-profile listener for
+ * US 03.05.01; human review is pending.
  */
 package com.lambda.campsite.model.repository
 
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.MetadataChanges
+import com.google.firebase.firestore.QuerySnapshot
 import com.lambda.campsite.model.Profile
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.tasks.await
 
 /**
@@ -108,6 +115,32 @@ class FirestoreProfileRepository(
     override suspend fun save(profile: Profile) {
         profiles.document(profile.deviceId).set(ProfileFields.toMap(profile)).await()
     }
+
+    // Only admins may read every profile, so only the admin profile browse
+    // screens call this. The unfiltered query is refused for everyone else.
+    override fun allProfiles(): Flow<List<Profile>> =
+        auth.signedInUserId().flatMapLatest {
+            profiles.liveSnapshots().map { it.toProfiles() }
+        }
+
+    /**
+     * Offline, it sends the copy saved on the phone. A profile the phone has
+     * never loaded sends nothing until the phone is back online.
+     */
+    override fun profile(deviceId: String): Flow<Profile?> =
+        auth.signedInUserId().flatMapLatest {
+            profiles.document(deviceId).liveSnapshots(MetadataChanges.INCLUDE).transform { snapshot ->
+                when {
+                    snapshot.exists() -> emit(ProfileFields.fromMap(deviceId, snapshot.data.orEmpty()))
+                    // The phone's copy can be empty just because it hasn't loaded
+                    // yet, so only report "no such profile" when the server says so.
+                    !snapshot.metadata.isFromCache -> emit(null)
+                }
+            }
+        }.distinctUntilChanged()
+
+    private fun QuerySnapshot.toProfiles(): List<Profile> =
+        documents.map { ProfileFields.fromMap(it.id, it.data.orEmpty()) }
 
     /**
      * Saves [token] in the `pushToken` field of `profiles/{uid}`, changing
