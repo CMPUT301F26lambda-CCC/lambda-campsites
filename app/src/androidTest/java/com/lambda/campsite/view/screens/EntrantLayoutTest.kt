@@ -4,6 +4,10 @@
  * Outstanding issues: manual TalkBack and physical-device review remain pending.
  * AI use: OpenAI GPT-6 (OpenAI), through Codex, assisted with test fixtures and assertions;
  * human review pending.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki give the campsite a location and check the real map instead of the
+ * placeholder (US 01.01.05), on November 29, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -23,6 +27,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
+import com.lambda.campsite.model.PlaceLocation
 
 /** Verifies wrapping and reachable actions with long real-shaped values at 200% font size. */
 class EntrantLayoutTest {
@@ -30,7 +35,8 @@ class EntrantLayoutTest {
     private val site = Campsite("layout-demo", "demo-owner", "Whispering Pines Demonstration Campground",
         "A long fictional location in the Alberta foothills", maxOccupancy = 6, description = "Fictional demo data for layout review.",
         tags = listOf("Forest", "Creekside", "Family friendly"), pricePerNight = 35.0,
-        rules = "Respect quiet hours.\nLeave no trace.", ratingCount = 1, ratingSum = 4)
+        rules = "Respect quiet hours.\nLeave no trace.", ratingCount = 1, ratingSum = 4,
+        latitude = 51.0890, longitude = -115.3597)
     private fun text(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
     private fun screenshot(name: String) {
@@ -70,7 +76,9 @@ class EntrantLayoutTest {
         }
         compose.onNodeWithText(site.description).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(text(R.string.campsite_price_rules_heading)).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithContentDescription(text(R.string.campsite_map_placeholder_description)).performScrollTo().assertIsDisplayed()
+        val map = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.campsite_map_description,
+            site.name, PlaceLocation.coordinatesLabel(51.0890, -115.3597))
+        compose.onNodeWithContentDescription(map).performScrollTo().assertIsDisplayed()
         screenshot("campsite-large-text")
         compose.onNodeWithText(text(R.string.campsite_ratings_heading)).performScrollTo().assertIsDisplayed()
         compose.onNodeWithContentDescription(text(R.string.entrant_campsite_back)).performClick()

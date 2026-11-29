@@ -11,6 +11,10 @@
  *
  * The status bar icon styling was added in November 2026 with GLM 5.3 Flash
  * (Z.ai), through OpenCode, at Raghav Sethi's request.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki show the campsite's real location on a Google map (US 02.01.04),
+ * on November 29, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -91,6 +95,7 @@ import android.graphics.Bitmap
 import com.lambda.campsite.view.theme.StatusBarIconStyle
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import com.lambda.campsite.view.components.CampsiteMap
 
 /**
  * Everything about one campsite for its owner (US 02.01.04).
@@ -398,9 +403,10 @@ private fun OwnerCampsiteDetailsContent(
                 ) {
                     val hasPin = campsite.latitude != null && campsite.longitude != null
                     if (hasPin) {
-                        MapPreviewMini(
+                        CampsiteMap(
                             latitude = campsite.latitude!!,
                             longitude = campsite.longitude!!,
+                            placeName = campsite.name,
                             modifier = Modifier.fillMaxSize(),
                         )
                     } else {
@@ -412,7 +418,6 @@ private fun OwnerCampsiteDetailsContent(
                     }
                 }
 
-                Text(stringResource(R.string.campsite_map_caption), style = MaterialTheme.typography.bodySmall)
 
                 Text(stringResource(R.string.campsite_qr_title), style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.semantics { heading() })
@@ -504,41 +509,6 @@ private fun CampsiteHeroBanner(modifier: Modifier = Modifier) {
             radius = 12.dp.toPx(),
             center = Offset(w * 0.5f, h * 0.77f),
         )
-    }
-}
-
-@Composable
-internal fun MapPreviewMini(latitude: Double, longitude: Double, modifier: Modifier = Modifier) {
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            drawRect(color = Color(0xFFCDE8D5))
-            drawCircle(color = Color(0xFFA1D6B6), radius = w * 0.4f, center = Offset(w * 0.3f, h * 0.4f))
-            drawCircle(color = Color(0xFFA6DBBB), radius = w * 0.45f, center = Offset(w * 0.8f, h * 0.6f))
-            val road = Path().apply {
-                moveTo(0f, h * 0.5f)
-                cubicTo(w * 0.3f, h * 0.4f, w * 0.7f, h * 0.6f, w, h * 0.5f)
-            }
-            drawPath(road, color = Color.White, style = Stroke(width = 16f, cap = StrokeCap.Round))
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(Icons.Default.LocationOn, contentDescription = stringResource(R.string.owner_pinned_location),
-                tint = Color(0xFFC8382B), modifier = Modifier.size(32.dp))
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = Color(0xCC1A382F),
-            ) {
-                Text(
-                    text = stringResource(R.string.owner_map_coordinates,
-                        abs(latitude), stringResource(if (latitude >= 0) R.string.owner_north else R.string.owner_south),
-                        abs(longitude), stringResource(if (longitude >= 0) R.string.owner_east else R.string.owner_west)),
-                    color = Color.White,
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                )
-            }
-        }
     }
 }
 

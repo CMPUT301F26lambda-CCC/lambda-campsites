@@ -10,6 +10,11 @@
  * Addanki make each campsite card one TalkBack stop and let a card say
  * whether it's selected (#75, #78), on November 28, 2026. Sashreek Addanki
  * reviewed it.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki remove the placeholder map, now that the details screens show a
+ * real one (US 01.01.05), on November 29, 2026. Sashreek Addanki reviewed
+ * it.
  */
 package com.lambda.campsite.view.components
 
@@ -137,11 +142,3 @@ fun CampsiteReadingTags(values: List<String>) {
     }
 }
 
-/** Exact Figma map illustration, clearly described as a placeholder rather than a geographic map. */
-@Composable
-fun CampsiteMapPlaceholder() {
-    Image(painterResource(R.drawable.campsite_map_placeholder),
-        contentDescription = stringResource(R.string.campsite_map_placeholder_description),
-        modifier = Modifier.fillMaxWidth().aspectRatio(364f / 180f), contentScale = ContentScale.Fit)
-    Text(stringResource(R.string.campsite_map_caption), style = MaterialTheme.typography.bodyMedium, color = CampSecondaryText)
-}

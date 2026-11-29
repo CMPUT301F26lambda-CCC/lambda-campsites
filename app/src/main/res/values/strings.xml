@@ -34,7 +34,8 @@
   also helped Sashreek Addanki reword the campsite removal warning (#41), on
   November 28, 2026. It also helped Sashreek Addanki add the named image Remove
   label (#46), and the note on why a removed or banned profile can't be
-  deleted (#217), on November 29, 2026.
+  deleted (#217), on November 29, 2026. It also helped add the real map strings and remove the
+  drawn map's (US 02.01.02), on November 29, 2026.
 -->
 <!-- Follow-up #172: Lalith Valluru, 2026-11-04. OpenAI GPT-6 through Codex assisted with edit labels and plurals; human review pending. -->
 <resources>
@@ -134,7 +135,13 @@
     <!-- Campsite owner: map location -->
     <string name="set_map_location_title">Set map location</string>
     <string name="search_location_placeholder">Search park or town, province…</string>
-    <string name="drag_map_hint">Drag the map to move the pin</string>
+    <string name="drag_map_hint">Tap the map to move the pin, or search for a place.</string>
+    <string name="map_picker_description">Map. Tap a point to move the campsite pin there.</string>
+    <string name="map_search_button">Search for this place</string>
+    <string name="map_searching">Searching…</string>
+    <string name="map_no_results">No places found. Try a town or a full address.</string>
+    <string name="campsite_map_description">Map showing %1$s, at %2$s</string>
+    <string name="entrant_no_map_location">The owner hasn\'t pinned this campsite on a map yet.</string>
     <string name="pin_location_heading">Pin location</string>
     <string name="use_this_location_button">Use this location</string>
 
@@ -147,12 +154,6 @@
     <string name="owner_no_lotteries">No lotteries for this campsite yet.</string>
     <string name="owner_campsite_photo">Photo of %1$s</string>
     <string name="owner_qr_preview">QR code for %1$s</string>
-    <string name="owner_pinned_location">Pinned location</string>
-    <string name="owner_map_coordinates">%1$.4f° %2$s, %3$.4f° %4$s</string>
-    <string name="owner_north">N</string>
-    <string name="owner_south">S</string>
-    <string name="owner_east">E</string>
-    <string name="owner_west">W</string>
     <string name="guests_format">Up to %d guests</string>
     <string name="price_per_night_format">$%.2f per night</string>
     <string name="heading_amenities">Amenities</string>
@@ -403,8 +404,6 @@
     <string name="campsite_guest_summary">Up to %1$d</string>
     <string name="campsite_guests_details">Up to %1$d guests</string>
     <string name="campsite_rating_compact">%1$.1f (%2$d)</string>
-    <string name="campsite_map_placeholder_description">Illustrative map placeholder, not the campsite’s actual map</string>
-    <string name="campsite_map_caption">Map preview. The map provider is still to be decided.</string>
     <string name="campsite_header_title">Campsite</string>
     <string name="campsite_price_rules_heading">Price and rules</string>
     <string name="campsite_ratings_heading">Ratings</string>
