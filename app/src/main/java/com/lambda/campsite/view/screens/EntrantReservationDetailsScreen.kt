@@ -4,6 +4,7 @@
  * Feature owner: Sreeman Reddy, Flow 10 (#127), November 2026.
  * AI use: GPT-6 (OpenAI), through Codex, assisted me with this screen.
  * Issue #52: Lalith Valluru, November 2026. GPT-6 (OpenAI), through Codex, assisted with the CSV export.
+ * Flow 21 (#201): GPT-6 through Codex assisted Lalith Valluru with confirmation export and picker-state handling.
  *
  * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
  * Addanki hide the photo placeholder from TalkBack and announce a failed
@@ -55,6 +56,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,6 +81,7 @@ import com.lambda.campsite.controller.EntrantReservationsController
 import com.lambda.campsite.controller.EntrantReservationsUiState
 import com.lambda.campsite.model.Reservation
 import com.lambda.campsite.model.ReservationStatus
+import com.lambda.campsite.model.confirmationCsv
 import com.lambda.campsite.view.components.EntrantReservationStatusPill
 import com.lambda.campsite.view.components.entrantCancellationDateRange
 import com.lambda.campsite.view.components.entrantReservationDateRange
@@ -111,17 +116,23 @@ fun EntrantReservationDetailsScreen(
     val snackbar = remember { SnackbarHostState() }
     val cancelledMessage = stringResource(R.string.flow10_cancelled_message)
     val reservation = state.reservation(reservationId)
-    val csv = reservation?.cancellationCsv()
+    val csv = reservation?.cancellationCsv() ?: reservation?.confirmationCsv()
+    // Keep the requested receipt stable while the document picker is open, including rotation.
+    var pendingCsv by rememberSaveable(reservationId) { mutableStateOf<String?>(null) }
+    var exportInProgress by rememberSaveable(reservationId) { mutableStateOf(false) }
     val resolver = LocalContext.current.contentResolver
     val scope = rememberCoroutineScope()
-    val saved = stringResource(R.string.cancellation_csv_saved)
-    val failed = stringResource(R.string.cancellation_csv_failed)
+    val saved = stringResource(if (reservation?.status == ReservationStatus.CANCELLED)
+        R.string.cancellation_csv_saved else R.string.reservation_csv_saved)
+    val failed = stringResource(if (reservation?.status == ReservationStatus.CANCELLED)
+        R.string.cancellation_csv_failed else R.string.reservation_csv_failed)
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
-        if (uri != null && csv != null) scope.launch {
+        val receipt = pendingCsv
+        if (uri != null && receipt != null) scope.launch {
             val message = try {
                 withContext(Dispatchers.IO) {
                     val stream = resolver.openOutputStream(uri, "wt") ?: throw IOException()
-                    stream.bufferedWriter(Charsets.UTF_8).use { it.write(csv) }
+                    stream.bufferedWriter(Charsets.UTF_8).use { it.write(receipt) }
                 }
                 saved
             } catch (_: IOException) {
@@ -131,15 +142,29 @@ fun EntrantReservationDetailsScreen(
             } catch (_: IllegalArgumentException) {
                 failed
             }
+            exportInProgress = false
+            pendingCsv = null
+            // A successful retry replaces the previous error instead of waiting behind it.
+            snackbar.currentSnackbarData?.dismiss()
             snackbar.showSnackbar(message)
+        } else {
+            exportInProgress = false
+            pendingCsv = null
         }
     }
-    val onExport: (() -> Unit)? = if (csv != null) {
+    val onExport: (() -> Unit)? = if (csv != null && reservation != null) {
         {
-            try {
-                export.launch("cancellation-${reservation.number}.csv")
-            } catch (_: ActivityNotFoundException) {
-                scope.launch { snackbar.showSnackbar(failed) }
+            if (!exportInProgress) {
+                pendingCsv = csv
+                exportInProgress = true
+                try {
+                    val kind = if (reservation.status == ReservationStatus.CANCELLED) "cancellation" else "reservation"
+                    export.launch("$kind-${reservation.number}.csv")
+                } catch (_: ActivityNotFoundException) {
+                    pendingCsv = null
+                    exportInProgress = false
+                    scope.launch { snackbar.showSnackbar(failed) }
+                }
             }
         }
     } else null
@@ -152,7 +177,7 @@ fun EntrantReservationDetailsScreen(
     }
     EntrantReservationDetailsContent(reservationId, state, location,
         controller::onCancelRequested, controller::onCancelDismissed, controller::onCancelConfirmed,
-        onBack, controller::onRetry, snackbar, onExport, onMessage)
+        onBack, controller::onRetry, snackbar, onExport, exportInProgress, onMessage)
 }
 
 /** Full-height Figma detail screen, with the shared navigation bar outside it. */
@@ -169,6 +194,7 @@ fun EntrantReservationDetailsContent(
     onRetry: () -> Unit = {},
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
     onExport: (() -> Unit)? = null,
+    exportInProgress: Boolean = false,
     onMessage: () -> Unit = {},
 ) {
     StatusBarIconStyle(darkIcons = false)
@@ -211,7 +237,8 @@ fun EntrantReservationDetailsContent(
                         contentAlignment = Alignment.Center) {
                         Text(stringResource(R.string.flow10_reservation_unavailable))
                     }
-                    else -> ReservationDetails(reservation, state, location, onCancelRequested, onExport, onMessage)
+                    else -> ReservationDetails(reservation, state, location, onCancelRequested, onExport,
+                        exportInProgress, onMessage)
                 }
             }
         }
@@ -225,7 +252,8 @@ fun EntrantReservationDetailsContent(
 /** Reservation facts and cancellation policy shown in the Figma detail card. */
 @Composable
 private fun ReservationDetails(reservation: Reservation, state: EntrantReservationsUiState,
-    location: String?, onCancelRequested: (String) -> Unit, onExport: (() -> Unit)?, onMessage: () -> Unit) {
+    location: String?, onCancelRequested: (String) -> Unit, onExport: (() -> Unit)?,
+    exportInProgress: Boolean, onMessage: () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 12.dp),
@@ -256,10 +284,12 @@ private fun ReservationDetails(reservation: Reservation, state: EntrantReservati
                 if (reservation.status == ReservationStatus.CANCELLED && reservation.cancelledAt != null) {
                     ReservationFact(R.drawable.flow10_cancel, R.string.flow10_status_cancelled,
                         reservationLocalDateTime(reservation.cancelledAt))
-                    if (onExport != null) {
-                        TextButton(onClick = onExport, modifier = Modifier.fillMaxWidth()) {
-                            Text(stringResource(R.string.cancellation_csv_download))
-                        }
+                }
+                if (onExport != null && (reservation.status == ReservationStatus.CONFIRMED ||
+                        (reservation.status == ReservationStatus.CANCELLED && reservation.cancelledAt != null))) {
+                    TextButton(onClick = onExport, enabled = !exportInProgress, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(if (reservation.status == ReservationStatus.CANCELLED)
+                            R.string.cancellation_csv_download else R.string.reservation_csv_download))
                     }
                 }
                 Button(onClick = onMessage, modifier = Modifier.fillMaxWidth(),

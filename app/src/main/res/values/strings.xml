@@ -603,6 +603,9 @@
     <string name="flow20_owner_fallback">Campsite owner</string>
     <string name="flow20_title">Conversation</string>
     <string name="flow20_sending_time">Sending…</string>
+    <string name="reservation_csv_download">Download reservation CSV</string>
+    <string name="reservation_csv_saved">Reservation CSV saved.</string>
+    <string name="reservation_csv_failed">Could not save the CSV. Tap Download again to retry.</string>
     <string name="admin_remove_campsite_button">Remove campsite</string>
     <string name="admin_remove_confirm_title">Remove this campsite?</string>
     <string name="admin_remove_confirm_body">This deletes %1$s. Entrants and the owner will be notified.</string>
