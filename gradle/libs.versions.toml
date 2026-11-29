@@ -16,6 +16,8 @@
 # dependency entries for the entrant QR scanner. Human review is pending.
 # Issue #151: GPT-6 (OpenAI), through Codex, assisted me with the Functions catalog entry.
 # GPT-6 (OpenAI), through Codex, assisted me with the Espresso-Intents test dependency for the owner photo-picker handoff.
+# Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek Addanki
+# add the Maps Compose entry, on November 29, 2026. Sashreek Addanki reviewed it.
 [versions]
 agp = "9.4.1"
 coreKtx = "1.19.1"
@@ -26,6 +28,7 @@ lifecycleRuntimeKtx = "2.11.0"
 activityCompose = "1.13.0"
 kotlin = "2.2.10"
 composeBom = "2026.02.01"
+mapsCompose = "7.0.0"
 navigationCompose = "2.10.2"
 kotlinxCoroutines = "1.11.0"
 dokka = "2.2.0"
@@ -45,6 +48,7 @@ androidx-espresso-intents = { group = "androidx.test.espresso", name = "espresso
 androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycleRuntimeKtx" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
+maps-compose = { group = "com.google.maps.android", name = "maps-compose", version.ref = "mapsCompose" }
 androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
 androidx-compose-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics" }
 androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }

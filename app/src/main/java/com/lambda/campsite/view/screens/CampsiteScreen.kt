@@ -9,8 +9,9 @@
  *
  * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
  * Addanki show the campsite's photo with a description and hide the
- * placeholder from TalkBack (#76), on November 28, 2026. Sashreek Addanki
- * reviewed it.
+ * placeholder from TalkBack (#76), and show its real location on a Google
+ * map instead of the placeholder drawing (US 01.01.05), on November 28,
+ * 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -44,6 +45,9 @@ import java.time.format.FormatStyle
 import java.util.Locale
 import coil3.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
+import com.lambda.campsite.view.components.CampsiteMap
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.aspectRatio
 
 /**
  * Published campsite details with live status and a link to the selected active lottery.
@@ -188,7 +192,18 @@ fun CampsiteContent(state: CampsiteUiState, onRetry: () -> Unit, onBack: () -> U
                             }
                             if (camp.tags.isNotEmpty()) CampsiteReadingSection(stringResource(R.string.section_tags)) { CampsiteReadingTags(camp.tags) }
                             CampsiteDivider()
-                            CampsiteReadingSection(stringResource(R.string.heading_location)) { CampsiteMapPlaceholder() }
+                            CampsiteReadingSection(stringResource(R.string.heading_location)) {
+                                val latitude = camp.latitude
+                                val longitude = camp.longitude
+                                if (latitude != null && longitude != null) {
+                                    CampsiteMap(latitude, longitude, camp.name,
+                                        Modifier.fillMaxWidth().aspectRatio(364f / 180f).clip(RoundedCornerShape(12.dp)))
+                                } else {
+                                    Text(stringResource(R.string.entrant_no_map_location),
+                                        style = MaterialTheme.typography.bodyMedium, color = CampSecondaryText)
+                                }
+                                Text(camp.location, style = MaterialTheme.typography.bodyMedium, color = CampSecondaryText)
+                            }
                             CampsiteDivider()
                             CampsiteReadingSection(stringResource(R.string.campsite_ratings_heading)) {
                                 CampsiteRating(camp.averageRating, camp.ratingCount)
