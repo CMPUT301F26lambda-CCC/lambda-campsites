@@ -65,7 +65,7 @@ class AdminProfileListController(
                 .collect { profiles ->
                     mutableState.update {
                         it.copy(
-                            profiles = profiles.sortedWith(
+                            profiles = profiles.filterNot(Profile::removed).sortedWith(
                                 compareBy({ it.name.lowercase() }, { it.deviceId }),
                             ),
                             isLoading = false,
