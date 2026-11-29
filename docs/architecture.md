@@ -325,8 +325,9 @@ Automatic lottery results reuse the ownership-checked lottery/entry listeners. T
 
 Both reservation details screens open the conversation for their reservation.
 `ConversationController` opens it through `ConversationRepository`, listens for new messages,
-and keeps earlier pages visible as replies arrive. The screen keeps an unsent draft after a
-failed write so the sender can retry it. Firestore rules limit the conversation to its
+and keeps earlier pages visible as replies arrive. If reconnecting skips a page, Load earlier
+starts at the new live page and fills the gap. A rejected local message leaves the chat, while
+its draft remains available to retry. Firestore rules limit the conversation to its
 owner and guest; the shared repository also marks incoming messages read while the chat is open.
 
 The entrant Home route owns the Scan QR code action. `QrScannerScreen` requests

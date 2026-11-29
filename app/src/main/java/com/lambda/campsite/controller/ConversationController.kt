@@ -57,6 +57,8 @@ class ConversationController(
     private var readJob: Job? = null
     private var latest: List<Message> = emptyList()
     private var older: List<Message> = emptyList()
+    private var loadBefore: Message? = null
+    private var pagingGeneration = 0
 
     init { observe() }
 
@@ -85,21 +87,27 @@ class ConversationController(
     /** Loads the next older page while the newest page stays live. */
     fun onLoadOlder() {
         val current = state.value
-        if (!current.hasOlder || current.isLoadingOlder || current.messages.isEmpty()) return
-        val before = current.messages.first()
+        if (!current.hasOlder || current.isLoadingOlder) return
+        val before = loadBefore ?: return
+        val generation = pagingGeneration
         mutableState.update { it.copy(isLoadingOlder = true, olderLoadFailed = false) }
         viewModelScope.launch {
             try {
                 val page = repository.loadOlderMessages(reservationId, before)
-                older = (page + older).distinctBy { it.id }
+                older = (older + page.filter { it.hasServerTime() }).distinctBy { it.id }
+                if (generation == pagingGeneration) {
+                    loadBefore = page.lastOrNull { it.hasServerTime() } ?: before
+                }
                 mutableState.update { it.copy(
                     messages = combinedMessages(), isLoadingOlder = false,
-                    hasOlder = page.size >= pageSize, olderLoadFailed = false,
+                    hasOlder = if (generation == pagingGeneration) page.size >= pageSize else it.hasOlder,
+                    olderLoadFailed = false,
                 ) }
             } catch (failure: CancellationException) {
                 throw failure
             } catch (_: Exception) {
-                mutableState.update { it.copy(isLoadingOlder = false, olderLoadFailed = true) }
+                mutableState.update { it.copy(isLoadingOlder = false,
+                    olderLoadFailed = generation == pagingGeneration) }
             }
         }
     }
@@ -115,13 +123,37 @@ class ConversationController(
             try {
                 repository.openConversation(reservationId)
                 repository.messages(reservationId).collect { page ->
-                    // Keep messages that moved off the newest page when a reply arrives.
-                    older = (older + latest.filterNot { previous -> page.any { it.id == previous.id } })
+                    val pageIds = page.map { it.id }.toSet()
+                    val oldestCurrent = page.filter { it.hasServerTime() }.minByOrNull { it.sentAt }
+                    val confirmedPrevious = latest.filter { it.hasServerTime() }
+                    // Only a confirmed message older than the new page has rolled off it.
+                    // A rejected local write disappears from the query and must disappear here too.
+                    val rolledOff = latest.filter { previous ->
+                        previous.id !in pageIds && previous.hasServerTime() &&
+                            oldestCurrent != null && previous.sentAt < oldestCurrent.sentAt
+                    }
+                    val removedIds = latest.filter { previous ->
+                        previous.id !in pageIds && rolledOff.none { it.id == previous.id }
+                    }.map { it.id }.toSet()
+                    older = (older.filterNot { it.id in removedIds || !it.hasServerTime() } + rolledOff)
                         .distinctBy { it.id }
+
+                    // A new full page can arrive after several replies while disconnected.
+                    // Restart paging at that page so the messages between it and the cached
+                    // history are reachable through Load earlier.
+                    val newWindow = oldestCurrent != null && confirmedPrevious.isNotEmpty() &&
+                        confirmedPrevious.none { it.id in pageIds } &&
+                        confirmedPrevious.all { it.sentAt < oldestCurrent.sentAt }
+                    val firstPage = latest.isEmpty()
+                    if (firstPage || newWindow || page.isEmpty()) {
+                        loadBefore = oldestCurrent
+                        pagingGeneration++
+                    }
                     latest = page
                     mutableState.update { current -> current.copy(
                         messages = combinedMessages(), isLoading = false, loadFailed = false,
-                        hasOlder = if (older.isEmpty()) page.size >= pageSize else current.hasOlder,
+                        hasOlder = if (firstPage || newWindow || page.isEmpty())
+                            loadBefore != null && page.size >= pageSize else current.hasOlder,
                     ) }
                     // A slow read acknowledgement must not hold up new messages.
                     readJob?.cancel()
@@ -143,6 +175,8 @@ class ConversationController(
         (older + latest).distinctBy { it.id }.sortedWith(
             compareBy<Message> { if (it.sentAt.seconds == 0L) Long.MAX_VALUE else it.sentAt.seconds }
                 .thenBy { it.sentAt.nanoseconds }.thenBy { it.id })
+
+    private fun Message.hasServerTime(): Boolean = sentAt.seconds != 0L || sentAt.nanoseconds != 0
 
     companion object {
         /** Builds the controller with the shared Firestore conversation repository. */

@@ -43,12 +43,16 @@ class FakeConversationRepository(
     private val stored = MutableStateFlow(initial)
     private val messages = mutableMapOf<String, MutableStateFlow<List<Message>>>()
     private var nextId = 1
+    private var rejectedMessage: Pair<String, String>? = null
 
     /** When `true`, every change throws as if the phone were offline. */
     var failSaves = false
 
     /** When true, loading earlier messages fails without changing the stored messages. */
     var failOlderLoads = false
+
+    /** When true, the next send appears locally, then is rejected and rolled back. */
+    var rejectNextSend = false
 
     override fun myConversations(): Flow<List<Conversation>> =
         stored.map { all ->
@@ -77,6 +81,13 @@ class FakeConversationRepository(
         val conversation = stored.value.firstOrNull { it.id == reservationId }
             ?: error("Can't send a message to $reservationId before its conversation is open.")
         val message = Message(id = "message-${nextId++}", senderId = myUserId, text = text, sentAt = Timestamp.now())
+        if (rejectNextSend) {
+            rejectNextSend = false
+            val pending = message.copy(sentAt = Timestamp(0, 0))
+            messagesFor(reservationId).update { it + pending }
+            rejectedMessage = reservationId to pending.id
+            throw IOException("Write rejected")
+        }
         messagesFor(reservationId).update { it + message }
         val sentByOwner = myUserId == conversation.ownerId
         stored.update { all ->
@@ -104,6 +115,18 @@ class FakeConversationRepository(
     /** Adds a message to a conversation without a call, like the other person sending it. */
     fun receiveElsewhere(reservationId: String, message: Message) {
         messagesFor(reservationId).update { it + message }
+    }
+
+    /** Delivers several replies in one snapshot, as after reconnecting. */
+    fun receiveManyElsewhere(reservationId: String, newMessages: List<Message>) {
+        messagesFor(reservationId).update { it + newMessages }
+    }
+
+    /** Removes the rejected local write when the server's rollback arrives. */
+    fun rollBackRejectedMessage() {
+        val (reservationId, messageId) = rejectedMessage ?: return
+        messagesFor(reservationId).update { all -> all.filterNot { it.id == messageId } }
+        rejectedMessage = null
     }
 
     private fun messagesFor(reservationId: String): MutableStateFlow<List<Message>> =

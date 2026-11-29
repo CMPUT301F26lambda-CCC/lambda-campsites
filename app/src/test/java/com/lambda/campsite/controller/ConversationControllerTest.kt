@@ -61,6 +61,25 @@ class ConversationControllerTest {
         assertEquals(1, controller.state.value.messages.size)
     }
 
+    @Test fun `rejected local message disappears before retry adds one confirmed message`() {
+        val repo = repository()
+        val controller = ConversationController(id, repo)
+        controller.onDraftChanged("Please use the north gate")
+        repo.rejectNextSend = true
+
+        controller.onSend()
+        assertTrue(controller.state.value.sendFailed)
+        assertEquals("Please use the north gate", controller.state.value.draft)
+        assertEquals(listOf("Please use the north gate"), controller.state.value.messages.map { it.text })
+
+        repo.rollBackRejectedMessage()
+        assertTrue(controller.state.value.messages.isEmpty())
+
+        controller.onSend()
+        assertFalse(controller.state.value.sendFailed)
+        assertEquals(listOf("Please use the north gate"), controller.state.value.messages.map { it.text })
+    }
+
     @Test fun `open failure has a retry and blank messages are not sent`() {
         val repo = repository()
         repo.failSaves = true
@@ -91,6 +110,27 @@ class ConversationControllerTest {
             controller.state.value.messages.map { it.id })
         controller.onLoadOlder()
         assertFalse(controller.state.value.hasOlder)
+    }
+
+    @Test fun `load earlier fills replies missed between live pages after reconnecting`() {
+        val repo = repository(pageSize = 2)
+        (1..4).forEach { number ->
+            repo.receiveElsewhere(id, Message("m$number", "guest", "Message $number", Timestamp(number.toLong(), 0)))
+        }
+        val controller = ConversationController(id, repo, pageSize = 2)
+        assertEquals(listOf("m3", "m4"), controller.state.value.messages.map { it.id })
+
+        repo.receiveManyElsewhere(id, (5..8).map { number ->
+            Message("m$number", "guest", "Message $number", Timestamp(number.toLong(), 0))
+        })
+        assertEquals(listOf("m3", "m4", "m7", "m8"), controller.state.value.messages.map { it.id })
+
+        controller.onLoadOlder()
+        assertEquals(listOf("m3", "m4", "m5", "m6", "m7", "m8"),
+            controller.state.value.messages.map { it.id })
+        controller.onLoadOlder()
+        controller.onLoadOlder()
+        assertEquals((1..8).map { "m$it" }, controller.state.value.messages.map { it.id })
     }
 
     @Test fun `failed older page can be retried without losing messages`() {
