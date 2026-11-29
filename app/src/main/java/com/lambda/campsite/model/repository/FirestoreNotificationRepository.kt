@@ -13,6 +13,9 @@
  * Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
  * Sashreek Addanki change it in November 2026, so notifications with a type
  * the app doesn't know are left out. Sashreek Addanki reviewed the change.
+ *
+ * Flow 26: Harmanjoth Kaur, November 2026. Claude Opus 5.5 (Anthropic), through
+ * Claude Code, helped add allNotifications for the admin's notification log.
  */
 package com.lambda.campsite.model.repository
 
@@ -56,6 +59,12 @@ class FirestoreNotificationRepository(
                 .liveSnapshots()
                 .map { it.toNotifications() }
         }
+
+    override fun allNotifications(): Flow<List<Notification>> =
+        notifications
+            .orderBy(NotificationFields.SENT_AT, Query.Direction.DESCENDING)
+            .liveSnapshots()
+            .map { it.toNotifications() }
 
     /**
      * Returns once the server accepts the change. Offline, the phone keeps the

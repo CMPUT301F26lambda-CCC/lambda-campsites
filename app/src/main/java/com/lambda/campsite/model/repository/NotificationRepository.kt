@@ -1,12 +1,15 @@
 /*
  * Purpose: loads this device's own notifications and marks them read. Only
  * a Cloud Function ever creates one.
+ * It also loads every notification for the admin's log (US 03.08.01).
  *
  * Outstanding issues: None known.
  *
  * AI use: Coded by Aarush Bhat with the assistance of Claude Sonnet 5
  * (Anthropic), through Claude Code, in November 2026, following the
  * pattern in CampsiteRepository. Aarush Bhat reviewed and committed it.
+ * AI use: Flow 26 Harmanjoth Kaur, November 2026. Claude Opus 5.5
+ * (Anthropic), through helped add allNotifications for the admin's notification log.
  */
 package com.lambda.campsite.model.repository
 
@@ -38,4 +41,12 @@ interface NotificationRepository {
      *   belongs to someone else.
      */
     suspend fun markAsRead(id: String)
+
+
+    /**
+     * Every notification the app has sent, to every entrant and owner,
+     * newest first, sent again whenever one is added or changes (US 03.08.01).
+     * Only an admin can read them all.
+     */
+    fun allNotifications(): Flow<List<Notification>>
 }
