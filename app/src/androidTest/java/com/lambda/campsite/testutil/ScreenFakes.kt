@@ -127,6 +127,15 @@ class ScreenFakeProfile(
     override fun profile(deviceId: String): Flow<Profile?> =
         stored.map { if (it.deviceId == deviceId) it else null }
 
+    override suspend fun removeProfile(deviceId: String) {
+        if (stored.value.deviceId == deviceId) stored.value = stored.value.copy(removed = true)
+    }
+
+    override suspend fun banOwner(deviceId: String) {
+        if (stored.value.deviceId == deviceId) stored.value = stored.value.copy(
+            ownerBanned = true, roles = stored.value.roles - com.lambda.campsite.model.Role.OWNER)
+    }
+
     override suspend fun save(profile: Profile) {
         stored.value = profile
     }

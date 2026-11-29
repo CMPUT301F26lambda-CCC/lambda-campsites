@@ -107,6 +107,24 @@ class FakeProfileRepository(initial: Profile) : ProfileRepository {
     override fun profile(deviceId: String): Flow<Profile?> =
         allProfiles().map { profiles -> profiles.firstOrNull { it.deviceId == deviceId } }
 
+    override suspend fun removeProfile(deviceId: String) {
+        if (failSaves) throw IOException("Offline")
+        require(deviceId != stored.value.deviceId) { "Cannot remove this profile." }
+        val target = directory.value.firstOrNull { it.deviceId == deviceId }
+            ?: throw IOException("Profile missing")
+        changeDirectoryElsewhere(directory.value.filterNot { it.deviceId == deviceId } +
+            target.copy(removed = true))
+    }
+
+    override suspend fun banOwner(deviceId: String) {
+        if (failSaves) throw IOException("Offline")
+        require(deviceId != stored.value.deviceId) { "Cannot ban this owner." }
+        val target = directory.value.firstOrNull { it.deviceId == deviceId }
+            ?: throw IOException("Profile missing")
+        changeDirectoryElsewhere(directory.value.filterNot { it.deviceId == deviceId } +
+            target.copy(ownerBanned = true, roles = target.roles - com.lambda.campsite.model.Role.OWNER))
+    }
+
     override suspend fun save(profile: Profile) {
         if (failSaves) throw IOException("Offline")
         saved += profile

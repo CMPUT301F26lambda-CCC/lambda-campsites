@@ -181,6 +181,23 @@ class FirestoreProfileRepository(
             }
         }.distinctUntilChanged()
 
+    /** Marks another user's profile for cleanup without deleting its account guard. */
+    override suspend fun removeProfile(deviceId: String) {
+        val adminId = auth.signedInUserId().first()
+        require(deviceId.isNotBlank() && deviceId != adminId) { "Choose another profile to remove." }
+        profiles.document(deviceId).update(ProfileFields.REMOVED, true).await()
+    }
+
+    /** Sets the permanent owner ban and removes Owner in one Firestore update. */
+    override suspend fun banOwner(deviceId: String) {
+        val adminId = auth.signedInUserId().first()
+        require(deviceId.isNotBlank() && deviceId != adminId) { "Choose another owner to remove." }
+        profiles.document(deviceId).update(mapOf(
+            ProfileFields.OWNER_BANNED to true,
+            ProfileFields.ROLES to FieldValue.arrayRemove("OWNER"),
+        )).await()
+    }
+
     /**
      * Saves [token] in the `pushToken` field of `profiles/{uid}`, changing
      * only that field (US 01.10.01). A profile change made at the same

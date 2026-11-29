@@ -65,6 +65,19 @@ interface ProfileRepository {
     fun profile(deviceId: String): Flow<Profile?>
 
     /**
+     * Marks another user's profile as removed (US 03.02.01). The cleanup
+     * function clears their personal data and related records. A small
+     * tombstone remains so the same account cannot recreate its profile.
+     */
+    suspend fun removeProfile(deviceId: String)
+
+    /**
+     * Removes another user's Owner role and bans them from taking it again
+     * (US 03.07.01). The cleanup function removes their campsites.
+     */
+    suspend fun banOwner(deviceId: String)
+
+    /**
      * Saves [profile], replacing the stored one.
      *
      * @throws Exception if the profile can't be saved, for example when the phone is offline.
