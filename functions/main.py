@@ -61,11 +61,16 @@
 # tests, in November 2026. Human review is pending.
 # Issue #194: DeepSeek V4.1 Flash Free (DeepSeek), through OpenCode, helped let every
 # owner of a multi-owner lottery use its waiting-list callables; human review pending.
+#
+# Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
+# Sashreek Addanki add draw_lottery_now, which lets an owner close
+# registration and draw at once, and share the draw between it and
+# draw_lotteries, on November 29, 2026. Sashreek Addanki reviewed it.
 """Cloud Functions for Lambda Campsite.
 
 docs/architecture.md section 4 lists every function: drawLotteries,
-sendPush, updateRatingStats, cleanUpCampsite, cleanUpProfile and
-cleanUpImage. Each one gets added here by its own issue.
+draw_lottery_now, sendPush, updateRatingStats, cleanUpCampsite,
+cleanUpProfile and cleanUpImage. Each one gets added here by its own issue.
 """
 
 import random
@@ -318,7 +323,70 @@ def _draw_in_transaction(transaction, db, lottery_ref, now):
     # so registration may have reopened since the query found it.
     if lottery["registrationCloses"] > now:
         return
+    _draw_open_lottery(transaction, db, lottery_ref, lottery, now)
 
+
+# Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+# Addanki write draw_lottery_now, on November 29, 2026. Sashreek Addanki
+# reviewed it.
+@https_fn.on_call()
+def draw_lottery_now(request: https_fn.CallableRequest) -> dict:
+    """Closes one lottery's registration now and draws it straight away (US 02.05.01).
+
+    The scheduled draw waits up to 5 minutes after registration closes. This
+    lets an owner end registration early and see the results at once.
+    """
+    if request.auth is None:
+        raise https_fn.HttpsError(https_fn.FunctionsErrorCode.UNAUTHENTICATED, "Sign in first.")
+    return draw_lottery_for_owner(firestore.client(), request.auth.uid, request.data,
+                                  datetime.now(timezone.utc))
+
+
+def draw_lottery_for_owner(db, uid, data, now):
+    """What draw_lottery_now runs, split out so tests can pass their own `now`.
+
+    Only an active owner of the lottery can draw it, and only while it's OPEN
+    and its registration has opened. Registration closes at `now`, then the
+    draw runs exactly as the scheduled one does, in the same transaction.
+    Returns how many entrants won out of how many were waiting.
+    """
+    lottery_id = data.get("lotteryId") if isinstance(data, dict) else None
+    if not isinstance(lottery_id, str) or not 0 < len(lottery_id) <= 1500 or "/" in lottery_id:
+        raise https_fn.HttpsError(https_fn.FunctionsErrorCode.INVALID_ARGUMENT, "A lottery ID is required.")
+    lottery_ref = db.document(f"lotteries/{lottery_id}")
+    _draw_now_in_transaction(db.transaction(), db, uid, lottery_ref, now)
+    drawn = lottery_ref.get().to_dict() or {}
+    return {"winners": drawn.get("drawnWinnerCount", 0), "entries": drawn.get("drawnEntryCount", 0)}
+
+
+@firestore.transactional
+def _draw_now_in_transaction(transaction, db, uid, lottery_ref, now):
+    """Checks the owner and the lottery, then draws it, all in one transaction."""
+    owner = db.document(f"profiles/{uid}").get(transaction=transaction).to_dict() or {}
+    lottery = lottery_ref.get(transaction=transaction).to_dict()
+    if lottery is None:
+        raise https_fn.HttpsError(https_fn.FunctionsErrorCode.NOT_FOUND, "There's no such lottery.")
+    if ("OWNER" not in owner.get("roles", []) or owner.get("ownerBanned", False)
+            or owner.get("removed", False) or not _is_lottery_owner(lottery, uid)):
+        raise https_fn.HttpsError(https_fn.FunctionsErrorCode.PERMISSION_DENIED,
+                                  "Only this lottery's owners can draw it.")
+    if lottery.get("status") != "OPEN":
+        raise https_fn.HttpsError(https_fn.FunctionsErrorCode.FAILED_PRECONDITION,
+                                  "This lottery has already been drawn or has ended.")
+    if lottery["registrationOpens"] > now:
+        raise https_fn.HttpsError(https_fn.FunctionsErrorCode.FAILED_PRECONDITION,
+                                  "Registration hasn't opened yet.")
+    _draw_open_lottery(transaction, db, lottery_ref, lottery, now, close_registration=True)
+
+
+def _draw_open_lottery(transaction, db, lottery_ref, lottery, now, close_registration=False):
+    """Picks the winners of an OPEN lottery whose checks have passed.
+
+    Shared by the scheduled draw and draw_lottery_now. It does every read
+    before any write, as a Firestore transaction needs. With
+    `close_registration`, the lottery's registrationCloses becomes `now`, so
+    it shows when the owner ended registration.
+    """
     waiting = (
         lottery_ref.collection("entries")
         .where(filter=FieldFilter("status", "==", "WAITING"))
@@ -332,19 +400,24 @@ def _draw_in_transaction(transaction, db, lottery_ref, now):
             campsite_names.append(campsite["name"].strip())
     winners = random.sample(waiting, k=min(lottery["numberOfWinners"], len(waiting)))
     winner_ids = {entry.id for entry in winners}
+    # An owner closing registration early ends it now, and the notices say so.
+    closes = now if close_registration else lottery["registrationCloses"]
 
     for entry in waiting:
         won = entry.id in winner_ids
         transaction.update(entry.reference, {"status": "WON" if won else "NOT_SELECTED"})
         notification = db.collection("notifications").document()
         transaction.set(notification, _lottery_notification(entry.get("entrantId"), lottery["name"], won,
-            lottery_ref.id, campsite_names or lottery.get("campsiteIds", []), lottery["registrationOpens"], lottery["registrationCloses"]))
+            lottery_ref.id, campsite_names or lottery.get("campsiteIds", []), lottery["registrationOpens"], closes))
 
-    transaction.update(lottery_ref, {
+    drawn = {
         "status": "DRAWN", "drawnAt": firestore.SERVER_TIMESTAMP,
         "drawnWinnerCount": len(winner_ids), "drawnEntryCount": len(waiting),
         "drawnCampsiteNames": campsite_names,
-    })
+    }
+    if close_registration:
+        drawn["registrationCloses"] = closes
+    transaction.update(lottery_ref, drawn)
 
 
 def _lottery_notification(recipient_id, lottery_name, won, lottery_id, campsite_names, registration_opens, registration_closes):
