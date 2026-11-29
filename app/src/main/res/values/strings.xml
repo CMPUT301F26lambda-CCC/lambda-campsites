@@ -579,4 +579,7 @@
     <string name="admin_moderation_rating_removed">Rating removed.</string>
     <string name="admin_moderation_review_removed">Review removed.</string>
     <string name="admin_moderation_removing">Removing…</string>
+    <string name="reservation_csv_download">Download reservation CSV</string>
+    <string name="reservation_csv_saved">Reservation CSV saved.</string>
+    <string name="reservation_csv_failed">Could not save the CSV. Tap Download again to retry.</string>
 </resources>
