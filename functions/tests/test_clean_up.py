@@ -11,7 +11,9 @@
 # AI use: Claude Opus 5.5 (Anthropic), used through Claude Code, helped write
 # these tests on November 27, 2026, following the clean-up design in
 # docs/architecture.md section 4. It helped with the test cases and the
-# Python syntax. Sashreek Addanki reviewed it.
+# Python syntax. Sashreek Addanki reviewed it. It also helped Sashreek
+# Addanki add the shared-lottery ownerIds test, on November 28, 2026.
+# Sashreek Addanki reviewed it.
 """Run against the Firestore emulator, like the other Cloud Functions tests."""
 
 from types import SimpleNamespace
@@ -93,6 +95,22 @@ def test_campsite_cleanup_takes_it_out_of_an_open_lottery_and_tells_the_waiting_
     [notice] = notices_for(db, "entrant-1")
     assert notice["type"] == "CAMPSITE_REMOVED"
     assert "still in the lottery" in notice["body"]
+
+
+def test_campsite_cleanup_takes_its_owner_out_of_a_shared_lottery(db):
+    add_campsite(db, campsite_id="pine", owner="owner-1")
+    add_campsite(db, campsite_id="cedar", owner="owner-2")
+    add_lottery(db, "shared", ["pine", "cedar"])
+    db.document("lotteries/shared").update({"ownerId": "owner-2", "ownerIds": ["owner-2", "owner-1"]})
+    add_lottery(db, "legacy", ["pine", "cedar"])
+
+    delete_campsite(db)
+
+    shared = db.document("lotteries/shared").get().to_dict()
+    assert shared["campsiteIds"] == ["cedar"]
+    assert shared["ownerIds"] == ["owner-2"]
+    # A lottery saved before ownerIds existed doesn't gain the field.
+    assert "ownerIds" not in db.document("lotteries/legacy").get().to_dict()
 
 
 def test_campsite_cleanup_ends_a_lottery_it_was_the_only_campsite_of(db):
