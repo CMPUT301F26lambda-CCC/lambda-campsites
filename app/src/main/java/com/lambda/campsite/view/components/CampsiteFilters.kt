@@ -13,7 +13,7 @@
  * a campsite's score, like "100% match", next to its lottery status on the search
  * results. The color shows how good the match is: dark green from 90%, light
  * green from 70%, and gray below that. The badge only displays the score;
- * MatchScoreController calculates it.
+ * MatchScore calculates it.
  * Outstanding issue- None
  */
 
@@ -497,12 +497,10 @@ fun MatchScoreBadge(score: Int) {
         score >= 70 -> CampPositive to DeepGreen
         else -> CampField to CampSecondaryText
     }
-
     Surface(
         color = background,
         contentColor = text,
         shape = RoundedCornerShape(8.dp),
-
     ) {
         Text(
             text = stringResource(R.string.match_score, score),
