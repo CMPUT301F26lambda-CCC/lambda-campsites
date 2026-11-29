@@ -33,7 +33,6 @@ interface NotificationRepository {
      * changes (US 01.03.01, 01.03.02).
      */
     fun myNotifications(): Flow<List<Notification>>
-
     /**
      * Marks the notification with this [id] as read.
      *
@@ -41,7 +40,6 @@ interface NotificationRepository {
      *   belongs to someone else.
      */
     suspend fun markAsRead(id: String)
-
 
     /**
      * Every notification the app has sent, to every entrant and owner,
