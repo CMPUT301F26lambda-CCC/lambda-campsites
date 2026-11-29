@@ -9,6 +9,10 @@
  * (Anthropic), through Claude Code, in November 2026, following the
  * pattern in FirestoreReservationRepository. Aarush Bhat reviewed and
  * committed it.
+ *
+ * Flow 26: Harmanjoth Kaur, November 2026. Claude Opus 5.5 (Anthropic), through
+ * Claude Code, helped add allConversations and allMessages for the admin's
+ * message log (US 03.12.01).
  */
 package com.lambda.campsite.model.repository
 
@@ -28,6 +32,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
+import com.lambda.campsite.model.LoggedMessage
 
 /**
  * Keeps conversations in Firestore at `conversations/{reservationId}`, and
@@ -65,6 +70,26 @@ class FirestoreConversationRepository(
                 )
                 .liveSnapshots()
                 .map { it.toConversations() }
+        }
+
+    override fun allConversations(): Flow<List<Conversation>> =
+        auth.signedInUserId().flatMapLatest {
+            conversations.liveSnapshots().map { it.toConversations() }
+        }
+
+    override fun allMessages(): Flow<List<LoggedMessage>> =
+        auth.signedInUserId().flatMapLatest {
+            firestore.collectionGroup(MESSAGES)
+                .orderBy(MessageFields.SENT_AT, Query.Direction.DESCENDING)
+                .liveSnapshots()
+                .map { snapshot ->
+                    snapshot.documents.mapNotNull { document ->
+                        // A message lives at conversations/{reservationId}/messages/{id}.
+                        val conversation = document.reference.parent.parent ?: return@mapNotNull null
+                        if (conversation.parent.id != COLLECTION) return@mapNotNull null
+                        LoggedMessage(conversation.id, MessageFields.fromMap(document.id, document.data.orEmpty()))
+                    }
+                }
         }
 
     override fun messages(reservationId: String): Flow<List<Message>> =
