@@ -766,4 +766,21 @@
     <string name="featured_rating_format">%1$.1f stars (%2$d)</string>
     <string name="featured_photo">Photo of %1$s</string>
     <string name="featured_card_details">View %1$s details</string>
+
+    <!-- The owner's Messages list (US 02.12.01). -->
+    <string name="owner_messages_title">Messages</string>
+    <string name="owner_messages_home_none">Chats with your guests</string>
+    <plurals name="owner_messages_home_unread">
+        <item quantity="one">%d unread message</item>
+        <item quantity="other">%d unread messages</item>
+    </plurals>
+    <string name="owner_messages_empty_title">No messages yet</string>
+    <string name="owner_messages_empty_body">When a guest messages you about a booking, the chat shows up here. You can also start one from a reservation.</string>
+    <string name="owner_messages_load_failed">Couldn\'t load your messages.</string>
+    <string name="owner_messages_stay">%1$s · %2$s to %3$s</string>
+    <plurals name="owner_messages_unread_badge">
+        <item quantity="one">%d unread</item>
+        <item quantity="other">%d unread</item>
+    </plurals>
+    <string name="owner_messages_row_description">%1$s, %2$s. %3$s Last message, %4$s: %5$s</string>
 </resources>

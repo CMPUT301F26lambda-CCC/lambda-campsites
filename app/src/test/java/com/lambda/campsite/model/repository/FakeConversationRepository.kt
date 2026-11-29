@@ -9,6 +9,10 @@
  * (Anthropic), through Claude Code, in November 2026, following the
  * pattern in FakeReservationRepository. Aarush Bhat reviewed and
  * committed it.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki add ownerConversations(), on November 29, 2026. Sashreek
+ * Addanki reviewed it.
  */
 package com.lambda.campsite.model.repository
 
@@ -64,6 +68,11 @@ class FakeConversationRepository(
         stored.map { all ->
             all.filter { it.ownerId == myUserId || it.guestId == myUserId }
                 .sortedByDescending { it.lastMessageAt ?: Timestamp(0, 0) }
+        }
+
+    override fun ownerConversations(): Flow<List<Conversation>> =
+        stored.map { all ->
+            all.filter { it.ownerId == myUserId }.sortedByDescending { it.lastMessageAt ?: Timestamp(0, 0) }
         }
 
     override fun messages(reservationId: String): Flow<List<Message>> =

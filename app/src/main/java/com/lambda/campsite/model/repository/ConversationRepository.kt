@@ -10,6 +10,10 @@
  * AI use: Coded by Aarush Bhat with the assistance of Claude Sonnet 5
  * (Anthropic), through Claude Code, in November 2026, following the
  * pattern in ReservationRepository. Aarush Bhat reviewed and committed it.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki add ownerConversations() for the owner's Messages list, on
+ * November 29, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.model.repository
 
@@ -34,6 +38,13 @@ interface ConversationRepository {
      * conversation nobody has opened yet isn't in this list.
      */
     fun myConversations(): Flow<List<Conversation>>
+
+    /**
+     * The conversations about this device's campsites, where it's the
+     * owner, newest message first, sent again whenever one changes (the
+     * owner's Messages list, US 02.12.01).
+     */
+    fun ownerConversations(): Flow<List<Conversation>>
 
     /**
      * The newest page of messages in the conversation with this

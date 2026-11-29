@@ -9,6 +9,10 @@
  * (Anthropic), through Claude Code, in November 2026, following the
  * pattern in FirestoreReservationRepository. Aarush Bhat reviewed and
  * committed it.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki add ownerConversations(), a plain ownerId query the rules allow,
+ * on November 29, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.model.repository
 
@@ -66,6 +70,17 @@ class FirestoreConversationRepository(
                 )
                 .liveSnapshots()
                 .map { it.toConversations() }
+        }
+
+    override fun ownerConversations(): Flow<List<Conversation>> =
+        auth.signedInUserId().flatMapLatest { uid ->
+            conversations
+                .whereEqualTo(ConversationFields.OWNER_ID, uid)
+                .liveSnapshots()
+                // Sorted here, so the query needs no composite index.
+                .map { snapshot ->
+                    snapshot.toConversations().sortedByDescending { it.lastMessageAt ?: Timestamp(0, 0) }
+                }
         }
 
     override fun messages(reservationId: String): Flow<List<Message>> =
