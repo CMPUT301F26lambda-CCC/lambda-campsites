@@ -370,6 +370,43 @@ def _lottery_notification(recipient_id, lottery_name, won, lottery_id, campsite_
     }
 
 
+# Flow 21 (#201, #56): GPT-6 through Codex assisted Lalith Valluru with
+# confirmation notices and emulator regression tests. Deployment remains required.
+@firestore_fn.on_document_created(document="reservations/{reservationId}")
+def notify_confirmed_reservation(event: firestore_fn.Event) -> None:
+    """Create the guest's receipt after the booking transaction commits."""
+    if event.data is None:
+        return
+    create_confirmation_notification(firestore.client(), event.params["reservationId"],
+                                     event.data.to_dict())
+
+
+def create_confirmation_notification(db, reservation_id, reservation):
+    """Persist one receipt per booking, independent of the guest's push preference.
+
+    Use event data so delayed or duplicate events cannot change the original receipt.
+    The shared writer retries transient failures and a deterministic ID makes retries safe.
+    Existing send_push handles FCM and notification opt-out; the inbox copy remains available.
+    """
+    if not reservation or reservation.get("status") != "CONFIRMED":
+        return
+    guest_id = reservation.get("guestId")
+    if not guest_id:
+        return
+    campsite = reservation.get("campsiteName") or "your campsite"
+    number = reservation_id[:8].upper()
+    _create_notice_once(db, sha256(f"reservation-confirmed/{reservation_id}".encode()).hexdigest(), {
+        "recipientId": guest_id,
+        "type": "RESERVATION_CONFIRMED",
+        "title": "Reservation confirmed",
+        "body": (f"Your reservation at {campsite} is confirmed. "
+                 f"Stay: {reservation.get('checkIn')} to {reservation.get('checkOut')}. "
+                 f"Reservation number: {number}. Reservation ID: {reservation_id}."),
+        "sentAt": firestore.SERVER_TIMESTAMP,
+        "read": False,
+    })
+
+
 @firestore_fn.on_document_updated(document="reservations/{reservationId}")
 def notify_rejected_reservation(event: firestore_fn.Event) -> None:
     """Notify the entrant once when an owner rejects a confirmed reservation."""
