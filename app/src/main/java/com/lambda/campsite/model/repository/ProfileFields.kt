@@ -7,6 +7,10 @@
  * AI use: Claude Opus 5.5 (Anthropic), used through Claude Code, helped write
  * this file in October 2026. It helped with the Kotlin code, syntax and KDoc.
  * Sashreek Addanki reviewed it and committed it.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
+ * Sashreek Addanki store the profile photo's imageId (#198), on November 29, 2026. Sashreek Addanki
+ * reviewed it.
  */
 package com.lambda.campsite.model.repository
 
@@ -35,6 +39,7 @@ object ProfileFields {
     const val OWNER_BANNED = "ownerBanned"
     const val REMOVED = "removed"
     const val PUSH_TOKEN = "pushToken"
+    const val IMAGE_ID = "imageId"
 
     /** The document fields for [profile]. */
     fun toMap(profile: Profile): Map<String, Any?> = mapOf(
@@ -47,6 +52,7 @@ object ProfileFields {
         OWNER_BANNED to profile.ownerBanned,
         REMOVED to profile.removed,
         PUSH_TOKEN to profile.pushToken,
+        IMAGE_ID to profile.imageId,
     )
 
     /**
@@ -72,6 +78,7 @@ object ProfileFields {
             ownerBanned = fields[OWNER_BANNED] as? Boolean ?: defaults.ownerBanned,
             removed = fields[REMOVED] as? Boolean ?: defaults.removed,
             pushToken = fields[PUSH_TOKEN] as? String,
+            imageId = fields[IMAGE_ID] as? String,
         )
     }
 }
