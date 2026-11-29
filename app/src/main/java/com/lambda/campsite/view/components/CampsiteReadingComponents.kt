@@ -5,6 +5,11 @@
  * AI use: OpenAI GPT-6 (OpenAI), through Codex, assisted with layout and semantics;
  * human review pending.
  * Flow 9 (#126): optional selection callback keeps View details separate from choosing a campsite.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki make each campsite card one TalkBack stop and let a card say
+ * whether it's selected (#75, #78), on November 28, 2026. Sashreek Addanki
+ * reviewed it.
  */
 package com.lambda.campsite.view.components
 
@@ -75,8 +80,13 @@ fun CampsiteRating(average: Double?, count: Int, compact: Boolean = false) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CampsiteSummaryCard(name: String, location: String, maxGuests: Int, rating: Double?, ratingCount: Int,
-    onDetails: () -> Unit, status: @Composable () -> Unit = {}, onSelect: (() -> Unit)? = null) {
-    Card(onClick = onSelect ?: onDetails, shape = RoundedCornerShape(16.dp),
+    onDetails: () -> Unit, status: @Composable () -> Unit = {}, onSelect: (() -> Unit)? = null,
+    selected: Boolean? = null) {
+    // The card is one TalkBack stop that reads its name, location, guests and
+    // rating together (US 04.02.01). When it's a choice, it also says whether
+    // it's selected (US 04.05.01).
+    val choice = if (selected != null) Modifier.semantics { this.selected = selected; role = Role.RadioButton } else Modifier
+    Card(onClick = onSelect ?: onDetails, modifier = choice, shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = CampSurfaceHigh, contentColor = CampOnSurface)) {
         Column(Modifier.fillMaxWidth().padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -84,7 +94,7 @@ fun CampsiteSummaryCard(name: String, location: String, maxGuests: Int, rating: 
                 Surface(color = CampField, shape = RoundedCornerShape(12.dp), modifier = Modifier.size(72.dp)) {
                     Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Photo, null, tint = CampSecondaryText) }
                 }
-                Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(name, style = MaterialTheme.typography.titleMedium)
                     CampsiteInfoRow(Icons.Outlined.LocationOn, location)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

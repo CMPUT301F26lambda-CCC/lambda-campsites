@@ -6,6 +6,11 @@
  * human review pending.
  * Flow 17 (#192): GPT-6 (OpenAI), through Codex, assisted Sreeman Reddy with
  * the written-review section and sheet entry point. Human review is pending.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki show the campsite's photo with a description and hide the
+ * placeholder from TalkBack (#76), on November 28, 2026. Sashreek Addanki
+ * reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -37,6 +42,8 @@ import com.lambda.campsite.view.theme.*
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+import coil3.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
 
 /**
  * Published campsite details with live status and a link to the selected active lottery.
@@ -108,7 +115,13 @@ fun CampsiteContent(state: CampsiteUiState, onRetry: () -> Unit, onBack: () -> U
             val camp = state.campsite
             LazyColumn(Modifier.fillMaxSize()) {
                 item {
-                    Column(Modifier.fillMaxWidth().height(168.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                    val photoUrl = state.photoUrl
+                    // TalkBack names the photo's campsite, and skips the
+                    // placeholder, which isn't a photo (US 04.03.01).
+                    if (photoUrl != null && camp != null) AsyncImage(photoUrl,
+                        contentDescription = stringResource(R.string.entrant_campsite_photo, camp.name),
+                        modifier = Modifier.fillMaxWidth().height(168.dp), contentScale = ContentScale.Crop)
+                    else Column(Modifier.fillMaxWidth().height(168.dp).clearAndSetSemantics {}, horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
                         Icon(Icons.Outlined.Photo, null, Modifier.size(32.dp), tint = Mint)
                         Text(stringResource(R.string.entrant_campsite_photo_placeholder), style = MaterialTheme.typography.labelSmall, color = Mint)

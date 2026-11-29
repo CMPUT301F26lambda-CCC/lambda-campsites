@@ -9,7 +9,7 @@
  * Sashreek Addanki reviewed it and committed it.
  *
  * Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
- * Sashreek Addanki store the profile photo's imageId (#198), on November 29, 2026. Sashreek Addanki
+ * Sashreek Addanki store the profile photo's imageId (#198), on November 28, 2026. Sashreek Addanki
  * reviewed it.
  */
 package com.lambda.campsite.model.repository
