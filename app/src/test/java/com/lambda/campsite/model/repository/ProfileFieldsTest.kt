@@ -8,7 +8,7 @@
  * syntax. Sashreek Addanki reviewed them, ran them and committed them.
  *
  * Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
- * Sashreek Addanki add the photo to the stored profile (#198), on November 29, 2026. Sashreek Addanki
+ * Sashreek Addanki add the photo to the stored profile (#198), on November 28, 2026. Sashreek Addanki
  * reviewed it.
  */
 package com.lambda.campsite.model.repository

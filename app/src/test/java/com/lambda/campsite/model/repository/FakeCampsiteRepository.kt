@@ -73,6 +73,11 @@ class FakeCampsiteRepository(
         }
     }
 
+    override suspend fun delete(id: String) {
+        if (failSaves) throw IOException("Offline")
+        stored.update { it - id }
+    }
+
     /** Changes or adds a campsite without a save, like its owner editing it on another phone. */
     fun changeElsewhere(campsite: Campsite) {
         stored.update { it + (campsite.id to campsite) }

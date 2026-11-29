@@ -38,6 +38,7 @@ import com.lambda.campsite.model.LotteryStatus
 import com.lambda.campsite.model.Profile
 import com.lambda.campsite.model.Reservation
 import com.lambda.campsite.model.ReservationStatus
+import com.lambda.campsite.model.Role
 import com.lambda.campsite.testutil.FirestoreEmulator
 import com.lambda.campsite.testutil.LambdaTestRunner
 import com.lambda.campsite.testutil.signInAsNewUser
@@ -47,6 +48,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeout
@@ -114,6 +116,20 @@ class FirestoreReservationRepositoryTest {
         setUpOnServer(reservation("elsewhere", ownerId = uid, campsiteId = "campsite-2"))
 
         assertEventuallySends(listOf(here), repository.campsiteReservations("campsite-1"))
+    }
+
+    @Test
+    fun reservationsForReturnsEveryonesReservationsAtThatCampsiteForAnAdmin() {
+        FirestoreEmulator.setIgnoringRules(
+            "profiles/$uid",
+            ProfileFields.toMap(Profile(deviceId = uid, name = "Alex Kim", email = "alex@example.com", roles = setOf(Role.ENTRANT, Role.ADMIN))),
+        )
+        val theirs = reservation("theirs", ownerId = "owner-a", campsiteId = "campsite-1")
+        val alsoTheirs = reservation("also-theirs", ownerId = "owner-b", campsiteId = "campsite-1")
+        setUpOnServer(theirs)
+        setUpOnServer(alsoTheirs)
+
+        assertEventuallySends(setOf(theirs, alsoTheirs), repository.reservationsFor("campsite-1").map { it.toSet() })
     }
 
     @Test

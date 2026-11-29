@@ -19,6 +19,7 @@ import com.google.firebase.firestore.firestore
 import com.lambda.campsite.model.Availability
 import com.lambda.campsite.model.Campsite
 import com.lambda.campsite.model.Profile
+import com.lambda.campsite.model.Role
 import com.lambda.campsite.testutil.FirestoreEmulator
 import com.lambda.campsite.testutil.firestoreErrorFrom
 import com.lambda.campsite.testutil.signInAsNewUser
@@ -106,6 +107,28 @@ class FirestoreCampsiteRepositoryTest {
         runBlocking { withTimeout(TIMEOUT_MS) { repository.save(edited) } }
 
         assertEquals(edited.copy(ratingCount = 2, ratingSum = 9), campsiteOnServer("mine"))
+    }
+
+    @Test
+    fun adminDeletesACampsite() {
+        FirestoreEmulator.setIgnoringRules("profiles/$uid", ProfileFields.toMap(
+            Profile(deviceId = uid, name = "Alex Kim", email = "alex@example.com", roles = setOf(Role.ENTRANT, Role.ADMIN)),
+        ))
+        setUpOnServer(campsite(id = "theirs", ownerId = "someone-else"))
+
+        runBlocking { withTimeout(TIMEOUT_MS) { repository.delete("theirs") } }
+
+        val stillThere = runBlocking { firestore.document("campsites/theirs").get(Source.SERVER).await().exists() }
+        assertEquals(false, stillThere)
+    }
+
+    @Test
+    fun nonAdminCantDeleteACampsite() {
+        setUpOnServer(campsite(id = "mine", ownerId = uid))
+
+        val error = firestoreErrorFrom { repository.delete("mine") }
+
+        assertEquals(FirebaseFirestoreException.Code.PERMISSION_DENIED, error?.code)
     }
 
     @Test

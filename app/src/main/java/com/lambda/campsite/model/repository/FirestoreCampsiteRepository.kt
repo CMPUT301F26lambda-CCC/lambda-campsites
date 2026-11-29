@@ -136,6 +136,10 @@ class FirestoreCampsiteRepository(
         calendar(campsiteId).set(AvailabilityFields.seasonFields(seasonStart, seasonEnd), SetOptions.merge()).await()
     }
 
+    override suspend fun delete(id: String) {
+        campsites.document(id).delete().await()
+    }
+
     private fun calendar(campsiteId: String): DocumentReference =
         campsites.document(campsiteId).collection(AVAILABILITY).document(CALENDAR)
 

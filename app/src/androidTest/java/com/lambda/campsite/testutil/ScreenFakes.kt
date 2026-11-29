@@ -3,6 +3,10 @@
  * OpenCode, at Raghav Sethi's request. It helped with the in-memory fakes for
  * the lottery screens' UI tests, following the shape of the fake repositories
  * in the unit-test source set. Raghav Sethi reviewed, tested, and committed it.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
+ * Sashreek Addanki add allProfiles to ScreenFakeProfile, on November 28,
+ * 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.testutil
 
@@ -49,6 +53,10 @@ class ScreenFakeCampsites(initial: List<Campsite> = emptyList()) : CampsiteRepos
     override suspend fun setSeason(campsiteId: String, seasonStart: java.time.LocalDate, seasonEnd: java.time.LocalDate) {
         // No lottery screen needs a campsite's calendar. If one ever does,
         // keep the booked nights here the way the unit-test fake does.
+    }
+
+    override suspend fun delete(id: String) {
+        stored.update { it - id }
     }
 }
 
@@ -114,6 +122,8 @@ class ScreenFakeProfile(
 
     override fun currentProfile(): Flow<Profile> = stored
 
+    override fun allProfiles(): Flow<List<Profile>> = stored.map { listOf(it) }
+
     override suspend fun save(profile: Profile) {
         stored.value = profile
     }
@@ -122,6 +132,4 @@ class ScreenFakeProfile(
         // No lottery screen test changes a push token; check the profile's
         // test fakes for how a real fake would store it.
     }
-
-    override suspend fun profile(uid: String): Profile? = if (uid == stored.value.deviceId) stored.value else null
 }

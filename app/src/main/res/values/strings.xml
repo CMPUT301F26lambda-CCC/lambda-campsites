@@ -24,6 +24,12 @@
   2026. Harmanjoth Kaur reviewed and committed them.
   Flow 27 (#195, #196): GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav
   Sethi write the admin moderation strings in November 2026; human review pending.
+
+  Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+  Addanki add the TalkBack stepper, selection, photo and label strings (#74,
+  #76, #78, #80), on November 28, 2026. Sashreek Addanki reviewed them. It
+  also helped Sashreek Addanki reword the campsite removal warning (#41), on
+  November 28, 2026.
 -->
 <!-- Follow-up #172: Lalith Valluru, 2026-11-04. OpenAI GPT-6 through Codex assisted with edit labels and plurals; human review pending. -->
 <resources>
@@ -239,8 +245,10 @@
     <string name="action_ok">OK</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_edit">Edit</string>
-    <string name="action_decrease">Less</string>
-    <string name="action_increase">More</string>
+    <string name="new_lottery_fewer_winners">Fewer winners</string>
+    <string name="new_lottery_more_winners">More winners</string>
+    <string name="new_lottery_lower_capacity">Lower the waiting-list capacity</string>
+    <string name="new_lottery_raise_capacity">Raise the waiting-list capacity</string>
     <string name="error_lottery_no_campsites">Select at least one campsite.</string>
     <string name="error_lottery_too_many_campsites">A lottery can cover at most five campsites.</string>
     <string name="error_lottery_missing_dates">Choose every date before continuing.</string>
@@ -579,10 +587,14 @@
     <string name="admin_moderation_rating_removed">Rating removed.</string>
     <string name="admin_moderation_review_removed">Review removed.</string>
     <string name="admin_moderation_removing">Removing…</string>
-    <string name="admin_message_log_title">Messages</string>
-    <string name="admin_message_log_search_label">Search by sender or recipient</string>
-    <string name="admin_message_log_empty">No messages yet.</string>
-    <string name="admin_message_log_load_failed">Couldn\'t load the message log.</string>
-    <string name="admin_message_log_from">From: %1$s</string>
-    <string name="admin_message_log_to">To: %1$s</string>
+    <string name="admin_remove_campsite_button">Remove campsite</string>
+    <string name="admin_remove_confirm_title">Remove this campsite?</string>
+    <string name="admin_remove_confirm_body">This deletes %1$s. Entrants and the owner will be notified.</string>
+    <string name="admin_remove_warning_active">This campsite has an open lottery or an upcoming stay. Removing it takes it out of the lottery, which ends if this was its only campsite, and cancels the stay.</string>
+    <string name="admin_remove_failed">Couldn\'t remove the campsite. Check your connection and try again.</string>
+    <string name="entrant_campsite_photo">Photo of %1$s</string>
+    <string name="profile_close_edit">Close edit profile</string>
+    <string name="map_location_pin">Campsite location pin</string>
+    <string name="a11y_selected">Selected</string>
+    <string name="a11y_not_selected">Not selected</string>
 </resources>
