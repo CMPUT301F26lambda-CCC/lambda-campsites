@@ -106,6 +106,7 @@ import com.lambda.campsite.controller.AdminProfileDetailsController
 import com.lambda.campsite.controller.AdminProfileListController
 import com.lambda.campsite.controller.CampsiteQrCodeController
 import com.lambda.campsite.controller.CampsiteReviewController
+import com.lambda.campsite.controller.CampsiteRatingController
 import com.lambda.campsite.controller.MapLocationController
 import com.lambda.campsite.controller.NewLotteryController
 import com.lambda.campsite.controller.OwnerCampsiteAddController
@@ -146,6 +147,7 @@ import com.lambda.campsite.view.screens.AdminProfileDetailsScreen
 import com.lambda.campsite.view.screens.AdminProfileListScreen
 import com.lambda.campsite.view.screens.PlaceholderScreen
 import com.lambda.campsite.view.screens.SearchScreen
+import com.lambda.campsite.view.screens.FeaturedPreferencesScreen
 import com.lambda.campsite.view.screens.CampsiteScreen
 import com.lambda.campsite.view.screens.EntrantLotteryDetailsScreen
 import com.lambda.campsite.view.screens.ProfileScreen
@@ -298,6 +300,7 @@ fun LambdaCampsiteApp(
     val state by profileController.state.collectAsStateWithLifecycle()
     val tabs = AppTab.forRole(state.activeRole)
     val SETTINGS_ROUTE = "settings"
+    val FEATURED_PREFERENCES_ROUTE = "featured_preferences"
     val EDIT_PROFILE_ROUTE = "edit_profile"
     val FIRST_LAUNCH_ROUTE = "first_launch"
 
@@ -404,6 +407,7 @@ fun LambdaCampsiteApp(
                                     controller = profileController,
                                     onEditProfile = { navController.navigate(EDIT_PROFILE_ROUTE) },
                                     onSettings = { navController.navigate(SETTINGS_ROUTE) },
+                                    onFeaturedPreferences = { navController.navigate(FEATURED_PREFERENCES_ROUTE) },
                                     onBack = { navController.navigateToTab(tabs.first()) },
                                     photoUrl = photo.photoUrl,
                                 )
@@ -567,10 +571,14 @@ fun LambdaCampsiteApp(
                         key = "entrant-reviews-$campsiteId",
                         factory = CampsiteReviewController.createFactory(campsiteId),
                     )
+                    val ratingController: CampsiteRatingController = viewModel(
+                        key = "entrant-rating-$campsiteId",
+                        factory = CampsiteRatingController.createFactory(campsiteId),
+                    )
                     CampsiteScreen(campsiteController, lotteryController, onBack = { navController.popBackStack() },
                         onLotteryClick = { lotteryId -> navController.navigate(
                             "entrant/home/details/${Uri.encode(campsiteId)}/lottery/${Uri.encode(lotteryId)}") },
-                        reviewController = reviewController)
+                        reviewController = reviewController, ratingController = ratingController)
                 }
 
                 composable(ENTRANT_LOTTERY_ROUTE, arguments = listOf(
@@ -785,6 +793,10 @@ fun LambdaCampsiteApp(
                         isDeleting = state.isDeleting,
                         deleteFailed = state.error == ProfileError.DELETE_FAILED,
                     )
+                }
+
+                composable(FEATURED_PREFERENCES_ROUTE) {
+                    FeaturedPreferencesScreen(profileController, onBack = { navController.popBackStack() })
                 }
 
                 composable(OWNER_LOTTERY_DETAILS_ROUTE) { entry ->

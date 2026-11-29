@@ -30,6 +30,7 @@ import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
 import com.lambda.campsite.model.Profile
+import com.lambda.campsite.model.CampsitePreferences
 import com.lambda.campsite.model.Role
 import com.lambda.campsite.testutil.FirestoreEmulator
 import com.lambda.campsite.testutil.firestoreErrorFrom
@@ -92,6 +93,18 @@ class FirestoreProfileRepositoryTest {
 
         assertEquals(changed, profileOnServer())
         assertEquals(changed, firstProfile { it == changed })
+    }
+
+    @Test
+    fun emulatorSetupAcceptsNestedCampsitePreferences() {
+        val choices = CampsitePreferences(locations = listOf("Banff"), typicalGuests = 2,
+            minPrice = 40.0, maxPrice = 120.0, amenities = listOf("Showers"))
+        val profile = Profile(deviceId = uid, name = "Guest", email = "guest@example.com",
+            campsitePreferences = choices)
+
+        FirestoreEmulator.setIgnoringRules("profiles/$uid", ProfileFields.toMap(profile))
+
+        assertEquals(profile, profileOnServer())
     }
 
     @Test

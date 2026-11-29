@@ -23,6 +23,7 @@
 package com.lambda.campsite.controller
 
 import com.lambda.campsite.model.Profile
+import com.lambda.campsite.model.CampsitePreferences
 import com.lambda.campsite.model.Role
 import com.lambda.campsite.model.repository.FakeProfileRepository
 import com.lambda.campsite.testutil.MainDispatcherRule
@@ -43,6 +44,33 @@ class ProfileControllerTest {
 
     private val entrant = Profile(deviceId = "device-1", name = "Jordan Lee", email = "jordan@example.com")
     private val owner = entrant.copy(roles = setOf(Role.ENTRANT, Role.OWNER))
+
+    @Test
+    fun `saving and clearing featured choices updates the profile`() {
+        val repository = FakeProfileRepository(entrant)
+        val controller = ProfileController(repository)
+        val choices = CampsitePreferences(locations = listOf("Banff"), typicalGuests = 2)
+        var saved = 0
+
+        controller.onSaveCampsitePreferences(choices) { saved++ }
+        assertEquals(choices, controller.state.value.profile?.campsitePreferences)
+        controller.onSaveCampsitePreferences(CampsitePreferences()) { saved++ }
+        assertEquals(CampsitePreferences(), controller.state.value.profile?.campsitePreferences)
+        assertEquals(2, saved)
+    }
+
+    @Test
+    fun `failed featured save leaves the old choices in place`() {
+        val repository = FakeProfileRepository(entrant).apply { failSaves = true }
+        val controller = ProfileController(repository)
+        var saved = false
+
+        controller.onSaveCampsitePreferences(CampsitePreferences(locations = listOf("Jasper"))) { saved = true }
+
+        assertEquals(CampsitePreferences(), controller.state.value.profile?.campsitePreferences)
+        assertEquals(ProfileError.SAVE_FAILED, controller.state.value.error)
+        assertEquals(false, saved)
+    }
 
     @Test
     fun `state shows the profile from the repository as an entrant`() {
