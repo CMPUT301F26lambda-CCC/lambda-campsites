@@ -18,6 +18,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.test.platform.app.InstrumentationRegistry
@@ -58,12 +59,38 @@ class AdminCampsiteModerationScreenTest {
         } }
 
         compose.onNodeWithText("Moose Lake Campsite").assertIsDisplayed()
+        // The full details section (US 03.04.01) sits above the lists.
         compose.onNodeWithText(context.getString(R.string.admin_moderation_stars_format, 2))
-            .assertIsDisplayed()
+            .performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Rude note left at the site.").assertIsDisplayed()
         compose.onAllNodesWithText(text(R.string.admin_moderation_remove))[0]
             .performClick()
         compose.runOnIdle { assertEquals(ModerationItemId(true, "entrant-1"), requested) }
+    }
+
+    @Test fun theFullCampsiteDetailsShowAboveTheLists() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val full = Campsite("site-1", "owner-1", "Moose Lake Campsite", "Alberta",
+            description = "Lakeside pitches.", amenities = listOf("Fire pit", "Showers"),
+            maxOccupancy = 6, pricePerNight = 25.0, rules = "Quiet hours at ten.",
+            ratingCount = 2, ratingSum = 7, ownerName = "Avery Stone")
+        compose.setContent { LambdaCampsiteTheme {
+            AdminCampsiteModerationContent(
+                AdminCampsiteModerationUiState(campsite = full, isLoading = false),
+                onRetry = {}, onRemoveRequested = {}, onRemovalConfirmed = {},
+                onRemovalDismissed = {}, onRemovalRetry = {}, onBack = {})
+        } }
+
+        compose.onNodeWithText("Moose Lake Campsite").assertIsDisplayed()
+        compose.onNodeWithText("Avery Stone").assertIsDisplayed()
+        compose.onNodeWithText("Alberta").assertIsDisplayed()
+        compose.onNodeWithText("Lakeside pitches.").assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.admin_campsite_details_occupancy_format, 6))
+            .assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.price_per_night_format, 25.0))
+            .assertIsDisplayed()
+        compose.onNodeWithText("Quiet hours at ten.").assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.admin_campsite_published)).assertIsDisplayed()
     }
 
     @Test fun confirmingTheDialogAsksToRemoveAndReportsTheChoice() {
@@ -80,7 +107,8 @@ class AdminCampsiteModerationScreenTest {
                 onRemovalRetry = {}, onBack = {})
         } }
 
-        compose.onAllNodesWithText(text(R.string.admin_moderation_remove))[0].performClick()
+        compose.onAllNodesWithText(text(R.string.admin_moderation_remove))[0]
+            .performScrollTo().performClick()
         compose.onNodeWithText(text(R.string.admin_moderation_remove_rating_title))
             .assertIsDisplayed()
         compose.onNodeWithText(text(R.string.admin_moderation_confirm_remove)).performClick()
@@ -119,7 +147,8 @@ class AdminCampsiteModerationScreenTest {
                 onRemovalDismissed = {}, onRemovalRetry = {}, onBack = {})
         } }
 
-        compose.onAllNodesWithText(text(R.string.admin_moderation_remove))[1].performClick()
+        compose.onAllNodesWithText(text(R.string.admin_moderation_remove))[1]
+            .performScrollTo().performClick()
         compose.onNodeWithText(text(R.string.admin_moderation_remove_review_title))
             .assertIsDisplayed()
         compose.onNodeWithText(text(R.string.admin_moderation_confirm_remove)).performClick()
