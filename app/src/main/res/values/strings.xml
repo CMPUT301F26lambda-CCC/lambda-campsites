@@ -403,6 +403,17 @@
     <string name="campsite_header_title">Campsite</string>
     <string name="campsite_price_rules_heading">Price and rules</string>
     <string name="campsite_ratings_heading">Ratings</string>
+    <string name="campsite_rating_prompt">Rate this campsite</string>
+    <string name="campsite_rating_yours">Your rating · tap a star to change it</string>
+    <string name="campsite_rating_completed_stay">You can rate this campsite after a completed stay.</string>
+    <string name="campsite_rating_load_failed">Could not load your rating. Check your connection and retry.</string>
+    <string name="campsite_rating_sheet_title">Rate %1$s</string>
+    <string name="campsite_rating_star_choice">%1$d out of 5 stars</string>
+    <string name="campsite_rating_selected">%1$d out of 5</string>
+    <string name="campsite_rating_change_hint">You can change your rating later. Only your latest rating counts.</string>
+    <string name="campsite_rating_save_failed">Could not save your rating. Check your connection and try again.</string>
+    <string name="campsite_rating_saved">Rating saved.</string>
+    <string name="campsite_rating_submit">Submit</string>
     <string name="campsite_no_active_badge">No active lottery</string>
     <string name="campsite_open_badge">Lottery open</string>
     <string name="campsite_status_loading">Checking lottery status…</string>

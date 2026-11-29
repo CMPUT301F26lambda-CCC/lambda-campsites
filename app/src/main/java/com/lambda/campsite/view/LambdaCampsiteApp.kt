@@ -100,6 +100,7 @@ import com.lambda.campsite.controller.AdminCampsiteListController
 import com.lambda.campsite.controller.AdminCampsiteModerationController
 import com.lambda.campsite.controller.CampsiteQrCodeController
 import com.lambda.campsite.controller.CampsiteReviewController
+import com.lambda.campsite.controller.CampsiteRatingController
 import com.lambda.campsite.controller.MapLocationController
 import com.lambda.campsite.controller.NewLotteryController
 import com.lambda.campsite.controller.OwnerCampsiteAddController
@@ -552,10 +553,14 @@ fun LambdaCampsiteApp(
                         key = "entrant-reviews-$campsiteId",
                         factory = CampsiteReviewController.createFactory(campsiteId),
                     )
+                    val ratingController: CampsiteRatingController = viewModel(
+                        key = "entrant-rating-$campsiteId",
+                        factory = CampsiteRatingController.createFactory(campsiteId),
+                    )
                     CampsiteScreen(campsiteController, lotteryController, onBack = { navController.popBackStack() },
                         onLotteryClick = { lotteryId -> navController.navigate(
                             "entrant/home/details/${Uri.encode(campsiteId)}/lottery/${Uri.encode(lotteryId)}") },
-                        reviewController = reviewController)
+                        reviewController = reviewController, ratingController = ratingController)
                 }
 
                 composable(ENTRANT_LOTTERY_ROUTE, arguments = listOf(
