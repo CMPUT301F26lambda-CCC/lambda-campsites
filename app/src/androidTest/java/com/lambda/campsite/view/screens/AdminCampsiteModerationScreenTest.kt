@@ -5,6 +5,10 @@
  * AI use: GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav Sethi write
  * these Flow 27 UI tests, following CampsiteReviewsTest; human review is
  * pending.
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki make the review removal test open the confirmation through
+ * pendingRemoval, like the controller does, on November 28, 2026. Sashreek
+ * Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -104,12 +108,13 @@ class AdminCampsiteModerationScreenTest {
         compose.setContent { LambdaCampsiteTheme {
             AdminCampsiteModerationContent(state.value,
                 onRetry = {},
+                // Like the controller: a tap asks for confirmation first.
                 onRemoveRequested = { item ->
-                    // The repository write lands; the live listener drops the row.
-                    state.value = state.value.copy(removing = item) },
+                    state.value = state.value.copy(pendingRemoval = item) },
+                // The repository write lands; the live listener drops the row.
                 onRemovalConfirmed = {
                     state.value = state.value.copy(
-                        removing = null, removed = ModerationItemId(false, "entrant-1"),
+                        pendingRemoval = null, removed = ModerationItemId(false, "entrant-1"),
                         reviews = emptyList()) },
                 onRemovalDismissed = {}, onRemovalRetry = {}, onBack = {})
         } }

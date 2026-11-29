@@ -6,6 +6,9 @@
  * AI use: GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav Sethi write
  * these Flow 27 emulator tests, following CampsiteReviewRulesTest; human
  * review is pending.
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki fix the admin removal test's expected count, on November 28, 2026.
+ * Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.rules
 
@@ -128,7 +131,7 @@ class CampsiteRatingRulesTest {
 
         makeMeAdmin()
         assertNull(firestoreErrorFrom { ratings.document("someone-else").delete().await() })
-        assertEquals(1, runBlocking { ratings.get(Source.SERVER).await().size() })
+        assertEquals(0, runBlocking { ratings.get(Source.SERVER).await().size() })
     }
 
     @Test
