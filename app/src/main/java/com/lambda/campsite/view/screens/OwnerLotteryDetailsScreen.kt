@@ -5,6 +5,11 @@
  * accessibility, formatted date ranges, strings extraction and KDoc, following
  * the OwnerCampsiteDetailsScreen shape. Raghav Sethi reviewed, tested, and
  * committed it.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki add the "Close registration and draw now" button, its confirmation
+ * and its announcement (US 02.05.01), on November 29, 2026. Sashreek Addanki
+ * reviewed it.
  */
 
  /**
@@ -74,6 +79,9 @@ import com.lambda.campsite.model.LotteryStatus
 import com.lambda.campsite.view.theme.StatusBarIconStyle
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
 
 /** How one date reads here, like "Oct 6, 2026". */
 private val DetailsDate = DateTimeFormatter.ofPattern("MMM d, yyyy")
@@ -160,6 +168,14 @@ fun OwnerLotteryDetailsScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        if (state.drawnNow) {
+                            Text(
+                                text = stringResource(R.string.lottery_drawn_now),
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(top = 4.dp)
+                                    .semantics { liveRegion = LiveRegionMode.Polite },
+                            )
+                        }
                     }
 
                     if (lottery.status == LotteryStatus.OPEN) {
@@ -171,6 +187,16 @@ fun OwnerLotteryDetailsScreen(
                             Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.size(6.dp))
                             Text(stringResource(R.string.action_edit_lottery))
+                        }
+                        // Drawing needs registration to have opened; the server checks too.
+                        if (lottery.registrationOpens.toDate().time <= System.currentTimeMillis()) {
+                            OutlinedButton(
+                                onClick = controller::onDrawNowRequested,
+                                enabled = !state.isDrawing,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(stringResource(R.string.action_draw_now), color = CampGreenDark)
+                            }
                         }
                     }
 
@@ -248,8 +274,61 @@ fun OwnerLotteryDetailsScreen(
                     )
                 }
             }
+            if (state.confirmingDraw) {
+                DrawNowConfirmation(
+                    isDrawing = state.isDrawing,
+                    drawFailed = state.drawFailed,
+                    onConfirm = controller::onDrawNowConfirmed,
+                    onDismiss = controller::onDrawNowDismissed,
+                )
+            }
         }
     }
+}
+
+/**
+ * Asks once more before closing registration and drawing now (US 02.05.01),
+ * since it can't be undone. It stays open, with progress, until the draw
+ * finishes, and says so if it failed.
+ */
+@Composable
+private fun DrawNowConfirmation(
+    isDrawing: Boolean,
+    drawFailed: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = { if (!isDrawing) onDismiss() },
+        title = { Text(stringResource(R.string.draw_now_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.draw_now_body))
+                if (drawFailed) {
+                    Text(
+                        text = stringResource(R.string.draw_now_failed),
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                enabled = !isDrawing,
+                colors = ButtonDefaults.buttonColors(containerColor = CampGreenDark),
+            ) {
+                if (isDrawing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                else Text(stringResource(R.string.draw_now_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isDrawing) {
+                Text(stringResource(R.string.action_cancel), color = CampGreenDark)
+            }
+        },
+    )
 }
 
 /** The screen's shared frame: the green app bar with a back arrow. */

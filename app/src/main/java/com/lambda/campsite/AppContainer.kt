@@ -37,6 +37,10 @@
 // the written-review repository binding. Human review is pending.
 // Flow 27 (#195, #196): GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav
 // Sethi add the rating repository binding. Human review is pending.
+//
+// Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+// Addanki add the lottery draw repository (US 02.05.01), on November 29,
+// 2026. Sashreek Addanki reviewed it.
 package com.lambda.campsite
 
 import android.content.Context
@@ -69,6 +73,8 @@ import com.lambda.campsite.model.repository.ProfileRepository
 import com.lambda.campsite.model.repository.ReservationRepository
 import com.lambda.campsite.model.repository.CallableWaitingListContactRepository
 import com.lambda.campsite.model.repository.WaitingListContactRepository
+import com.lambda.campsite.model.repository.CallableLotteryDrawRepository
+import com.lambda.campsite.model.repository.LotteryDrawRepository
 
 /**
  * Builds the app's repositories once and hands them to the controllers.
@@ -123,6 +129,9 @@ class AppContainer(private val context: Context) {
     val waitingListContactRepository: WaitingListContactRepository by lazy {
         CallableWaitingListContactRepository(functions)
     }
+
+    /** Closes a lottery's registration and draws it at its owner's request. */
+    val lotteryDrawRepository: LotteryDrawRepository by lazy { CallableLotteryDrawRepository(functions) }
 
     /**
      * Every reservation, stored in Firestore. Booking also updates the

@@ -33,8 +33,9 @@
   #76, #78, #80), on November 28, 2026. Sashreek Addanki reviewed them. It
   also helped Sashreek Addanki reword the campsite removal warning (#41), on
   November 28, 2026. It also helped Sashreek Addanki add the named image Remove
-  label (#46), and the note on why a removed or banned profile can't be
-  deleted (#217), on November 29, 2026.
+  label (#46), the note on why a removed or banned profile can't be
+  deleted (#217), and the draw now strings (US 02.05.01), on November 29,
+  2026.
 -->
 <!-- Follow-up #172: Lalith Valluru, 2026-11-04. OpenAI GPT-6 through Codex assisted with edit labels and plurals; human review pending. -->
 <resources>
@@ -266,6 +267,12 @@
     <!-- Lottery owner: details -->
     <string name="lottery_details_title">Lottery</string>
     <string name="action_edit_lottery">Edit lottery</string>
+    <string name="action_draw_now">Close registration and draw now</string>
+    <string name="draw_now_title">Draw this lottery now?</string>
+    <string name="draw_now_body">Registration closes now, the winners are picked from the waiting list, and everyone on it is notified. This can\'t be undone.</string>
+    <string name="draw_now_confirm">Draw now</string>
+    <string name="draw_now_failed">Couldn\'t draw the lottery. Check your connection and try again.</string>
+    <string name="lottery_drawn_now">Registration closed and the winners were picked.</string>
     <string name="heading_lottery_campsites">Campsites</string>
     <string name="heading_lottery_dates">Dates</string>
     <string name="heading_lottery_settings">Settings</string>

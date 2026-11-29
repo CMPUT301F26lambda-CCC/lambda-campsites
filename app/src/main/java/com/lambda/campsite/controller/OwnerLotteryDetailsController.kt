@@ -6,6 +6,11 @@
  * Raghav Sethi reviewed, tested, and committed it.
  * Issue #194: DeepSeek V4.1 Flash Free (DeepSeek), through OpenCode, helped load a
  * lottery's campsites by ID so a co-owner sees every covered campsite; human review pending.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki add closing registration and drawing now, and keep the screen's
+ * own state when the listeners send new data, on November 29, 2026.
+ * Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.controller
 
@@ -31,6 +36,9 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.lambda.campsite.model.LotteryStatus
+import com.lambda.campsite.model.repository.LotteryDrawRepository
+import kotlinx.coroutines.CancellationException
 
 /** Why loading the lottery details failed. */
 enum class LotteryDetailsError {
@@ -50,6 +58,12 @@ enum class LotteryDetailsError {
  * @property waitingListCount the entrants on the waiting list (US 02.09.01).
  * @property isLoading `true` while the lottery is still loading.
  * @property error why the last load failed, or `null` if loading succeeded.
+ * @property confirmingDraw `true` while the "close registration and draw
+ *   now" confirmation is open (US 02.05.01).
+ * @property isDrawing `true` while the server is drawing the lottery.
+ * @property drawFailed `true` if the last draw now failed and can be tried again.
+ * @property drawnNow `true` once this screen's draw now has finished, for the
+ *   announcement.
  */
 data class OwnerLotteryDetailsUiState(
     val lottery: Lottery? = null,
@@ -57,6 +71,10 @@ data class OwnerLotteryDetailsUiState(
     val waitingList: List<LotteryEntry> = emptyList(),
     val isLoading: Boolean = true,
     val error: LotteryDetailsError? = null,
+    val confirmingDraw: Boolean = false,
+    val isDrawing: Boolean = false,
+    val drawFailed: Boolean = false,
+    val drawnNow: Boolean = false,
 )
 
 /**
@@ -70,12 +88,15 @@ data class OwnerLotteryDetailsUiState(
  * @param lotteryId the document ID of the lottery to show.
  * @param lotteryRepository where the lottery and waiting list load from.
  * @param campsiteRepository where each campsite's name comes from.
+ * @param drawRepository closes registration and draws the lottery now, or
+ *   `null` where drawing now isn't offered.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class OwnerLotteryDetailsController(
     private val lotteryId: String,
     private val lotteryRepository: LotteryRepository,
     private val campsiteRepository: CampsiteRepository,
+    private val drawRepository: LotteryDrawRepository? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(OwnerLotteryDetailsUiState())
@@ -99,17 +120,21 @@ class OwnerLotteryDetailsController(
                 },
                 lotteryRepository.waitingList(lotteryId),
             ) { (lottery, campsites), waitingList ->
-                OwnerLotteryDetailsUiState(
-                    lottery = lottery,
-                    campsites = campsites,
-                    waitingList = waitingList,
-                    isLoading = false,
-                    error = if (lottery == null) LotteryDetailsError.LOTTERY_NOT_FOUND else null,
-                )
+                Triple(lottery, campsites, waitingList)
             }.catch {
                 _state.update { it.copy(isLoading = false, error = LotteryDetailsError.LOAD_FAILED) }
-            }.collect { fresh ->
-                _state.value = fresh
+            }.collect { (lottery, campsites, waitingList) ->
+                // Only the loaded data changes, so a new waiting-list entry
+                // doesn't close the draw confirmation.
+                _state.update {
+                    it.copy(
+                        lottery = lottery,
+                        campsites = campsites,
+                        waitingList = waitingList,
+                        isLoading = false,
+                        error = if (lottery == null) LotteryDetailsError.LOTTERY_NOT_FOUND else null,
+                    )
+                }
             }
         }
     }
@@ -117,6 +142,45 @@ class OwnerLotteryDetailsController(
     /** Clears the load error once the screen has displayed it. */
     fun onErrorShown() {
         _state.update { it.copy(error = null) }
+    }
+
+    /**
+     * Asks before closing registration and drawing now (US 02.05.01). Only
+     * an open lottery can be drawn, and only once its registration has
+     * opened, which the server checks too.
+     */
+    fun onDrawNowRequested() {
+        _state.update {
+            if (drawRepository == null || it.lottery?.status != LotteryStatus.OPEN || it.isDrawing) it
+            else it.copy(confirmingDraw = true, drawFailed = false)
+        }
+    }
+
+    /** Closes the confirmation without drawing. */
+    fun onDrawNowDismissed() {
+        _state.update { if (it.isDrawing) it else it.copy(confirmingDraw = false, drawFailed = false) }
+    }
+
+    /**
+     * Closes registration and draws the lottery on the server. The
+     * confirmation stays open, with progress, until it finishes. The lottery
+     * listener then shows it DRAWN, with its results.
+     */
+    fun onDrawNowConfirmed() {
+        val repository = drawRepository ?: return
+        val current = _state.value
+        if (!current.confirmingDraw || current.isDrawing) return
+        _state.update { it.copy(isDrawing = true, drawFailed = false) }
+        viewModelScope.launch {
+            try {
+                repository.drawNow(lotteryId)
+                _state.update { it.copy(isDrawing = false, confirmingDraw = false, drawnNow = true) }
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (_: Exception) {
+                _state.update { it.copy(isDrawing = false, drawFailed = true) }
+            }
+        }
     }
 
     companion object {
@@ -129,6 +193,7 @@ class OwnerLotteryDetailsController(
                     lotteryId,
                     application.container.lotteryRepository,
                     application.container.campsiteRepository,
+                    application.container.lotteryDrawRepository,
                 )
             }
         }
