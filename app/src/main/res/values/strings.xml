@@ -2,11 +2,28 @@
   AI use: Claude Opus 5.5 (Anthropic), used through Claude Code, helped write the
   tab, role, profile and error strings in October 2026. Sashreek Addanki reviewed
   and committed them.
+  Campsite owner strings were added in November 2026 with Gemini 3.8 Flash (Google DeepMind).
+  Raghav Sethi reviewed and committed them.
+  Lottery owner strings were added in November 2026 with GLM 5.3 Flash (Z.ai), through
+  OpenCode, at Raghav Sethi's request.
 
   Claude Opus 5.5 (Anthropic), used through Claude Code, also helped Sashreek
   Addanki add the push notification channel strings on November 1, 2026.
   Sashreek Addanki reviewed them.
+  Lalith Valluru, 2026-11-03 (#149): OpenAI GPT-6 (OpenAI), through Codex,
+  assisted with entrant search/registration text and resource consolidation.
+  Follow-up human review remains pending; no known outstanding text issues.
+  Raghav Sethi, 2026-11-04 (#169): GLM 5.3 Flash (Z.ai), through OpenCode, helped
+  write the locked-field reasons for editing a lottery whose waiting list
+  already took entrants (US 02.04.06); human review pending.
+  Issue #151: GPT-6 (OpenAI), through Codex, assisted me with owner waiting-list resource names.
+  Issue #150: GPT-6 (OpenAI), through Codex, assisted me with owner campsite strings.
+
+  AI use:Claude Opus 5.5 (Anthropic), used through Claude Code, helped write
+  Entrant Profile, FirstLaunchScreen, Filter Screen and SettingScreen in November
+  2026. Harmanjoth Kaur reviewed and committed them.
 -->
+<!-- Follow-up #172: Lalith Valluru, 2026-11-04. OpenAI GPT-6 through Codex assisted with edit labels and plurals; human review pending. -->
 <resources>
     <string name="app_name">Lambda Campsite</string>
 
@@ -37,6 +54,228 @@
     <string name="error_save_failed">Couldn\'t save your profile. Check your connection and try again.</string>
     <string name="error_load_failed">Couldn\'t load your profile. Close the app and open it again.</string>
 
+    <!-- Campsite owner: list -->
+    <string name="my_campsites_title">My campsites</string>
+    <string name="register_campsite_button">Register campsite</string>
+    <string name="campsite_count_one">1 campsite</string>
+    <string name="campsite_count_many">%d campsites</string>
+    <string name="no_campsites_empty">No campsites yet. Register your first campsite to get started.</string>
+    <string name="owner_retry">Retry</string>
+    <string name="no_photo_yet">No photo yet</string>
+
+    <!-- Campsite owner: register & edit forms -->
+    <string name="register_campsite_title">Register campsite</string>
+    <string name="edit_campsite_title">Edit campsite</string>
+    <string name="save_changes_button">Save changes</string>
+    <string name="section_photo">Photo</string>
+    <string name="add_photo_optional">Add a photo (optional)</string>
+    <string name="add_photo_button">Add photo</string>
+    <string name="replace_photo_button">Replace photo</string>
+    <string name="remove_photo_button">Remove photo</string>
+    <string name="photo_selected">Photo selected</string>
+    <string name="owner_photo_error">Couldn\'t open that photo. Choose another image.</string>
+    <string name="owner_selected_photo">Selected campsite photo</string>
+    <string name="owner_price_label">Price per night (optional)</string>
+    <string name="owner_rules_label">Rules and cancellation policy</string>
+    <string name="owner_price_error">Enter a valid price of zero or more.</string>
+    <string name="owner_pick_date">Pick a date</string>
+    <string name="owner_date_done">Done</string>
+    <string name="owner_cancel">Cancel</string>
+    <string name="owner_discard_title">Discard changes?</string>
+    <string name="owner_discard_message">Your unsaved campsite details will be lost.</string>
+    <string name="owner_discard">Discard</string>
+    <string name="owner_keep_editing">Keep editing</string>
+    <string name="owner_registration_success">Campsite registered</string>
+    <string name="owner_changes_saved">Campsite changes saved</string>
+    <string name="owner_remove_tag">Remove %1$s tag</string>
+    <string name="section_details">Details</string>
+    <string name="label_name_required">Name*</string>
+    <string name="placeholder_name">Campsite name</string>
+    <string name="error_enter_name">Enter a name</string>
+    <string name="label_location_required">Location*</string>
+    <string name="placeholder_location">Park or town, province</string>
+    <string name="error_enter_location">Enter a location</string>
+    <string name="label_description">Description (amenities)</string>
+    <string name="placeholder_description">Water, fire pits, showers…</string>
+    <string name="supporting_description">Describe what the campsite offers</string>
+    <string name="label_max_occupancy_required">Max occupancy*</string>
+    <string name="supporting_max_occupancy">Whole number greater than 0</string>
+    <string name="action_fewer_guests">Fewer guests</string>
+    <string name="action_more_guests">More guests</string>
+    <string name="section_availability">Availability</string>
+    <string name="season_opens_label">Season opens</string>
+    <string name="season_closes_label">Season closes</string>
+    <string name="owner_season_date_format">%1$s: %2$s</string>
+    <string name="season_range_hint">Winners can only book nights in this range.</string>
+    <string name="section_map_location">Map location</string>
+    <string name="action_set_map_location">Set map location</string>
+    <string name="action_change_map_location">Pin set · change map location</string>
+    <string name="section_tags">Tags</string>
+    <string name="label_add_tag">Add a tag</string>
+    <string name="placeholder_add_tag">lakeside</string>
+    <string name="action_add_tag">Add tag</string>
+    <string name="error_campsite_save_failed">Couldn\'t save campsite. Check your connection and try again.</string>
+    <string name="error_season_invalid_range">Season close must be after season open.</string>
+    <string name="error_season_incomplete">Both open and close dates are required.</string>
+
+    <!-- Campsite owner: map location -->
+    <string name="set_map_location_title">Set map location</string>
+    <string name="search_location_placeholder">Search park or town, province…</string>
+    <string name="drag_map_hint">Drag the map to move the pin</string>
+    <string name="pin_location_heading">Pin location</string>
+    <string name="use_this_location_button">Use this location</string>
+
+    <!-- Campsite owner: details -->
+    <string name="campsite_details_title">Campsite details</string>
+    <string name="action_edit_details">Edit details</string>
+    <string name="action_booked_dates">Booked dates</string>
+    <string name="heading_about">About</string>
+    <string name="owner_lotteries_heading">Lotteries</string>
+    <string name="owner_no_lotteries">No lotteries for this campsite yet.</string>
+    <string name="owner_campsite_photo">Photo of %1$s</string>
+    <string name="owner_qr_preview">QR code for %1$s</string>
+    <string name="owner_pinned_location">Pinned location</string>
+    <string name="owner_map_coordinates">%1$.4f° %2$s, %3$.4f° %4$s</string>
+    <string name="owner_north">N</string>
+    <string name="owner_south">S</string>
+    <string name="owner_east">E</string>
+    <string name="owner_west">W</string>
+    <string name="guests_format">Up to %d guests</string>
+    <string name="price_per_night_format">$%.2f per night</string>
+    <string name="heading_amenities">Amenities</string>
+    <string name="heading_location">Location</string>
+    <string name="no_map_pin_set">No map pin set</string>
+    <string name="action_view_qr_code">View QR code</string>
+    <string name="no_ratings_yet">No ratings yet</string>
+    <string name="ratings_count_format">%.1f · %d ratings</string>
+
+    <!-- Campsite owner: QR code -->
+    <string name="campsite_qr_title">Campsite QR code</string>
+    <string name="qr_scan_prompt">Scan to open this campsite in Lambda Campsite</string>
+    <string name="qr_auto_generated_note">Generated automatically when this campsite is registered.</string>
+    <string name="qr_campsite_id_format">Campsite ID: %s</string>
+    <string name="action_share">Share</string>
+    <string name="action_save_image">Save image</string>
+    <string name="qr_image_saved_message">QR code image saved</string>
+    <string name="qr_image_save_failed">Couldn\'t save the QR code image.</string>
+    <string name="qr_share_chooser_title">Share Campsite QR Code</string>
+    <string name="qr_share_text">Scan to view %1$s in Lambda Campsite:\n%2$s</string>
+    <string name="error_campsite_not_found">Campsite not found.</string>
+    <string name="error_campsite_load_failed">Couldn\'t load campsite. Check your connection and try again.</string>
+
+    <!-- Lottery owner: list -->
+    <string name="lotteries_title">Lotteries</string>
+    <string name="new_lottery_button">New lottery</string>
+    <string name="lotteries_section_active">Active</string>
+    <string name="lotteries_section_upcoming">Upcoming</string>
+    <string name="lotteries_section_completed">Completed</string>
+    <string name="lottery_status_open">Active · Registration open</string>
+    <string name="lottery_status_upcoming">Upcoming · Not open yet</string>
+    <string name="lottery_status_completed">Completed · Drawn</string>
+    <string name="lottery_status_drawn">Drawn</string>
+    <string name="lottery_status_ended">Ended</string>
+    <string name="lottery_registration_format">Registration: %1$s – %2$s</string>
+    <string name="lottery_count_one_campsite">1 campsite</string>
+    <string name="lottery_count_many_campsites">%1$d campsites</string>
+    <string name="no_lotteries_empty">No lotteries yet. Tap New lottery to create one.</string>
+    <string name="error_lottery_load_failed">Couldn\'t load your lotteries. Check your connection and try again.</string>
+
+    <!-- Lottery owner: new lottery wizard -->
+    <string name="new_lottery_title">New lottery</string>
+    <string name="new_lottery_step_format">Step %1$d of %2$d · %3$s</string>
+    <string name="new_lottery_step_campsites">Campsites</string>
+    <string name="new_lottery_step_dates">Dates</string>
+    <string name="new_lottery_step_settings">Settings</string>
+    <string name="new_lottery_step_review">Review</string>
+    <string name="new_lottery_select_campsites">Select campsites</string>
+    <string name="new_lottery_count_one_campsite">1 campsite selected</string>
+    <string name="new_lottery_count_many_campsites">%1$d campsites selected</string>
+    <string name="new_lottery_registration_period">Registration period</string>
+    <string name="new_lottery_registration_opens">Opens*</string>
+    <string name="new_lottery_registration_closes">Closes*</string>
+    <string name="new_lottery_booking_period">Booking period</string>
+    <string name="new_lottery_check_in">Check-in*</string>
+    <string name="new_lottery_check_out">Check-out*</string>
+    <string name="new_lottery_dates_hint">Dates winners can book. Winners are drawn automatically when registration closes.</string>
+    <string name="new_lottery_pick_date">Pick a date</string>
+    <string name="new_lottery_settings">Settings</string>
+    <string name="new_lottery_name_required">Lottery name*</string>
+    <string name="new_lottery_name_placeholder">Aspen Hollow summer lottery</string>
+    <string name="new_lottery_number_of_winners">Number of winners*</string>
+    <string name="new_lottery_limit_waiting_list">Limit the waiting list</string>
+    <string name="new_lottery_waiting_list_capacity">Waiting-list capacity</string>
+    <string name="new_lottery_unlimited_hint">Turn off the limit to allow an unlimited waiting list.</string>
+    <string name="new_lottery_review">Review</string>
+    <string name="new_lottery_review_campsites">Campsites</string>
+    <string name="new_lottery_review_dates">Dates</string>
+    <string name="new_lottery_not_set">Not set</string>
+    <string name="new_lottery_review_settings_limited">%1$d winners · Waiting-list capacity %2$d</string>
+    <string name="new_lottery_review_settings_unlimited">%1$d winners · Unlimited waiting list</string>
+    <string name="new_lottery_create_hint">Campsites and registration dates lock once entrants join. Other settings can be edited until the lottery is drawn.</string>
+
+    <!-- #169 follow-up: fields shown as locked while editing a lottery whose
+         waiting list already took entrants (US 02.04.06). -->
+    <string name="new_lottery_locked_icon">Locked</string>
+    <plurals name="new_lottery_locked_campsites">
+        <item quantity="one">%1$d entrant has already joined the waiting list, so the campsites can\'t change.</item>
+        <item quantity="other">%1$d entrants have already joined the waiting list, so the campsites can\'t change.</item>
+    </plurals>
+    <plurals name="new_lottery_locked_registration">
+        <item quantity="one">%1$d entrant has already joined during this window, so the registration dates can\'t change.</item>
+        <item quantity="other">%1$d entrants have already joined during this window, so the registration dates can\'t change.</item>
+    </plurals>
+    <plurals name="new_lottery_locked_capacity">
+        <item quantity="one">%1$d entrant is already on the waiting list, so the capacity can\'t go below that. Raising it is still allowed.</item>
+        <item quantity="other">%1$d entrants are already on the waiting list, so the capacity can\'t go below that. Raising it is still allowed.</item>
+    </plurals>
+    <string name="action_continue">Continue</string>
+    <string name="create_lottery_button">Create lottery</string>
+    <string name="action_back">Back</string>
+    <string name="action_close">Close</string>
+    <string name="action_ok">OK</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_decrease">Less</string>
+    <string name="action_increase">More</string>
+    <string name="error_lottery_no_campsites">Select at least one campsite.</string>
+    <string name="error_lottery_too_many_campsites">A lottery can cover at most five campsites.</string>
+    <string name="error_lottery_missing_dates">Choose every date before continuing.</string>
+    <string name="error_lottery_invalid_dates">Registration has to close after it opens, the stay has to end after check-in, and registration closes by the first stay night.</string>
+    <string name="error_lottery_missing_name">Enter a lottery name.</string>
+    <string name="error_lottery_capacity_below_joined">The waiting-list capacity can\'t go below the entrants already joined.</string>
+    <string name="error_lottery_not_drawable">The winners were drawn while you were editing, so the lottery can\'t be saved.</string>
+    <string name="error_lottery_save_failed">Couldn\'t create the lottery. Check your connection and try again.</string>
+
+    <!-- Lottery owner: details -->
+    <string name="lottery_details_title">Lottery</string>
+    <string name="action_edit_lottery">Edit lottery</string>
+    <string name="heading_lottery_campsites">Campsites</string>
+    <string name="heading_lottery_dates">Dates</string>
+    <string name="heading_lottery_settings">Settings</string>
+    <string name="lottery_stay_dates">Stay dates</string>
+    <string name="lottery_stay_dates_format">%1$s – %2$s</string>
+    <string name="heading_waiting_list">Waiting list</string>
+    <string name="action_waiting_list">Waiting list</string>
+    <string name="waiting_list_row_subtitle">%1$d entrants</string>
+    <string name="action_message_waiting_list">Message waiting list</string>
+    <string name="message_waiting_list_row_subtitle">Send an update to everyone on it</string>
+    <string name="action_sent_messages">Sent messages</string>
+    <string name="sent_messages_row_subtitle">Notifications you sent to waiting lists</string>
+    <string name="error_lottery_not_found">Lottery not found.</string>
+
+    <!-- Lottery owner: results -->
+    <string name="lottery_results_title">Lottery results</string>
+    <string name="lottery_results_status">Drawn %1$s</string>
+    <string name="lottery_results_note">Winners were selected automatically after registration closed.</string>
+    <string name="heading_lottery_summary">Lottery summary</string>
+    <string name="lottery_results_heading">Results</string>
+    <string name="action_lottery_results">Lottery results</string>
+    <string name="lottery_results_row_subtitle">%1$d winners · choosing their dates</string>
+    <string name="action_winners">Winners</string>
+    <string name="lottery_winners_row_subtitle">%1$d entrants · choosing their dates</string>
+    <string name="action_not_selected">Not selected</string>
+    <string name="lottery_not_selected_row_subtitle">%1$d entrants</string>
+
     <!-- Push notifications. The channel ID is a key, not text the user sees. -->
     <string name="notification_channel_id" translatable="false">updates</string>
     <string name="notification_channel_name">Lottery and booking updates</string>
@@ -66,4 +305,246 @@
     <!--Error loading the profile-->
     <string name="profile_load_failed">We couldn\'t load your profile. Check your connection and restart the app.</string>
 
+
+    <!-- Entrant search and lottery text; Lalith Valluru, 2026-11-03 (#149).
+         OpenAI GPT-6 (OpenAI), through Codex, assisted; human review pending. -->
+<string name="entrant_campsite_find_title">Search for Campsites</string>
+    <string name="entrant_campsite_search_action">Search</string>
+    <string name="entrant_campsite_clear_search">Clear search query</string>
+    <string name="entrant_campsite_clear_results">Clear search</string>
+    <string name="entrant_campsite_view_details">View details</string>
+    <string name="entrant_campsite_join_active">Join active lottery</string>
+    <string name="entrant_campsite_no_active">No active lottery is available for this campsite.</string>
+    <plurals name="campsite_rating_count">
+        <item quantity="one">%1$.1f out of 5 stars · %2$d rating</item>
+        <item quantity="other">%1$.1f out of 5 stars · %2$d ratings</item>
+    </plurals>
+    <string name="entrant_campsite_search_label">Search by name or location</string>
+    <string name="entrant_campsite_loading">Loading campsite information…</string>
+    <string name="entrant_campsite_empty">No published campsites are available yet.</string>
+    <string name="entrant_campsite_load_failed">Could not load campsite information. Check your connection and retry.</string>
+    <string name="entrant_campsite_retry">Retry loading campsites</string>
+    <string name="entrant_campsite_back">Back to campsite search</string>
+    <string name="entrant_campsite_not_available">This campsite is no longer available.</string>
+    <string name="entrant_campsite_photo_placeholder">CAMPSITE PHOTO (PLACEHOLDER)</string>
+    <string name="entrant_campsite_no_season">The owner has not set a season yet.</string>
+<string name="entrant_lottery_title">Camping lotteries</string>
+    <string name="entrant_lottery_loading">Loading lotteries…</string>
+    <string name="entrant_lottery_empty">No lotteries are listed for this campsite.</string>
+    <string name="entrant_lottery_join">Join waiting list</string>
+    <string name="entrant_lottery_leave">Withdraw from Waiting List</string>
+    <string name="entrant_lottery_waiting">You are on the waiting list.</string>
+    <string name="entrant_lottery_joined">You joined the waiting list.</string>
+    <string name="entrant_lottery_left">You left the waiting list.</string>
+    <string name="entrant_lottery_won">You won a place in this lottery.</string>
+    <string name="entrant_lottery_not_selected">You were not selected in this lottery.</string>
+    <string name="entrant_lottery_declined">You declined this lottery offer.</string>
+    <string name="entrant_lottery_booked">You booked a stay through this lottery.</string>
+    <string name="entrant_lottery_saving">Saving your waiting-list change…</string>
+    <string name="entrant_lottery_retry">Retry loading</string>
+    <string name="entrant_lottery_dismiss">Dismiss message</string>
+    <string name="entrant_lottery_load_failed">Could not load lotteries. Check your connection and retry.</string>
+    <string name="entrant_lottery_missing">This lottery is no longer available.</string>
+    <string name="entrant_lottery_closed">Registration is not open for this lottery.</string>
+    <string name="entrant_lottery_full">This waiting list is full.</string>
+    <string name="entrant_lottery_already_joined">You have already joined this waiting list.</string>
+    <string name="entrant_lottery_not_joined">You are not on this waiting list.</string>
+    <string name="entrant_lottery_save_failed">Your change could not be confirmed. Check your connection and try again.</string>
+    <string name="entrant_lottery_details_title">Lottery</string>
+    <string name="entrant_lottery_details_back">Back to campsite details</string>
+    <string name="entrant_lottery_registration_heading">Registration period</string>
+    <string name="entrant_lottery_opens_label">Opens</string>
+    <string name="entrant_lottery_deadline_label">Last day to join</string>
+    <string name="entrant_lottery_booking_heading">Booking period</string>
+    <string name="entrant_lottery_stay_dates_label">Stay dates</string>
+    <string name="entrant_lottery_winners_heading">Winners</string>
+    <string name="entrant_lottery_winner_count_label">Number of winners</string>
+    <string name="entrant_lottery_count_label">Waiting list</string>
+    <string name="entrant_lottery_count_limited">%1$d of %2$d spots taken</string>
+    <string name="entrant_lottery_count_unlimited">%1$d entrants · no capacity limit</string>
+    <string name="entrant_lottery_draw_automatic">Winners are drawn automatically when registration closes.</string>
+    <string name="entrant_lottery_booking_hint">After the draw, winners book their nights first come, first served.</string>
+    <string name="entrant_lottery_status_open">Registration open</string>
+    <string name="entrant_lottery_status_upcoming">Registration not open yet</string>
+    <string name="entrant_lottery_status_closed">Registration closed</string>
+    <string name="entrant_lottery_status_full">Waiting list full</string>
+    <string name="entrant_lottery_status_drawn">Lottery drawn</string>
+    <string name="entrant_lottery_status_ended">Lottery ended</string>
+    <string name="entrant_lottery_upcoming_reason">Registration opens %1$s.</string>
+    <string name="entrant_lottery_closed_reason">Registration closed %1$s.</string>
+    <string name="entrant_lottery_drawn_reason">The lottery has been drawn. Registration is closed.</string>
+    <string name="entrant_lottery_ended_reason">This lottery has ended.</string>
+    <string name="entrant_lottery_withdraw_closed">Withdrawal is unavailable after registration closes.</string>
+    <string name="entrant_lottery_withdraw_title">Leave the waiting list?</string>
+    <string name="entrant_lottery_campsite_summary">%1$s · %2$s</string>
+    <string name="entrant_lottery_withdraw_message">You will leave this lottery’s waiting list. You can rejoin only while registration is open and space is available.</string>
+    <string name="entrant_lottery_confirm_withdraw">Withdraw</string>
+    <string name="entrant_lottery_cancel">Cancel</string>
+
+    <!-- Entrant Figma layout, Lalith Valluru, 2026-11-03 (#154).
+         OpenAI GPT-6 (OpenAI), through Codex, assisted; human review pending. -->
+    <string name="campsite_guest_summary">Up to %1$d</string>
+    <string name="campsite_guests_details">Up to %1$d guests</string>
+    <string name="campsite_rating_compact">%1$.1f (%2$d)</string>
+    <string name="campsite_map_placeholder_description">Illustrative map placeholder, not the campsite’s actual map</string>
+    <string name="campsite_map_caption">Map preview. The map provider is still to be decided.</string>
+    <string name="campsite_header_title">Campsite</string>
+    <string name="campsite_price_rules_heading">Price and rules</string>
+    <string name="campsite_ratings_heading">Ratings</string>
+    <string name="campsite_no_active_badge">No active lottery</string>
+    <string name="campsite_open_badge">Lottery open</string>
+    <string name="campsite_status_loading">Checking lottery status…</string>
+    <string name="campsite_status_unknown">Lottery status unavailable</string>
+    <string name="campsite_available_dates">Open %1$s</string>
+    <string name="campsite_availability_hint">Winners can only book nights in this range.</string>
+    <string name="entrant_home_greeting">Hi %1$s! Find your next campsite.</string>
+    <string name="entrant_home_greeting_default">Find your next campsite.</string>
+    <string name="entrant_no_results_title">No campsites found</string>
+    <string name="entrant_no_results_body">Nothing matches “%1$s”. Try a campsite name, park or town.</string>
+    <plurals name="entrant_search_results_count">
+        <item quantity="one">%1$d campsite</item>
+        <item quantity="other">%1$d campsites</item>
+    </plurals>
+    <plurals name="entrant_search_match_count">
+        <item quantity="one">%1$d campsite matches “%2$s”</item>
+        <item quantity="other">%1$d campsites match “%2$s”</item>
+    </plurals>
+    <plurals name="campsite_rating_summary">
+        <item quantity="one">%1$.1f · %2$d rating</item>
+        <item quantity="other">%1$.1f · %2$d ratings</item>
+    </plurals>
+    <string name="campsite_date_range">%1$s – %2$s</string>
+    <string name="campsite_rule_bullet">• %1$s</string>
+    <string name="entrant_lottery_withdraw_before">You can leave any time before %1$s.</string>
+    <!--For Profile Page-->
+    <string name="profile_edit">Edit Profile</string>
+    <string name="profile_personal_information">Personal Information</string>
+    <string name="profile_email">Email</string>
+    <string name="profile_phone">Phone</string>
+    <string name="profile_phone_not_provided">Not provided</string>
+    <string name="profile_settings">Settings</string>
+    <string name="profile_role_description">Choose a role to see the app from that perspective. You can only select roles assigned to your profile.</string>
+    <string name="profile_details">Details</string>
+    <string name="profile_change_photo">Change photo</string>
+    <string name="profile_name">Name*</string>
+    <string name="profile_save_changes">Save Changes</string>
+    <string name="profile_cancel">Cancel</string>
+    <!--For Edit Profile Page-->
+    <string name="profile_discard_title">Discard changes?</string>
+    <string name="profile_discard_message">Your changes won\'t be saved. Your profile stays as it was.</string>
+    <string name="profile_discard">Discard</string>
+    <string name="profile_keep_editing">Keep editing</string>
+    <string name="error_name_required">Enter your name</string>
+    <string name="error_email_invalid">Enter a valid email address</string>
+    <string name="error_phone_invalid">Enter a valid phone number</string>
+    <!--For Setting Page-->
+    <string name="settings_preferences">Preferences</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_notifications_desc">Lottery results, reservation updates and messages from owners</string>
+    <string name="settings_policy">App Policy and Guidelines</string>
+    <string name="settings_policy_desc">How lotteries work and the rules for campers</string>
+    <string name="settings_placeholder_label">PLACEHOLDER</string>
+    <string name="settings_placeholder_text">More settings to be added</string>
+    <string name="settings_account">Account</string>
+    <string name="settings_delete_profile">Delete profile</string>
+    <string name="settings_delete_profile_desc">Permanently remove your profile from this phone</string>
+    <string name="delete_dialog_title">Delete your profile?</string>
+    <string name="delete_dialog_message">This permanently deletes your name, contact details and profile picture, and removes you from any waiting lists you\'ve joined. This can\'t be undone.</string>
+    <string name="delete">Delete</string>
+    <string name="cancel">Cancel</string>
+    <!-- Owner waiting-list flow (US 02.09.01). -->
+
+    <string name="owner_waiting_list_title">Waiting list</string>
+    <string name="owner_waiting_list_back">Back to lottery details</string>
+    <string name="owner_waiting_list_lottery">Lottery</string>
+    <string name="owner_waiting_list_choose">Choose a lottery</string>
+    <string name="owner_waiting_list_loading_lotteries">Loading your lotteries…</string>
+    <string name="owner_waiting_list_loading_entries">Loading waiting list…</string>
+    <string name="owner_waiting_list_empty">No entrants on the waiting list.</string>
+    <string name="owner_waiting_list_no_lotteries">You have no lotteries yet.</string>
+    <string name="owner_waiting_list_no_lotteries_help">Your lotteries will appear here when they are created.</string>
+    <string name="owner_waiting_list_load_lotteries_error">Could not load your lotteries. Check your connection and retry.</string>
+    <string name="owner_waiting_list_load_entries_error">Could not load this waiting list. Check your connection or select another lottery.</string>
+    <string name="owner_waiting_list_denied">You need an active campsite-owner role to view waiting lists.</string>
+    <string name="owner_waiting_list_unavailable">This lottery is unavailable or no longer belongs to you. Select another lottery.</string>
+    <string name="owner_waiting_list_retry">Retry</string>
+    <string name="owner_waiting_list_updates">The list updates when entrants join or leave.</string>
+    <string name="owner_waiting_list_entrant">Entrant ID: %1$s</string>
+    <string name="owner_waiting_list_joined">Joined %1$s</string>
+    <string name="owner_waiting_list_sheet_title">Entrant details</string>
+    <string name="owner_waiting_list_loading_contacts">Loading entrant contacts…</string>
+    <string name="owner_waiting_list_contacts_error">Could not load entrant contacts. Retry to see names and contact details.</string>
+    <string name="owner_waiting_list_not_provided">Not provided</string>
+    <string name="owner_waiting_list_contacts_private">Contact details are visible only to this lottery’s owner.</string>
+    <plurals name="owner_waiting_list_count">
+        <item quantity="one">%d entrant</item>
+        <item quantity="other">%d entrants</item>
+    </plurals>
+    <string name="owner_waiting_list_copy_email">Copy email address</string>
+    <string name="owner_waiting_list_copy_phone">Copy phone number</string>
+    <string name="owner_waiting_list_email_copied">Email address copied</string>
+    <string name="owner_waiting_list_phone_copied">Phone number copied</string>
+    <string name="edit_lottery_title">Edit lottery</string>
+    <string name="edit_lottery_save">Save changes</string>
+    <string name="edit_lottery_locked_hint">Campsites and registration dates are locked because entrants have joined. Review your other changes before saving.</string>
+    <string name="error_lottery_locked_fields_changed">Entrants joined while you were editing. Campsites and registration dates have been refreshed and locked. Review the updated form before saving again.</string>
+    <!--For the FilterScreen -->
+    <string name="flow15_filters">Filters</string>
+    <string name="flow15_location">Location</string>
+    <string name="flow15_dates">Dates</string>
+    <string name="flow15_guests">Guests</string>
+    <string name="flow15_check_in">Check-in</string>
+    <string name="flow15_check_out">Check-out</string>
+    <string name="flow15_select_date">Select date</string>
+    <string name="flow15_date_range">%1$s – %2$s</string>
+    <string name="flow15_number_of_guests">Number of guests</string>
+    <string name="flow15_any_guests">Any</string>
+    <string name="flow15_fewer_guests">Fewer guests</string>
+    <string name="flow15_more_guests">More guests</string>
+    <string name="flow15_open_filters">Open filters, %1$s</string>
+    <string name="flow15_apply">Apply filter</string>
+    <string name="flow15_clear">Clear</string>
+    <string name="flow15_confirm">OK</string>
+    <string name="flow15_cancel">Cancel</string>
+    <plurals name="flow15_guest_count">
+    <item quantity="one">%d guest</item>
+    <item quantity="other">%d guests</item>
+    </plurals>
+    <string name="flow15_from_date">From %1$s</string>
+    <string name="flow15_until_date">Until %1$s</string>
+    <string name="flow15_no_filter_results">No campsites match your filters. Try another location, different dates or fewer guests.</string>
+    <string name="flow15_clear_filters">Clear filters</string>
+    <!-- Follow-up #174: Lalith Valluru, 2026-11-04. OpenAI GPT-6 through Codex assisted with partial-calendar feedback; human review pending. -->
+    <string name="flow15_availability_partial">Availability could not be checked for some campsites. Only confirmed matches are shown.</string>
+    <string name="flow15_retry_availability">Retry availability</string>
+    <string name="flow15_checking_other_availability">Checking availability for other campsites…</string>
+
+    <!-- WOW factor #71: match score -->
+    <string name="match_score">%1$d%% match</string>
+    <!-- Flow 18-->
+    <string name="profile_photo_description">Your profile photo</string>
+    <string name="profile_photo_failed">Couldn\'t update your photo. Check your connection and try again.</string>
+    <string name="profile_remove_photo">Remove photo</string>
+
+
+    <string name="campsite_reviews_heading">Reviews</string>
+    <string name="campsite_reviews_write">Write a review</string>
+    <string name="campsite_reviews_edit">Edit your review</string>
+    <string name="campsite_reviews_completed_stay">You can post a review after a completed stay.</string>
+    <string name="campsite_reviews_saved">Review posted.</string>
+    <string name="campsite_reviews_empty">No reviews yet.</string>
+    <string name="campsite_reviews_yours">Your review</string>
+    <string name="campsite_reviews_camper">Camper review</string>
+    <string name="campsite_reviews_sheet_title">Review %1$s</string>
+    <string name="campsite_reviews_label">Your review</string>
+    <string name="campsite_reviews_hint">How was your stay?</string>
+    <string name="campsite_reviews_count">%1$d / 1000 characters</string>
+    <string name="campsite_reviews_required">Write a review before posting.</string>
+    <string name="campsite_reviews_too_long">Keep your review under 1000 characters.</string>
+    <string name="campsite_reviews_save_failed">Could not post the review. Try again.</string>
+    <string name="campsite_reviews_load_failed">Could not load reviews.</string>
+    <string name="campsite_reviews_latest">Posting again replaces your earlier review.</string>
+    <string name="campsite_reviews_cancel">Cancel</string>
+    <string name="campsite_reviews_post">Post review</string>
+    <string name="campsite_reviews_save">Save review</string>
 </resources>

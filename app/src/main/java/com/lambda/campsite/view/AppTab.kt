@@ -1,8 +1,17 @@
 /*
+ * Purpose: the top-level tabs for each role, with their routes, labels and
+ * icons.
+ *
+ * Outstanding issues: None known.
+ *
  * AI use: Claude Opus 5.5 (Anthropic), used through Claude Code, helped write
  * this file in October 2026, following the nav bar component in the team's
  * Figma file. It helped with the Kotlin code, syntax and KDoc. Sashreek Addanki
  * reviewed it and committed it.
+ * Flow 10 frontend update: Sreeman Reddy, November 2026. GPT-6 (OpenAI),
+ * through Codex, assisted me with the entrant tab description.
+ * Flow 16 frontend update: Sreeman Reddy, November 2026. GPT-6 (OpenAI),
+ * through Codex, assisted me with the QR-scanning tab description.
  */
 package com.lambda.campsite.view
 
@@ -41,11 +50,12 @@ enum class AppTab(
     ENTRANT_HOME(
         "entrant/home", R.string.tab_home, Icons.Filled.Home,
         "Search, filters, campsite details and joining lotteries (US 01.01 to 01.03, Harman). " +
-            "Scanning a QR code (US 01.12, Sashreek).",
+            "Scanning a QR code (Flow 16, Sreeman).",
     ),
     ENTRANT_RESERVATIONS(
         "entrant/reservations", R.string.tab_reservations, Icons.Filled.DateRange,
-        "Winning, booking, confirmations and your reservations (US 01.04 to 01.07, Raghav).",
+        "Winning and booking (US 01.04 to 01.05, Raghav); entrant reservation " +
+            "list and details frontend (Flow 10, Sreeman).",
     ),
     PROFILE(
         "profile", R.string.tab_profile, Icons.Filled.Person,
@@ -86,7 +96,7 @@ enum class AppTab(
         /** The nav bar tabs for [role], in order. Matches the Nav bar component in Figma. */
         fun forRole(role: Role): List<AppTab> = when (role) {
             Role.ENTRANT -> listOf(ENTRANT_HOME, ENTRANT_RESERVATIONS, PROFILE)
-            Role.OWNER -> listOf(OWNER_HOME, OWNER_CAMPSITES, OWNER_LOTTERIES)
+            Role.OWNER -> listOf(OWNER_HOME, OWNER_CAMPSITES, OWNER_LOTTERIES,PROFILE)
             Role.ADMIN -> listOf(ADMIN_CAMPSITES, ADMIN_PROFILES, ADMIN_IMAGES, ADMIN_LOGS)
         }
     }

@@ -1,3 +1,5 @@
+// Follow-up #172: Lalith Valluru, 2026-11-04. OpenAI GPT-6 through Codex assisted
+// with joined-entrant edit locks and capacity validation; human review pending.
 // Purpose: the Firestore security rules, the server-side check on every read
 // and write the app makes. The app can be modified, so anything that must
 // hold, like who owns a campsite or which nights are free, is enforced here.
@@ -47,6 +49,9 @@
 // November 2026, following docs/architecture.md section 4 and the
 // reservation and calendar rules' pattern for a paired write. Aarush Bhat
 // reviewed and committed them.
+//
+// Flow 17 (#192): GPT-6 (OpenAI), through Codex, assisted Sreeman Reddy with
+// the campsite review read/write rules. Human review is pending.
 rules_version = '2';
 
 service cloud.firestore {
@@ -202,6 +207,17 @@ service cloud.firestore {
     function day(date) {
       let parts = date.split('-');
       return timestamp.date(int(parts[0]), int(parts[1]), int(parts[2]));
+    }
+
+    // A written review needs a confirmed stay at this campsite whose
+    // check-out date has arrived. The date is checked in UTC, like the
+    // reservation cancellation rules above.
+    function completedReviewStay(campsiteId, reviewerId, reservationId) {
+      let stay = get(/databases/$(database)/documents/reservations/$(reservationId)).data;
+      return stay.guestId == reviewerId
+        && stay.campsiteId == campsiteId
+        && stay.status == 'CONFIRMED'
+        && request.time >= day(stay.checkOut);
     }
 
     // Every field a reservation has. The app always writes all of them.
@@ -450,6 +466,27 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['bookedNights', 'lastReservationId'])
           && reservationChangesWith(request.resource.data.lastReservationId, campsiteId);
       }
+
+      // Every entrant may post one written review per campsite after a
+      // completed reservation (US 01.13.02). Reposting replaces their own
+      // text; nobody can change another entrant's review.
+      match /reviews/{reviewerId} {
+        allow read: if signedIn();
+
+        allow create, update: if isSelf(reviewerId)
+          && activeEntrant()
+          // The parent must still exist when this write commits. A review
+          // cannot be left behind by a concurrent campsite deletion.
+          && existsAfter(/databases/$(database)/documents/campsites/$(campsiteId))
+          && request.resource.data.keys().hasOnly(['reservationId', 'text', 'postedAt'])
+          && request.resource.data.keys().hasAll(['reservationId', 'text', 'postedAt'])
+          && request.resource.data.reservationId is string
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 1000
+          && request.resource.data.postedAt == request.time
+          && completedReviewStay(campsiteId, reviewerId, request.resource.data.reservationId);
+      }
     }
 
     // Anyone signed in can see a lottery and how many people have joined it
@@ -476,6 +513,12 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'campsiteIds',
             'registrationOpens', 'registrationCloses', 'stayStart', 'stayEnd', 'numberOfWinners', 'capacity'])
         && ownsCampsites(request.resource.data.campsiteIds)
+        && (resource.data.get('entryCount', 0) == 0
+            || (request.resource.data.campsiteIds == resource.data.campsiteIds
+                && request.resource.data.registrationOpens == resource.data.registrationOpens
+                && request.resource.data.registrationCloses == resource.data.registrationCloses))
+        && (request.resource.data.get('capacity', null) == null
+            || request.resource.data.capacity >= resource.data.get('entryCount', 0))
         && validLottery(request.resource.data);
 
       // Joining or leaving changes entryCount by one, in the same
@@ -569,6 +612,15 @@ service cloud.firestore {
                 && activeOwner()))
         && request.time < day(resource.data.checkIn) + duration.value(1, 'd')
         && freesNights(reservationId, resource.data);
+    }
+
+    // #38: The callable writes a separate history record under its sender.
+    match /profiles/{uid}/sentNotifications/{messageId} {
+      allow read: if isSelf(uid) && activeOwner();
+
+      match /recipients/{recipientId} {
+        allow read: if isSelf(uid) && activeOwner();
+      }
     }
 
     // Only a Cloud Function creates a notification (US 01.03.01, 01.03.02).

@@ -1,9 +1,20 @@
 /*
+ * Purpose: a lottery and its status, with the registration window and
+ * waiting-list limit checks.
+ *
  * AI use: Claude Opus 5.5 (Anthropic), used through Claude Code, helped write
  * this file in November 2026, following the Lottery class and the
  * LotteryStatus enumeration in the team's class diagram. It helped with the
  * Kotlin code, syntax and KDoc. Sashreek Addanki reviewed it.
  */
+// Flow 5: Lalith Valluru, 2026-11-03. OpenAI GPT-6 (OpenAI), through Codex,
+// assisted with read-only draw metadata/results integration; human review pending.
+// #169 follow-up: Raghav Sethi, 2026-11-04. GLM 5.3 Flash (Z.ai), through OpenCode,
+// helped write [lastDayToJoin], the shared last-join-day read every screen shows;
+// human review pending.
+// Follow-up #172: Lalith Valluru, 2026-11-04. OpenAI GPT-6 (OpenAI), through Codex,
+// assisted with edit guards, race handling and merge preservation. Human review pending.
+// Outstanding issues: manual TalkBack review and rules deployment remain pending.
 package com.lambda.campsite.model
 
 import com.google.firebase.Timestamp
@@ -50,7 +61,10 @@ enum class LotteryStatus {
  *   owned by [ownerId] (US 02.04.02).
  * @property registrationOpens when entrants can start joining (US 02.04.03).
  * @property registrationCloses when joining stops and the draw runs
- *   (US 02.04.03, 02.05.01).
+ *   (US 02.04.03, 02.05.01). It's stored as midnight after the last join
+ *   day, so that day stays open; screens show it through [lastDayToJoin],
+ *   never formats [registrationCloses] direct, so the same day shows
+ *   everywhere.
  * @property stayStart the first night a winner can book (US 02.04.04).
  * @property stayEnd the last day a winner can check out, like
  *   [Availability.seasonEnd] (US 02.04.04).
@@ -75,7 +89,25 @@ data class Lottery(
     val capacity: Int? = null,
     val status: LotteryStatus = LotteryStatus.OPEN,
     val entryCount: Int = 0,
+    /** Server-only draw metadata; null for lotteries drawn by older deployments. */
+    val drawnAt: Timestamp? = null,
+    /** Actual number picked, which can be smaller than the configured winner count. */
+    val drawnWinnerCount: Int? = null,
+    /** Eligible entries included in the completed draw, excluding withdrawals. */
+    val drawnEntryCount: Int? = null,
+    /** Public campsite-name snapshot captured by the server during the draw. */
+    val drawnCampsiteNames: List<String> = emptyList(),
 ) {
+
+    /** Checks an owner's edit against the latest stored draw status, count and locked fields. */
+    fun editRestriction(stored: Lottery): LotteryEditRestriction? = when {
+        stored.status != LotteryStatus.OPEN -> LotteryEditRestriction.NOT_OPEN
+        stored.entryCount > 0 && (campsiteIds != stored.campsiteIds ||
+            registrationOpens != stored.registrationOpens || registrationCloses != stored.registrationCloses) ->
+            LotteryEditRestriction.LOCKED_FIELDS_CHANGED
+        capacity != null && capacity < stored.entryCount -> LotteryEditRestriction.CAPACITY_BELOW_JOINED
+        else -> null
+    }
 
     /**
      * Returns `true` if entrants can join or leave at [now]: from
@@ -105,4 +137,17 @@ data class Lottery(
     /** The status to show at [now]: [LotteryStatus.UPCOMING] before registration opens, otherwise [status]. */
     fun statusAt(now: Timestamp): LotteryStatus =
         if (status == LotteryStatus.OPEN && now < registrationOpens) LotteryStatus.UPCOMING else status
+
+    /**
+     * The last calendar day an entrant can join, in [zone]. Every screen
+     * shows the registration period with this, never formatted from
+     * [registrationCloses] directly: it's stored as midnight after this
+     * day (the way [validateDates] expects), so a date read straight from
+     * it shows one day late (US 01.02.01, 02.04.03).
+     */
+    fun lastDayToJoin(zone: ZoneId = ZoneId.systemDefault()): LocalDate =
+        registrationCloses.toInstant().atZone(zone).toLocalDate().minusDays(1)
 }
+
+/** Why a stored lottery cannot accept the proposed owner edit. */
+enum class LotteryEditRestriction { NOT_OPEN, LOCKED_FIELDS_CHANGED, CAPACITY_BELOW_JOINED }
