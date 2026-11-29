@@ -4,6 +4,10 @@
  * Outstanding issues: manual TalkBack/device review remains pending (#126).
  * AI use: OpenAI GPT-6 (OpenAI), through Codex, assisted with Figma-to-Compose
  * layout, semantics and callbacks; human review pending.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki make the campsite choices and dates say whether they're selected
+ * (#78), on November 28, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -11,7 +15,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -136,12 +139,15 @@ fun WinnerBookingContent(
                                     state.sites.forEach { site ->
                                         val camp = site.campsite
                                         if (camp == null) Text(stringResource(R.string.flow9_site_missing))
-                                        else Row(Modifier.fillMaxWidth().selectable(selected = camp.id == state.selectedCampsiteId,
-                                            role = Role.RadioButton, onClick = { onSelectSite(camp.id) }), verticalAlignment = Alignment.CenterVertically) {
-                                            RadioButton(selected = camp.id == state.selectedCampsiteId, onClick = null)
+                                        else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                            // The card carries the selected state for TalkBack, so the
+                                            // radio button is only for touch.
+                                            RadioButton(selected = camp.id == state.selectedCampsiteId, onClick = { onSelectSite(camp.id) },
+                                                modifier = Modifier.clearAndSetSemantics {})
                                             Column(Modifier.weight(1f)) {
                                                 CampsiteSummaryCard(camp.name, camp.location, camp.maxOccupancy, camp.averageRating, camp.ratingCount,
-                                                    onDetails = { onCampsite(camp.id) }, onSelect = { onSelectSite(camp.id) })
+                                                    onDetails = { onCampsite(camp.id) }, onSelect = { onSelectSite(camp.id) },
+                                                    selected = camp.id == state.selectedCampsiteId)
                                             }
                                         }
                                     }
@@ -252,8 +258,9 @@ private fun BookingCalendar(state: WinnerBookingUiState, onDate: (LocalDate) -> 
                         val selected = date == state.checkIn || date == state.checkOut
                         val label = stringResource(if (checkout) R.string.flow9_checkout_date else if (enabled) R.string.flow9_available_date else R.string.flow9_unavailable_date,
                             date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)))
+                        val selection = stringResource(if (selected) R.string.a11y_selected else R.string.a11y_not_selected)
                         TextButton(onClick = { onDate(date) }, enabled = enabled,
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { contentDescription = label; this.selected = selected },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { contentDescription = label; this.selected = selected; stateDescription = selection },
                             contentPadding = PaddingValues(0.dp), shape = RoundedCornerShape(8.dp),
                             colors = ButtonDefaults.textButtonColors(containerColor = if (selected) ForestGreen else Color.Transparent,
                                 contentColor = if (selected) Color.White else CampOnSurface)) { Text(number.toString()) }

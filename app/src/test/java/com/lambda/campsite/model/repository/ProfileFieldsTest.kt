@@ -6,6 +6,10 @@
  * AI use: Claude Opus 5.5 (Anthropic), used through Claude Code, helped write
  * these tests in October 2026. It helped with the test cases and the Kotlin
  * syntax. Sashreek Addanki reviewed them, ran them and committed them.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
+ * Sashreek Addanki add the photo to the stored profile (#198), on November 28, 2026. Sashreek Addanki
+ * reviewed it.
  */
 package com.lambda.campsite.model.repository
 
@@ -28,6 +32,7 @@ class ProfileFieldsTest {
         ownerBanned = false,
         removed = false,
         pushToken = "token-1",
+        imageId = "photo-1",
     )
 
     @Test

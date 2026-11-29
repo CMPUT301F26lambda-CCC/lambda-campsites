@@ -1,7 +1,8 @@
 /*
  * Purpose: tests FirestoreProfileRepository against the Firestore emulator
- * (US 01.09.01, 01.10.01): creating, saving and reading back a profile,
- * and saving the push token on its own.
+ * (US 01.09.01, 01.10.01, 03.05.01): creating, saving and reading back a
+ * profile, saving the push token on its own, and an admin listing every
+ * profile.
  *
  * Outstanding issues:
  * - Nothing tests the offline behaviour, because the tests can't cut the
@@ -16,6 +17,10 @@
  * Sashreek Addanki add the push token tests, on November 1, 2026, and change
  * the one for a token saved before the profile exists, on November 2, 2026.
  * Sashreek Addanki reviewed them.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
+ * Sashreek Addanki add the allProfiles tests, on November 28, 2026. Sashreek
+ * Addanki reviewed them.
  */
 package com.lambda.campsite.model.repository
 
@@ -120,6 +125,36 @@ class FirestoreProfileRepositoryTest {
         // Firestore gets as far as NOT_FOUND. Either way nothing is created.
         assertNotNull(error)
         assertEquals(Profile(deviceId = uid, name = "", email = ""), firstProfile { true })
+    }
+
+    @Test
+    fun anAdminGetsEveryProfileSortedByName() {
+        FirestoreEmulator.setIgnoringRules("profiles/$uid", ProfileFields.toMap(
+            Profile(deviceId = uid, name = "Ada Admin", email = "", roles = setOf(Role.ENTRANT, Role.ADMIN))))
+        FirestoreEmulator.setIgnoringRules("profiles/zed",
+            ProfileFields.toMap(Profile(deviceId = "zed", name = "Zed Owner", email = "")))
+        FirestoreEmulator.setIgnoringRules("profiles/bea",
+            ProfileFields.toMap(Profile(deviceId = "bea", name = "bea entrant", email = "")))
+        val expected = listOf("Ada Admin", "bea entrant", "Zed Owner")
+
+        // The phone's cache can still hold profiles from earlier tests, so
+        // wait for the server's list.
+        val all = runBlocking {
+            withTimeout(TIMEOUT_MS) { repository.allProfiles().first { list -> list.map { it.name } == expected } }
+        }
+
+        assertEquals(listOf(uid, "bea", "zed"), all.map { it.deviceId })
+    }
+
+    @Test
+    fun anEntrantCantListEveryProfile() {
+        firstProfile { true }
+
+        // Collect until the flow ends, since the phone's cache can send a
+        // list first and the server's refusal after it.
+        val error = firestoreErrorFrom { repository.allProfiles().collect { } }
+
+        assertEquals(FirebaseFirestoreException.Code.PERMISSION_DENIED, error?.code)
     }
 
     /** The first profile from [FirestoreProfileRepository.currentProfile] that matches [predicate]. */
