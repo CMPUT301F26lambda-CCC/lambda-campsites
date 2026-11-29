@@ -579,4 +579,9 @@
     <string name="admin_moderation_rating_removed">Rating removed.</string>
     <string name="admin_moderation_review_removed">Review removed.</string>
     <string name="admin_moderation_removing">Removing…</string>
+    <string name="admin_remove_campsite_button">Remove campsite</string>
+    <string name="admin_remove_confirm_title">Remove this campsite?</string>
+    <string name="admin_remove_confirm_body">This deletes %1$s. Entrants and the owner will be notified.</string>
+    <string name="admin_remove_warning_active">This campsite has an active lottery or reservation. Removing it ends the lottery and cancels the reservation.</string>
+    <string name="admin_remove_failed">Couldn\'t remove the campsite. Check your connection and try again.</string>
 </resources>

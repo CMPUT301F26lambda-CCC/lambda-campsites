@@ -1,10 +1,16 @@
 /*
  * Purpose: Loads one campsite's ratings and reviews for the admin and removes
- * the ones that break the app's policy.
+ * the ones that break the app's policy. Also removes the campsite itself
+ * (US 03.01.01, Flow 25, #41), warning first if an open lottery or active
+ * reservation still covers it.
  * Outstanding issues: None known.
  * AI use: GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav Sethi write
  * this Flow 27 moderation controller, its state and its retry behavior,
  * following CampsiteReviewController; human review is pending.
+ *
+ * The campsite removal flow was added by Aarush Bhat with the assistance of
+ * Claude Sonnet 5 (Anthropic), through Claude Code, in November 2026. Aarush
+ * Bhat reviewed and committed it.
  */
 package com.lambda.campsite.controller
 
@@ -16,10 +22,15 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.lambda.campsite.LambdaApplication
 import com.lambda.campsite.model.Campsite
 import com.lambda.campsite.model.CampsiteReview
+import com.lambda.campsite.model.LotteryStatus
 import com.lambda.campsite.model.Rating
+import com.lambda.campsite.model.ReservationStatus
 import com.lambda.campsite.model.repository.CampsiteRatingRepository
 import com.lambda.campsite.model.repository.CampsiteRepository
 import com.lambda.campsite.model.repository.CampsiteReviewRepository
+import com.lambda.campsite.model.repository.LotteryRepository
+import com.lambda.campsite.model.repository.ReservationRepository
+import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,6 +63,13 @@ data class ModerationItemId(val isRating: Boolean, val id: String)
  * @property removing the item whose removal is in progress.
  * @property removalFailed the removal that failed and can be retried.
  * @property removed the last item that was removed, for an announcement.
+ * @property hasActiveLottery `true` if an OPEN lottery covers this campsite.
+ * @property hasActiveReservation `true` if a CONFIRMED reservation at this
+ *   campsite hasn't checked out yet.
+ * @property confirmingCampsiteRemoval `true` while the confirm-removal dialog is showing.
+ * @property removingCampsite `true` while the campsite's own removal is in progress.
+ * @property campsiteRemoved `true` once the campsite itself has been removed.
+ * @property campsiteRemovalFailed `true` if the campsite's removal failed and can be retried.
  */
 data class AdminCampsiteModerationUiState(
     val campsite: Campsite? = null,
@@ -63,6 +81,12 @@ data class AdminCampsiteModerationUiState(
     val removing: ModerationItemId? = null,
     val removalFailed: ModerationItemId? = null,
     val removed: ModerationItemId? = null,
+    val hasActiveLottery: Boolean = false,
+    val hasActiveReservation: Boolean = false,
+    val confirmingCampsiteRemoval: Boolean = false,
+    val removingCampsite: Boolean = false,
+    val campsiteRemoved: Boolean = false,
+    val campsiteRemovalFailed: Boolean = false,
 )
 
 /**
@@ -75,6 +99,8 @@ class AdminCampsiteModerationController(
     private val campsiteRepository: CampsiteRepository,
     private val ratingRepository: CampsiteRatingRepository,
     private val reviewRepository: CampsiteReviewRepository,
+    private val lotteryRepository: LotteryRepository,
+    private val reservationRepository: ReservationRepository,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(AdminCampsiteModerationUiState())
     /** The current moderation state. The screen reads it with `collectAsStateWithLifecycle()`. */
@@ -131,6 +157,39 @@ class AdminCampsiteModerationController(
     /** Starts the campsite, rating and review listeners again after a load failure. */
     fun onRetry() = observe()
 
+    /**
+     * Opens the confirm-removal dialog for the campsite itself (US 03.01.01).
+     * The dialog warns if [AdminCampsiteModerationUiState.hasActiveLottery]
+     * or [AdminCampsiteModerationUiState.hasActiveReservation] is set, but
+     * removal always proceeds on confirm either way: a policy-violating
+     * campsite is more likely, not less, to have something active on it,
+     * and there is no separate admin flow to wind those down first.
+     */
+    fun onRemoveCampsiteClicked() {
+        mutableState.update { it.copy(confirmingCampsiteRemoval = true, campsiteRemovalFailed = false) }
+    }
+
+    /** Closes the confirm-removal dialog without removing the campsite. */
+    fun onRemoveCampsiteDismissed() {
+        mutableState.update { it.copy(confirmingCampsiteRemoval = false) }
+    }
+
+    /** Removes the campsite regardless of any active lottery or reservation (US 03.01.01). */
+    fun onRemoveCampsiteConfirmed() {
+        if (mutableState.value.removingCampsite) return
+        mutableState.update { it.copy(removingCampsite = true, confirmingCampsiteRemoval = false, campsiteRemovalFailed = false) }
+        viewModelScope.launch {
+            try {
+                campsiteRepository.delete(campsiteId)
+                mutableState.update { it.copy(removingCampsite = false, campsiteRemoved = true) }
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (_: Exception) {
+                mutableState.update { it.copy(removingCampsite = false, campsiteRemovalFailed = true) }
+            }
+        }
+    }
+
     private fun observe() {
         listener?.cancel()
         mutableState.update { it.copy(isLoading = true, loadFailed = false) }
@@ -139,21 +198,38 @@ class AdminCampsiteModerationController(
                 campsiteRepository.campsite(campsiteId),
                 ratingRepository.ratings(campsiteId),
                 reviewRepository.reviews(campsiteId),
-            ) { campsite, ratings, reviews ->
-                Triple(campsite, ratings, reviews)
+                lotteryRepository.lotteriesFor(campsiteId),
+                reservationRepository.reservationsFor(campsiteId),
+            ) { campsite, ratings, reviews, lotteries, reservations ->
+                val today = LocalDate.now()
+                ModerationLoad(campsite, ratings, reviews,
+                    hasActiveLottery = lotteries.any { it.status == LotteryStatus.OPEN },
+                    hasActiveReservation = reservations.any {
+                        it.status == ReservationStatus.CONFIRMED && today.isBefore(it.checkOut)
+                    })
             }
                 .catch {
                     if (it is CancellationException) throw it
                     mutableState.update { it.copy(isLoading = false, loadFailed = true) }
                 }
-                .collect { (campsite, ratings, reviews) ->
+                .collect { load ->
                     mutableState.update {
-                        it.copy(campsite = campsite, ratings = ratings, reviews = reviews,
+                        it.copy(campsite = load.campsite, ratings = load.ratings, reviews = load.reviews,
+                            hasActiveLottery = load.hasActiveLottery, hasActiveReservation = load.hasActiveReservation,
                             isLoading = false, loadFailed = false)
                     }
                 }
         }
     }
+
+    /** One combined tick of the campsite, rating, review, lottery and reservation listeners. */
+    private data class ModerationLoad(
+        val campsite: Campsite?,
+        val ratings: List<Rating>,
+        val reviews: List<CampsiteReview>,
+        val hasActiveLottery: Boolean,
+        val hasActiveReservation: Boolean,
+    )
 
     companion object {
         /** Supplies the repositories for one moderation route. */
@@ -163,7 +239,8 @@ class AdminCampsiteModerationController(
                     as LambdaApplication
                 AdminCampsiteModerationController(campsiteId,
                     app.container.campsiteRepository, app.container.campsiteRatingRepository,
-                    app.container.campsiteReviewRepository)
+                    app.container.campsiteReviewRepository, app.container.lotteryRepository,
+                    app.container.reservationRepository)
             }
         }
     }
