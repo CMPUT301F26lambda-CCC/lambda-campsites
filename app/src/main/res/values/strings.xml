@@ -621,6 +621,7 @@
     <string name="featured_load_failed">Featured campsites could not be loaded.</string>
     <string name="featured_empty">No campsites with upcoming free nights are available yet.</string>
     <string name="featured_retry">Try again</string>
+    <string name="featured_retry_photos">Retry photos</string>
     <string name="featured_preferences_title">Campsite preferences</string>
     <string name="featured_preferences_intro">Choose what you like. You can skip this and still see featured campsites.</string>
     <string name="featured_locations">Preferred locations</string>

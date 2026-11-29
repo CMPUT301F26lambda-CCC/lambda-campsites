@@ -4,6 +4,7 @@
  */
 package com.lambda.campsite.controller
 
+import android.graphics.Bitmap
 import com.lambda.campsite.model.Availability
 import com.lambda.campsite.model.Campsite
 import com.lambda.campsite.model.CampsitePreferences
@@ -13,11 +14,14 @@ import com.lambda.campsite.model.repository.FakeImageRepository
 import com.lambda.campsite.model.repository.FakeLotteryRepository
 import com.lambda.campsite.model.repository.FakeProfileRepository
 import com.lambda.campsite.model.repository.FakeReservationRepository
+import com.lambda.campsite.model.repository.ImageRepository
 import com.lambda.campsite.testutil.MainDispatcherRule
+import java.io.IOException
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -42,5 +46,34 @@ class FeaturedCampsitesControllerTest {
         campsites.changeCalendarElsewhere("banff", season.copy(bookedNights = setOf(today)))
         assertEquals(listOf("jasper"), controller.state.value.campsites.map { it.id })
         assertFalse(controller.state.value.isLoading)
+    }
+
+    @Test fun `failed photo download can succeed after retry`() {
+        val today = LocalDate.of(2026, 12, 1)
+        val site = Campsite("aspen", "owner", "Aspen", "Jasper", imageId = "photo-1")
+        val campsites = FakeCampsiteRepository(initial = listOf(site),
+            initialCalendars = mapOf(site.id to Availability(today, today.plusDays(2))))
+        var attempts = 0
+        val images = object : ImageRepository {
+            override suspend fun upload(photo: Bitmap): String = error("Not used")
+            override suspend fun downloadUrl(imageId: String): String {
+                attempts++
+                if (attempts == 1) throw IOException("Offline")
+                return "https://example.test/photo.jpg"
+            }
+        }
+        val controller = FeaturedCampsitesController(campsites,
+            FakeProfileRepository(Profile("guest", "Guest", "guest@example.com")),
+            FakeReservationRepository(), FakeLotteryRepository(), images) { today }
+
+        assertEquals(1, attempts)
+        assertTrue("photo-1" in controller.state.value.failedPhotoIds)
+        assertFalse(controller.state.value.photoUrls.containsKey("photo-1"))
+
+        controller.onRetry()
+
+        assertEquals(2, attempts)
+        assertEquals("https://example.test/photo.jpg", controller.state.value.photoUrls["photo-1"])
+        assertFalse("photo-1" in controller.state.value.failedPhotoIds)
     }
 }

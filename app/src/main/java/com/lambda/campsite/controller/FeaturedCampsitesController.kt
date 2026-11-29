@@ -39,6 +39,7 @@ import kotlinx.coroutines.launch
 data class FeaturedCampsitesUiState(
     val campsites: List<Campsite> = emptyList(),
     val photoUrls: Map<String, String> = emptyMap(),
+    val failedPhotoIds: Set<String> = emptySet(),
     val isLoading: Boolean = true,
     val loadFailed: Boolean = false,
 )
@@ -58,7 +59,7 @@ class FeaturedCampsitesController(
     val state: StateFlow<FeaturedCampsitesUiState> = mutableState.asStateFlow()
     private var listener: Job? = null
     private var photoJob: Job? = null
-    private val photoCache = mutableMapOf<String, String?>()
+    private val photoCache = mutableMapOf<String, String>()
 
     init { observe() }
 
@@ -101,14 +102,21 @@ class FeaturedCampsitesController(
 
     private fun loadPhotos(chosen: List<Campsite>) {
         photoJob?.cancel()
+        val imageIds = chosen.mapNotNull { it.imageId }.toSet()
+        mutableState.update { it.copy(failedPhotoIds = it.failedPhotoIds.intersect(imageIds)) }
         photoJob = viewModelScope.launch {
-            chosen.mapNotNull { it.imageId }.distinct().forEach { imageId ->
+            imageIds.forEach { imageId ->
                 if (photoCache.containsKey(imageId)) return@forEach
                 val url = try { images.downloadUrl(imageId) }
                     catch (failure: CancellationException) { throw failure }
                     catch (_: Exception) { null }
-                photoCache[imageId] = url
-                if (url != null) mutableState.update { it.copy(photoUrls = it.photoUrls + (imageId to url)) }
+                if (url == null) {
+                    mutableState.update { it.copy(failedPhotoIds = it.failedPhotoIds + imageId) }
+                } else {
+                    photoCache[imageId] = url
+                    mutableState.update { it.copy(photoUrls = it.photoUrls + (imageId to url),
+                        failedPhotoIds = it.failedPhotoIds - imageId) }
+                }
             }
         }
     }

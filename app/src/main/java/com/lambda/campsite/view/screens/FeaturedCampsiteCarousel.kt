@@ -78,9 +78,14 @@ fun FeaturedCampsiteCarousel(state: FeaturedCampsitesUiState, onDetails: (String
             }
             state.campsites.isEmpty() -> Text(stringResource(R.string.featured_empty),
                 style = MaterialTheme.typography.bodyMedium)
-            else -> LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(state.campsites, key = { it.id }) { site ->
-                    FeaturedCampsiteCard(site, site.imageId?.let { state.photoUrls[it] }, { onDetails(site.id) })
+            else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(state.campsites, key = { it.id }) { site ->
+                        FeaturedCampsiteCard(site, site.imageId?.let { state.photoUrls[it] }, { onDetails(site.id) })
+                    }
+                }
+                if (state.failedPhotoIds.isNotEmpty()) {
+                    OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.featured_retry_photos)) }
                 }
             }
         }
