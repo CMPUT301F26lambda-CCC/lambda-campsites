@@ -21,11 +21,14 @@ import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.QuerySnapshot
 import com.lambda.campsite.model.Conversation
+import com.lambda.campsite.model.ConversationMessage
 import com.lambda.campsite.model.Message
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 
@@ -136,6 +139,30 @@ class FirestoreConversationRepository(
         )
         batch.commit().await()
     }
+
+    override fun allConversations(): Flow<List<Conversation>> =
+        auth.signedInUserId().flatMapLatest {
+            conversations.liveSnapshots().map { it.toConversations() }
+        }
+
+    // A collection-group query across every conversation's messages would
+    // be simpler, but Firestore's rules validator refuses a collection-
+    // group list once any rule for that path needs a per-document get()
+    // (the owner/guest check does, to read the parent conversation), even
+    // with isAdmin() split into its own statement. Querying each
+    // conversation's own messages subcollection instead keeps every
+    // query's path concrete, which the rules can validate.
+    override fun allMessages(): Flow<List<ConversationMessage>> =
+        auth.signedInUserId().flatMapLatest {
+            allConversations().flatMapLatest { convs ->
+                if (convs.isEmpty()) flowOf(emptyList())
+                else combine(convs.map { conv ->
+                    messagesOf(conv.id).liveSnapshots().map { snapshot ->
+                        snapshot.toMessages().map { message -> ConversationMessage(conv.id, message) }
+                    }
+                }) { lists -> lists.toList().flatten() }
+            }
+        }
 
     /** Zeroes this device's own unread count, as the owner or the guest. */
     override suspend fun markRead(reservationId: String) {
