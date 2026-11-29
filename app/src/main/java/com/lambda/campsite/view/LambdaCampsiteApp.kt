@@ -318,6 +318,7 @@ fun LambdaCampsiteApp(
         val snackbarScope = rememberCoroutineScope()
         val registeredMessage = stringResource(R.string.owner_registration_success)
         val savedMessage = stringResource(R.string.owner_changes_saved)
+        val profileRemovedMessage = stringResource(R.string.admin_profile_removed)
         val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
 
         Scaffold(
@@ -869,7 +870,11 @@ fun LambdaCampsiteApp(
                         factory = AdminProfileDetailsController.createFactory(deviceId),
                     )
                     AdminProfileDetailsScreen(detailsController,
-                        onBack = { navController.popBackStack() })
+                        onBack = { navController.popBackStack() },
+                        onProfileRemoved = {
+                            navController.popBackStack()
+                            snackbarScope.launch { snackbarHostState.showSnackbar(profileRemovedMessage) }
+                        })
                 }
 
                 composable(OWNER_LOTTERY_WAITING_LIST_ROUTE) { entry ->

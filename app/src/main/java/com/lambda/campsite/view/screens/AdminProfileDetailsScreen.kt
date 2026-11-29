@@ -66,15 +66,17 @@ import com.lambda.campsite.view.theme.StatusBarIconStyle
  *
  * @param controller the details controller for this profile.
  * @param onBack returns to the admin's profile list.
+ * @param onProfileRemoved returns to the list and reports a successful removal.
  */
 @Composable
 fun AdminProfileDetailsScreen(
     controller: AdminProfileDetailsController,
     onBack: () -> Unit,
+    onProfileRemoved: () -> Unit,
 ) {
     val state by controller.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.completedAction) {
-        if (state.completedAction == AdminProfileAction.REMOVE_PROFILE) onBack()
+        if (state.completedAction == AdminProfileAction.REMOVE_PROFILE) onProfileRemoved()
     }
     AdminProfileDetailsContent(state,
         onRetry = controller::onRetry, onBack = onBack,

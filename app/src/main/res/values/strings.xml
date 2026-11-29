@@ -649,6 +649,7 @@
     </plurals>
     <string name="admin_profile_action_failed">Could not complete the removal. Check your connection and try again.</string>
     <string name="admin_profile_owner_removed">Owner role removed.</string>
+    <string name="admin_profile_removed">Profile removed.</string>
     <string name="admin_profile_confirm_remove">Remove</string>
     <string name="admin_profile_cancel">Cancel</string>
     <string name="removed_profile_title">Profile removed</string>
