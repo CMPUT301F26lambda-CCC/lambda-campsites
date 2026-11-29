@@ -12,6 +12,9 @@
  * through Codex, assisted me with the entrant tab description.
  * Flow 16 frontend update: Sreeman Reddy, November 2026. GPT-6 (OpenAI),
  * through Codex, assisted me with the QR-scanning tab description.
+ * Flow 27 update: Raghav Sethi, November 2026. GLM 5.3 Flash (Z.ai), through
+ * OpenCode, helped update the admin campsites tab's description; human review
+ * is pending.
  */
 package com.lambda.campsite.view
 
@@ -77,7 +80,8 @@ enum class AppTab(
     ),
     ADMIN_CAMPSITES(
         "admin/campsites", R.string.tab_campsites, Icons.Filled.Place,
-        "Browsing and removing campsites (US 03.01 and 03.04, Aarush).",
+        "Browsing and removing campsites (US 03.01 and 03.04, Aarush). Ratings and " +
+            "reviews moderation (US 03.09 and 03.10, Raghav) is wired here.",
     ),
     ADMIN_PROFILES(
         "admin/profiles", R.string.tab_profiles, Icons.Filled.Person,

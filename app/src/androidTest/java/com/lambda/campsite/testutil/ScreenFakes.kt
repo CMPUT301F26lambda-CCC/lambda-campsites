@@ -32,6 +32,8 @@ class ScreenFakeCampsites(initial: List<Campsite> = emptyList()) : CampsiteRepos
 
     override fun publishedCampsites(): Flow<List<Campsite>> = stored.map { it.values.filter { c -> c.published } }
 
+    override fun allCampsites(): Flow<List<Campsite>> = stored.map { it.values.toList() }
+
     override fun myCampsites(): Flow<List<Campsite>> = stored.map { it.values.toList() }
 
     override fun campsite(id: String): Flow<Campsite?> = stored.map { it[id] }
