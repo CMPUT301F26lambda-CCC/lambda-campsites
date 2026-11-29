@@ -133,6 +133,25 @@ class ConversationControllerTest {
         assertEquals((1..8).map { "m$it" }, controller.state.value.messages.map { it.id })
     }
 
+    @Test fun `full server page enables older messages after partial cached page`() {
+        val repo = repository(pageSize = 2)
+        repo.receiveElsewhere(id, Message("m6", "guest", "Message 6", Timestamp(6, 0)))
+        val controller = ConversationController(id, repo, pageSize = 2)
+        assertEquals(listOf("m6"), controller.state.value.messages.map { it.id })
+        assertFalse(controller.state.value.hasOlder)
+
+        repo.receiveManyElsewhere(id, (1..5).map { number ->
+            Message("m$number", "guest", "Message $number", Timestamp(number.toLong(), 0))
+        })
+        assertEquals(listOf("m5", "m6"), controller.state.value.messages.map { it.id })
+        assertTrue(controller.state.value.hasOlder)
+
+        controller.onLoadOlder()
+        assertEquals(listOf("m3", "m4", "m5", "m6"), controller.state.value.messages.map { it.id })
+        controller.onLoadOlder()
+        assertEquals((1..6).map { "m$it" }, controller.state.value.messages.map { it.id })
+    }
+
     @Test fun `failed older page can be retried without losing messages`() {
         val repo = repository(pageSize = 2)
         (1..3).forEach { number ->

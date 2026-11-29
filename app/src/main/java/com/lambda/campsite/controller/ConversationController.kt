@@ -145,15 +145,20 @@ class ConversationController(
                         confirmedPrevious.none { it.id in pageIds } &&
                         confirmedPrevious.all { it.sentAt < oldestCurrent.sentAt }
                     val firstPage = latest.isEmpty()
-                    if (firstPage || newWindow || page.isEmpty()) {
+                    // Firestore can first send a short cache snapshot, then a full server page.
+                    // The extra older messages become reachable only after that full page arrives.
+                    val becameFull = latest.size < pageSize && page.size >= pageSize
+                    val resetPaging = firstPage || newWindow || becameFull || page.isEmpty()
+                    if (resetPaging) {
                         loadBefore = oldestCurrent
                         pagingGeneration++
                     }
                     latest = page
                     mutableState.update { current -> current.copy(
                         messages = combinedMessages(), isLoading = false, loadFailed = false,
-                        hasOlder = if (firstPage || newWindow || page.isEmpty())
+                        hasOlder = if (resetPaging)
                             loadBefore != null && page.size >= pageSize else current.hasOlder,
+                        olderLoadFailed = if (resetPaging) false else current.olderLoadFailed,
                     ) }
                     // A slow read acknowledgement must not hold up new messages.
                     readJob?.cancel()
