@@ -62,6 +62,9 @@
 * Claude Opus 5.5 (Anthropic), used through Claude Code, also helped Sashreek
 * Addanki add the nearby map's route (WOW factor: map view), on November 29,
 * 2026. Sashreek Addanki reviewed it.
+*
+* Flow 26: Harmanjoth Kaur, November 2026. Claude Opus 5.5 (Anthropic), through
+* Claude Code, helped connect the admin Logs tab (US 03.08.01, 03.12.01).
 */
 package com.lambda.campsite.view
 
@@ -183,6 +186,7 @@ import androidx.compose.material3.IconButton
 import com.lambda.campsite.controller.ProfilePhotoController
 import com.lambda.campsite.controller.NearbyMapController
 import com.lambda.campsite.view.screens.NearbyMapScreen
+import com.lambda.campsite.view.screens.AdminLogsTab
 
 /** Entrant pushed routes retain Home selection and the selected campsite's parent state. */
 private const val ENTRANT_DETAILS_ROUTE = "entrant/home/details/{campsiteId}"
@@ -334,7 +338,8 @@ fun LambdaCampsiteApp(
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
-                if (state.activeRole == Role.ADMIN && currentRoute in AppTab.forRole(Role.ADMIN).map { it.route }) {
+                if (state.activeRole == Role.ADMIN && currentRoute in AppTab.forRole(Role.ADMIN).map { it.route } &&
+                    currentRoute != AppTab.ADMIN_LOGS.route) {
                     TopAppBar(
                         title = { Text(stringResource(R.string.app_name)) },
                         actions = {
@@ -450,6 +455,10 @@ fun LambdaCampsiteApp(
                             AppTab.ADMIN_CAMPSITES -> AdminCampsitesList(navController)
                             AppTab.ADMIN_PROFILES -> AdminProfilesList(navController)
                             AppTab.ADMIN_IMAGES -> AdminImagesList()
+                            AppTab.ADMIN_LOGS -> AdminLogsTab(
+                                adminName = state.profile?.name.orEmpty(),
+                                onOpenProfile = { navController.navigateToTab(AppTab.PROFILE) },
+                            )
                             else -> PlaceholderScreen(tab)
                         }
                     }

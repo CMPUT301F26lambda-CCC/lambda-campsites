@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Strings for the admin's Logs tab (US 03.08.01, 03.12.01, Flow 26)
+  AI use: Claude Opus 5.5 (Anthropic), used through Claude Code in November
+  2026, helped Harmanjoth Kaur write them. Harmanjoth Kaur reviewed and
+  committed them.
+-->
+<resources>
+    <string name="admin_logs_title">Logs</string>
+    <string name="admin_logs_notifications">Notifications</string>
+    <string name="admin_logs_messages">Messages</string>
+    <string name="admin_logs_search_label">Search by recipient</string>
+    <string name="admin_logs_search_action">Search</string>
+    <string name="admin_logs_clear_search_text">Clear search text</string>
+    <string name="admin_logs_loading">Loading notifications…</string>
+    <string name="admin_logs_load_failed">Couldn\'t load the notifications. Check your connection and try again.</string>
+    <string name="admin_logs_retry">Retry</string>
+    <string name="admin_logs_empty">No notifications have been sent yet.</string>
+    <string name="admin_logs_no_match_title">No matching notifications</string>
+    <string name="admin_logs_no_match_body">Nothing matches “%1$s”. Try another recipient.</string>
+    <string name="admin_logs_clear_search">Clear search</string>
+    <string name="admin_logs_live">New notifications appear as they are sent.</string>
+    <string name="admin_logs_type_and_time">%1$s · %2$s</string>
+    <plurals name="admin_logs_notification_count">
+        <item quantity="one">%d notification · newest first</item>
+        <item quantity="other">%d notifications · newest first</item>
+    </plurals>
+
+    <!-- What each notification is about, shown above the recipient. -->
+    <string name="admin_logs_type_win">Win notification</string>
+    <string name="admin_logs_type_lose">Not selected</string>
+    <string name="admin_logs_type_confirmed">Reservation confirmed</string>
+    <string name="admin_logs_type_rejected">Reservation rejected</string>
+    <string name="admin_logs_type_removed">Campsite removed</string>
+    <string name="admin_logs_type_waiting_list">Waiting-list message</string>
+
+    <!-- The message log (US 03.12.01). -->
+    <string name="admin_logs_message_search_label">Search by sender or recipient</string>
+    <string name="admin_logs_messages_loading">Loading messages…</string>
+    <string name="admin_logs_messages_load_failed">Couldn\'t load the messages. Check your connection and try again.</string>
+    <string name="admin_logs_messages_empty">No messages have been sent yet.</string>
+    <string name="admin_logs_messages_no_match_title">No matching messages</string>
+    <string name="admin_logs_messages_no_match_body">Nothing matches “%1$s”. Try another sender or recipient.</string>
+    <string name="admin_logs_messages_live">New messages appear as they are sent.</string>
+    <string name="admin_logs_type_message">Message</string>
+    <string name="admin_logs_sender_to_recipient">%1$s → %2$s</string>
+    <plurals name="admin_logs_message_count">
+        <item quantity="one">%d message · newest first</item>
+        <item quantity="other">%d messages · newest first</item>
+    </plurals>
+</resources>

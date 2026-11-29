@@ -34,6 +34,9 @@ class FakeNotificationRepository(
             notifications.values.filter { it.recipientId == myUserId }.sortedByDescending { it.sentAt }
         }
 
+    override fun allNotifications(): Flow<List<Notification>> =
+        stored.map { notifications -> notifications.values.sortedByDescending { it.sentAt } }
+
     override suspend fun markAsRead(id: String) {
         if (failMarkAsRead) throw IOException("Offline")
         stored.update { current ->
