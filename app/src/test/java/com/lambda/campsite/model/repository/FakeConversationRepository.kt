@@ -3,9 +3,7 @@
  * and their messages in memory, so controller tests run without Firebase,
  * and can be told to fail like an offline phone would.
  *
- * Outstanding issues:
- * - messages() sends every stored message, not just a page. Nothing here
- *   needs pagination yet, so loadOlderMessages always comes back empty.
+ * Outstanding issues: None known.
  *
  * AI use: Coded by Aarush Bhat with the assistance of Claude Sonnet 5
  * (Anthropic), through Claude Code, in November 2026, following the
@@ -33,11 +31,13 @@ import kotlinx.coroutines.flow.update
  *   device can open a conversation for. [openConversation] reads it instead
  *   of a real reservation.
  * @param initial the conversations to start with, anyone's.
+ * @param pageSize number of messages returned per page; tests may use a small page.
  */
 class FakeConversationRepository(
     private val myUserId: String = "user-1",
     private val participants: Map<String, Pair<String, String>> = emptyMap(),
     initial: List<Conversation> = emptyList(),
+    private val pageSize: Int = Int.MAX_VALUE,
 ) : ConversationRepository {
 
     private val stored = MutableStateFlow(initial)
@@ -47,6 +47,9 @@ class FakeConversationRepository(
     /** When `true`, every change throws as if the phone were offline. */
     var failSaves = false
 
+    /** When true, loading earlier messages fails without changing the stored messages. */
+    var failOlderLoads = false
+
     override fun myConversations(): Flow<List<Conversation>> =
         stored.map { all ->
             all.filter { it.ownerId == myUserId || it.guestId == myUserId }
@@ -54,10 +57,13 @@ class FakeConversationRepository(
         }
 
     override fun messages(reservationId: String): Flow<List<Message>> =
-        messagesFor(reservationId).map { it.sortedByDescending(Message::sentAt) }
+        messagesFor(reservationId).map { it.sortedByDescending(Message::sentAt).take(pageSize) }
 
-    override suspend fun loadOlderMessages(reservationId: String, before: Message): List<Message> =
-        messagesFor(reservationId).value.filter { it.sentAt < before.sentAt }.sortedByDescending(Message::sentAt)
+    override suspend fun loadOlderMessages(reservationId: String, before: Message): List<Message> {
+        if (failOlderLoads) throw IOException("Offline")
+        return messagesFor(reservationId).value.filter { it.sentAt < before.sentAt }
+            .sortedByDescending(Message::sentAt).take(pageSize)
+    }
 
     override suspend fun openConversation(reservationId: String) {
         checkCanChange()
