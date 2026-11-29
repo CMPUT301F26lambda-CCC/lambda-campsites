@@ -54,6 +54,10 @@ class ScreenFakeCampsites(initial: List<Campsite> = emptyList()) : CampsiteRepos
         // No lottery screen needs a campsite's calendar. If one ever does,
         // keep the booked nights here the way the unit-test fake does.
     }
+
+    override suspend fun delete(id: String) {
+        stored.update { it - id }
+    }
 }
 
 /**

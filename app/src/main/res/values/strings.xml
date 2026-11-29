@@ -27,7 +27,9 @@
 
   Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
   Addanki add the TalkBack stepper, selection, photo and label strings (#74,
-  #76, #78, #80), on November 28, 2026. Sashreek Addanki reviewed them.
+  #76, #78, #80), on November 28, 2026. Sashreek Addanki reviewed them. It
+  also helped Sashreek Addanki reword the campsite removal warning (#41), on
+  November 28, 2026.
 -->
 <!-- Follow-up #172: Lalith Valluru, 2026-11-04. OpenAI GPT-6 through Codex assisted with edit labels and plurals; human review pending. -->
 <resources>
@@ -585,6 +587,11 @@
     <string name="admin_moderation_rating_removed">Rating removed.</string>
     <string name="admin_moderation_review_removed">Review removed.</string>
     <string name="admin_moderation_removing">Removing…</string>
+    <string name="admin_remove_campsite_button">Remove campsite</string>
+    <string name="admin_remove_confirm_title">Remove this campsite?</string>
+    <string name="admin_remove_confirm_body">This deletes %1$s. Entrants and the owner will be notified.</string>
+    <string name="admin_remove_warning_active">This campsite has an open lottery or an upcoming stay. Removing it takes it out of the lottery, which ends if this was its only campsite, and cancels the stay.</string>
+    <string name="admin_remove_failed">Couldn\'t remove the campsite. Check your connection and try again.</string>
     <string name="entrant_campsite_photo">Photo of %1$s</string>
     <string name="profile_close_edit">Close edit profile</string>
     <string name="map_location_pin">Campsite location pin</string>

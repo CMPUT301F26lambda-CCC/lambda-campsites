@@ -55,6 +55,13 @@ interface ReservationRepository {
     fun campsiteReservations(campsiteId: String): Flow<List<Reservation>>
 
     /**
+     * Every reservation at the campsite with this [campsiteId], with every
+     * status, sent again whenever one changes (US 03.01.01). Only an admin
+     * can read it; owners use [campsiteReservations] instead.
+     */
+    fun reservationsFor(campsiteId: String): Flow<List<Reservation>>
+
+    /**
      * Books the nights from [checkIn] up to [checkOut] at the campsite with
      * this [campsiteId], using this device's win in the lottery with this
      * [lotteryId], and returns the new reservation's ID (US 01.04.02,
