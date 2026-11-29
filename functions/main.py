@@ -370,6 +370,87 @@ def _lottery_notification(recipient_id, lottery_name, won, lottery_id, campsite_
     }
 
 
+# Flow 21 (#201, #56): GPT-6 through Codex assisted Lalith Valluru with
+# confirmation notices, scheduled recovery and emulator regression tests. Deployment remains required.
+@firestore_fn.on_document_created(document="reservations/{reservationId}")
+def notify_confirmed_reservation(event: firestore_fn.Event) -> None:
+    """Create the guest's receipt after the booking transaction commits."""
+    if event.data is None:
+        return
+    create_confirmation_notification(firestore.client(), event.params["reservationId"],
+                                     event.data.to_dict())
+
+
+def create_confirmation_notification(db, reservation_id, reservation):
+    """Persist one receipt per booking, independent of the guest's push preference.
+
+    Use event data so delayed or duplicate events cannot change the original receipt.
+    The shared writer retries transient failures and a deterministic ID makes retries safe.
+    Existing send_push handles FCM and notification opt-out; the inbox copy remains available.
+    """
+    if not reservation or reservation.get("status") != "CONFIRMED":
+        return
+    guest_id = reservation.get("guestId")
+    if not guest_id:
+        return
+    campsite = reservation.get("campsiteName") or "your campsite"
+    number = reservation_id[:8].upper()
+    _create_notice_once(db, sha256(f"reservation-confirmed/{reservation_id}".encode()).hexdigest(), {
+        "recipientId": guest_id,
+        "type": "RESERVATION_CONFIRMED",
+        "title": "Reservation confirmed",
+        "body": (f"Your reservation at {campsite} is confirmed. "
+                 f"Stay: {reservation.get('checkIn')} to {reservation.get('checkOut')}. "
+                 f"Reservation number: {number}. Reservation ID: {reservation_id}."),
+        "sentAt": firestore.SERVER_TIMESTAMP,
+        "read": False,
+    })
+
+
+@scheduler_fn.on_schedule(schedule="every 5 minutes")
+def recover_reservation_confirmations(event: scheduler_fn.ScheduledEvent) -> None:
+    """Recover missing booking receipts even if the creation trigger exhausted its retries."""
+    recover_confirmation_notifications(firestore.client())
+
+
+def recover_confirmation_notifications(db, page_size=200):
+    """Reconcile a bounded page of durable booking records against their inbox receipts.
+
+    Reservations are the durable source: client rules only create CONFIRMED bookings,
+    retain their original receipt fields, and do not allow deleting them. A later
+    cancellation/rejection must not hide an earlier booking whose trigger failed.
+    A fixed server-only rollout timestamp excludes all bookings predating the feature.
+    It must be initialized before deploying either confirmation function; never derive
+    it from the current run's clock, since that would lose bookings during an outage.
+    Server-only cursor state bounds each scheduled run and cycles through all bookings.
+    Advance it only after the entire page succeeds, so an outage retries the same page.
+    The deterministic notice ID preserves existing notices, including their read state.
+    """
+    config = db.document("confirmationRecovery/config").get().to_dict() or {}
+    started_at = config.get("startedAt")
+    if not isinstance(started_at, datetime):
+        raise ValueError("Initialize confirmationRecovery/config.startedAt before deploying confirmation functions")
+    cursor_ref = db.document("confirmationRecovery/state")
+    cursor = (cursor_ref.get().to_dict() or {}).get("lastReservationId")
+    query = db.collection("reservations").order_by("__name__").limit(page_size)
+    if cursor:
+        query = query.start_after({"__name__": db.collection("reservations").document(cursor)})
+    bookings = list(query.stream())
+    for booking in bookings:
+        data = booking.to_dict() or {}
+        created_at = data.get("createdAt")
+        # Legacy/malformed records without the server booking timestamp are
+        # deliberately not backfilled as fresh confirmations.
+        if not isinstance(created_at, datetime) or created_at < started_at:
+            continue
+        if data.get("status") not in ("CONFIRMED", "CANCELLED", "REJECTED"):
+            continue
+        # These are terminal states of an originally confirmed booking; its
+        # campsite, guest and stay dates remain the immutable receipt data.
+        create_confirmation_notification(db, booking.id, {**data, "status": "CONFIRMED"})
+    cursor_ref.set({"lastReservationId": bookings[-1].id if len(bookings) == page_size else None})
+
+
 @firestore_fn.on_document_updated(document="reservations/{reservationId}")
 def notify_rejected_reservation(event: firestore_fn.Event) -> None:
     """Notify the entrant once when an owner rejects a confirmed reservation."""
