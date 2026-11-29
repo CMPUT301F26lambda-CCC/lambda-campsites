@@ -13,6 +13,10 @@
  * Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
  * Sashreek Addanki add the tests for a profile missing its ban fields, on
  * November 2, 2026. Sashreek Addanki reviewed them.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
+ * Sashreek Addanki add the profile photo tests (#198), on November 29, 2026. Sashreek Addanki
+ * reviewed it.
  */
 package com.lambda.campsite.rules
 
@@ -20,6 +24,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
 import com.lambda.campsite.testutil.FirestoreEmulator
@@ -196,6 +201,64 @@ class ProfileRulesTest {
         assertPermissionDenied(error)
     }
 
+    @Test
+    fun userCanSetTheirOwnPhoto() {
+        FirestoreEmulator.setIgnoringRules("profiles/$uid", profileFields())
+        FirestoreEmulator.setIgnoringRules("images/mine", mapOf("ownerId" to uid))
+
+        val error = firestoreErrorFrom {
+            profiles.document(uid).set(mapOf("imageId" to "mine"), SetOptions.merge()).await()
+        }
+
+        assertNull(error)
+    }
+
+    @Test
+    fun userCanRemoveTheirPhoto() {
+        FirestoreEmulator.setIgnoringRules("images/mine", mapOf("ownerId" to uid))
+        FirestoreEmulator.setIgnoringRules("profiles/$uid", profileFields(imageId = "mine"))
+
+        val error = firestoreErrorFrom {
+            profiles.document(uid).set(mapOf("imageId" to null), SetOptions.merge()).await()
+        }
+
+        assertNull(error)
+    }
+
+    @Test
+    fun userCantUseSomeoneElsesPhoto() {
+        FirestoreEmulator.setIgnoringRules("profiles/$uid", profileFields())
+        FirestoreEmulator.setIgnoringRules("images/theirs", mapOf("ownerId" to "someone-else"))
+
+        val error = firestoreErrorFrom {
+            profiles.document(uid).set(mapOf("imageId" to "theirs"), SetOptions.merge()).await()
+        }
+
+        assertPermissionDenied(error)
+    }
+
+    @Test
+    fun userCantUseAPhotoThatDoesntExist() {
+        FirestoreEmulator.setIgnoringRules("profiles/$uid", profileFields())
+
+        val error = firestoreErrorFrom {
+            profiles.document(uid).set(mapOf("imageId" to "missing"), SetOptions.merge()).await()
+        }
+
+        assertPermissionDenied(error)
+    }
+
+    @Test
+    fun newProfileCantStartWithSomeoneElsesPhoto() {
+        FirestoreEmulator.setIgnoringRules("images/theirs", mapOf("ownerId" to "someone-else"))
+
+        val error = firestoreErrorFrom {
+            profiles.document(uid).set(profileFields(imageId = "theirs")).await()
+        }
+
+        assertPermissionDenied(error)
+    }
+
     private fun assertPermissionDenied(error: FirebaseFirestoreException?) {
         assertEquals(FirebaseFirestoreException.Code.PERMISSION_DENIED, error?.code)
     }
@@ -206,6 +269,7 @@ class ProfileRulesTest {
         roles: List<String> = listOf("ENTRANT"),
         ownerBanned: Boolean = false,
         removed: Boolean = false,
+        imageId: String? = null,
     ): Map<String, Any?> = mapOf(
         "name" to name,
         "email" to "alex@example.com",
@@ -216,5 +280,6 @@ class ProfileRulesTest {
         "ownerBanned" to ownerBanned,
         "removed" to removed,
         "pushToken" to null,
+        "imageId" to imageId,
     )
 }

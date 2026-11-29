@@ -37,6 +37,11 @@
 // assisted me with entrant reservation list and detail navigation.
 // Flow 16 feature owner: Sreeman Reddy. GPT-6 (OpenAI), through Codex,
 // assisted me with the Home scan button and full-screen scanner route.
+// Flow 17 (#192): GPT-6 (OpenAI), through Codex, assisted Sreeman Reddy with
+// the entrant campsite review controller route. Human review is pending.
+// Flow 27 (#195, #196): GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav
+// Sethi route the admin campsites tab and its moderation screen; human review
+// is pending.
 // Follow-up #172: Lalith Valluru, 2026-11-04. OpenAI GPT-6 (OpenAI), through Codex,
 // assisted with edit guards, race handling and merge preservation. Human review pending.
 /*
@@ -91,7 +96,10 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.lambda.campsite.R
+import com.lambda.campsite.controller.AdminCampsiteListController
+import com.lambda.campsite.controller.AdminCampsiteModerationController
 import com.lambda.campsite.controller.CampsiteQrCodeController
+import com.lambda.campsite.controller.CampsiteReviewController
 import com.lambda.campsite.controller.MapLocationController
 import com.lambda.campsite.controller.NewLotteryController
 import com.lambda.campsite.controller.OwnerCampsiteAddController
@@ -125,6 +133,8 @@ import com.lambda.campsite.view.screens.OwnerLotteryResultsScreen
 import com.lambda.campsite.view.screens.OwnerBookedDatesScreen
 import com.lambda.campsite.view.screens.OwnerReservationsScreen
 import com.lambda.campsite.view.screens.OwnerHomeScreen
+import com.lambda.campsite.view.screens.AdminCampsiteListScreen
+import com.lambda.campsite.view.screens.AdminCampsiteModerationScreen
 import com.lambda.campsite.view.screens.PlaceholderScreen
 import com.lambda.campsite.view.screens.SearchScreen
 import com.lambda.campsite.view.screens.CampsiteScreen
@@ -176,6 +186,13 @@ private const val OWNER_LOTTERY_RESULTS_ROUTE = "owner/lotteries/results/{lotter
 
 /** The joined waiting-list screen for one lottery (US 02.09.01), opened from lottery details. */
 private const val OWNER_LOTTERY_WAITING_LIST_ROUTE = "owner/lotteries/waiting-list/{lotteryId}"
+
+/** The admin's list of every campsite, and its moderation screen (US 03.09.01, 03.10.01). */
+private const val ADMIN_MODERATION_ROUTE = "admin/campsites/details/{campsiteId}"
+
+/** Builds the moderation route for [campsiteId]. */
+private fun adminModerationRoute(campsiteId: String) =
+    "admin/campsites/details/${Uri.encode(campsiteId)}"
 
 /** Opens the map picker with exact initial coordinates, and returnTo = [OWNER_PICKER_RETURN_ADD]/[OWNER_PICKER_RETURN_EDIT]. */
 private const val OWNER_MAP_PICKER_ROUTE =
@@ -388,6 +405,7 @@ fun LambdaCampsiteApp(
                             }
                             AppTab.OWNER_CAMPSITES -> OwnerCampsitesList(navController)
                             AppTab.OWNER_LOTTERIES -> OwnerLotteriesList(navController)
+                            AppTab.ADMIN_CAMPSITES -> AdminCampsitesList(navController)
                             else -> PlaceholderScreen(tab)
                         }
                     }
@@ -472,9 +490,14 @@ fun LambdaCampsiteApp(
                         key = "entrant-lottery-$campsiteId",
                         factory = LotteryController.createFactory(campsiteId),
                     )
+                    val reviewController: CampsiteReviewController = viewModel(
+                        key = "entrant-reviews-$campsiteId",
+                        factory = CampsiteReviewController.createFactory(campsiteId),
+                    )
                     CampsiteScreen(campsiteController, lotteryController, onBack = { navController.popBackStack() },
                         onLotteryClick = { lotteryId -> navController.navigate(
-                            "entrant/home/details/${Uri.encode(campsiteId)}/lottery/${Uri.encode(lotteryId)}") })
+                            "entrant/home/details/${Uri.encode(campsiteId)}/lottery/${Uri.encode(lotteryId)}") },
+                        reviewController = reviewController)
                 }
 
                 composable(ENTRANT_LOTTERY_ROUTE, arguments = listOf(
@@ -739,6 +762,16 @@ fun LambdaCampsiteApp(
                     OwnerLotteryResultsScreen(resultsController, onBack = { navController.popBackStack() })
                 }
 
+                composable(ADMIN_MODERATION_ROUTE) { entry ->
+                    val campsiteId = entry.arguments?.getString("campsiteId").orEmpty()
+                    val moderationController: AdminCampsiteModerationController = viewModel(
+                        key = "admin_moderation_${campsiteId}",
+                        factory = AdminCampsiteModerationController.createFactory(campsiteId),
+                    )
+                    AdminCampsiteModerationScreen(moderationController,
+                        onBack = { navController.popBackStack() })
+                }
+
                 composable(OWNER_LOTTERY_WAITING_LIST_ROUTE) { entry ->
                     val lotteryId = entry.arguments?.getString("lotteryId").orEmpty()
                     val waitingListController: OwnerWaitingListController = viewModel(
@@ -813,6 +846,23 @@ private fun OwnerCampsitesList(navController: NavHostController) {
             navController.navigate(ownerDetailsRoute(campsite.id))
         },
         onRegisterClick = { navController.navigate(OWNER_ADD_ROUTE) },
+    )
+}
+
+/**
+ * The first screen of the admin campsites tab: every campsite, published or
+ * not, leading to its ratings and reviews moderation (US 03.09.01, 03.10.01).
+ * Flow 24 (#44) expands this tab with the full browse screens.
+ */
+@Composable
+private fun AdminCampsitesList(navController: NavHostController) {
+    val listController: AdminCampsiteListController =
+        viewModel(factory = AdminCampsiteListController.Factory)
+    AdminCampsiteListScreen(
+        controller = listController,
+        onCampsiteClick = { campsite ->
+            navController.navigate(adminModerationRoute(campsite.id))
+        },
     )
 }
 

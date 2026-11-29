@@ -3,6 +3,8 @@
  * Outstanding issues: None known.
  */
 // AI use: For issue #150, GPT-6 (OpenAI), through Codex, assisted me with this follow-up.
+// Issue #194: DeepSeek V4.1 Flash Free (DeepSeek), through OpenCode, helped test that
+// saving copies the owner's profile name onto the campsite; human review pending.
 /*
  * AI use: Gemini 3.8 Flash (Google DeepMind) helped write these tests in November 2026.
  * It helped with test cases for required field validation, updating form fields,
@@ -134,6 +136,19 @@ class OwnerCampsiteAddControllerTest {
     }
 
     @Test
+    fun `saving copies the owner's profile name onto the campsite`() {
+        // Other owners see this name when picking the campsite for a shared
+        // lottery, since profiles are private (US 02.04.08).
+        val repository = FakeCampsiteRepository()
+        val controller = OwnerCampsiteAddController(repository, FakeProfileRepository(profile))
+        fillValidDraft(controller)
+
+        controller.onSave { }
+
+        assertEquals("Owner One", repository.saved.single().ownerName)
+    }
+
+    @Test
     fun `saving a valid campsite stores its details, generated ID and season`() {
         val repository = FakeCampsiteRepository()
         val controller = OwnerCampsiteAddController(repository, FakeProfileRepository(profile))
@@ -238,6 +253,42 @@ class OwnerCampsiteAddControllerTest {
         assertFalse(controller.state.value.form.isSaving)
         // The next Save retries the same campsite instead of making a second one.
         assertNotNull(controller.state.value.generatedId)
+    }
+
+    @Test
+    fun `choosing only an opening date marks the season incomplete`() {
+        val controller = OwnerCampsiteAddController(FakeCampsiteRepository(), FakeProfileRepository(profile))
+
+        controller.onSeasonChange(LocalDate.of(2027, 5, 1), null)
+
+        val opened = controller.state.value.form
+        assertEquals(LocalDate.of(2027, 5, 1), opened.seasonStart)
+        assertNull(opened.seasonEnd)
+        assertEquals(CampsiteFormError.INCOMPLETE_SEASON, opened.seasonError)
+
+        controller.onSeasonChange(opened.seasonStart, LocalDate.of(2027, 10, 15))
+
+        val closed = controller.state.value.form
+        assertEquals(LocalDate.of(2027, 10, 15), closed.seasonEnd)
+        assertNull(closed.seasonError)
+    }
+
+    @Test
+    fun `a season close that is not after the opening blocks saving`() {
+        val repository = FakeCampsiteRepository()
+        val controller = OwnerCampsiteAddController(repository, FakeProfileRepository(profile))
+        fillValidDraft(controller)
+
+        controller.onSeasonChange(controller.state.value.form.seasonStart, LocalDate.of(2027, 4, 30))
+        var savedCampsite: Campsite? = null
+        controller.onSave { savedCampsite = it }
+
+        assertNull(savedCampsite)
+        assertTrue(repository.saved.isEmpty())
+        assertEquals(
+            CampsiteFormError.INVALID_SEASON_RANGE,
+            controller.state.value.form.seasonError,
+        )
     }
 
     @Test
