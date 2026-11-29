@@ -25,6 +25,10 @@ Outstanding Issues:
  * Addanki move the Back label into strings.xml, name the notifications
  * switch for TalkBack and widen the policy sheet's drag handle touch target
  * (#74, #81), on November 28, 2026. Sashreek Addanki reviewed it.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki explain why a removed or banned profile can't be deleted (#217),
+ * on November 29, 2026. Sashreek Addanki reviewed it.
 */
 
 package com.lambda.campsite.view.screens
@@ -81,6 +85,8 @@ import com.lambda.campsite.view.components.SheetDragHandle
  * @param onDeleteProfile callback when the user confirms profile deletion.
  * @param isDeleting whether the deletion request is still running.
  * @param deleteFailed whether the last deletion request failed.
+ * @param canDelete `false` for a removed profile or a banned owner, which the
+ *   rules don't let delete itself (#217), so the row explains why instead.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -93,6 +99,7 @@ fun SettingScreen(
     onDeleteProfile: () -> Unit = {},
     isDeleting: Boolean = false,
     deleteFailed: Boolean = false,
+    canDelete: Boolean = true,
 ) {
     var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
     var showPolicy by rememberSaveable { mutableStateOf(false) }
@@ -172,10 +179,11 @@ fun SettingScreen(
             HorizontalDivider(color = DeepGreen.copy(alpha = 0.25f))
             SectionLabel(stringResource(R.string.settings_account))
             SettingsRow(
-                modifier = Modifier.clickable(enabled = !isDeleting) { showDeleteDialog = true },
+                modifier = Modifier.clickable(enabled = canDelete && !isDeleting) { showDeleteDialog = true },
                 icon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error) },
                 title = stringResource(R.string.settings_delete_profile),
-                subtitle = stringResource(R.string.settings_delete_profile_desc),
+                subtitle = stringResource(if (canDelete) R.string.settings_delete_profile_desc
+                    else R.string.settings_delete_profile_blocked),
                 titleColor = MaterialTheme.colorScheme.error,
             )
         }

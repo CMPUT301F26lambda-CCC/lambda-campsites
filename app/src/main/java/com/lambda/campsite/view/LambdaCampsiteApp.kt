@@ -55,6 +55,9 @@
 * Claude Code, helped connect ProfilePhotoController to the Profile and Edit Profile
 * routes, to add, change and remove the photo (US 01.08.02).
 *
+* Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+* Addanki tell Settings when the profile can't be deleted (#217), on November
+* 29, 2026. Sashreek Addanki reviewed it.
 */
 package com.lambda.campsite.view
 
@@ -801,6 +804,7 @@ fun LambdaCampsiteApp(
                         onDeleteProfile = profileController::onDeleteProfile,
                         isDeleting = state.isDeleting,
                         deleteFailed = state.error == ProfileError.DELETE_FAILED,
+                        canDelete = state.profile?.let { !it.removed && !it.ownerBanned } ?: true,
                     )
                 }
 

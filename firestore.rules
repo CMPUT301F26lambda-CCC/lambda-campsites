@@ -568,7 +568,13 @@ service cloud.firestore {
       // You can delete your own profile (US 01.08.01). The cleanUpProfile
       // Cloud Function then takes you off waiting lists, cancels your
       // upcoming reservations and deletes your photo and campsites.
-      allow delete: if isSelf(uid);
+      //
+      // Not once removed or banned, or deleting and recreating the profile
+      // would clear that restriction, since a fresh document starts with
+      // neither field set (US 03.02.01, 03.07.01).
+      allow delete: if isSelf(uid)
+        && resource.data.get('removed', false) == false
+        && resource.data.get('ownerBanned', false) == false;
     }
 
     // Signed-in users can read published campsites, owners can also read

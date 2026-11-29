@@ -19,6 +19,10 @@
  * Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
  * Sashreek Addanki add the allProfiles tests, on November 28, 2026. Sashreek
  * Addanki reviewed them.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
+ * Sashreek Addanki add the tests for a removed or banned profile's refused
+ * delete (#217), on November 29, 2026. Sashreek Addanki reviewed them.
  */
 package com.lambda.campsite.model.repository
 
@@ -261,6 +265,31 @@ class FirestoreProfileRepositoryTest {
     }
 
     /** The first profile from [FirestoreProfileRepository.currentProfile] that matches [predicate]. */
+    @Test
+    fun aBannedOwnersRefusedDeleteKeepsTheProfileLoading() {
+        val banned = Profile(deviceId = uid, name = "Sam Lee", email = "sam@example.com", ownerBanned = true)
+        FirestoreEmulator.setIgnoringRules("profiles/$uid", ProfileFields.toMap(banned))
+
+        val error = firestoreErrorFrom { repository.deleteCurrentProfile() }
+
+        assertEquals(FirebaseFirestoreException.Code.PERMISSION_DENIED, error?.code)
+        // The pending deletion was cleared, so the profile still loads.
+        assertEquals(banned, firstProfile { it.ownerBanned })
+    }
+
+    @Test
+    fun aRefusedDeleteLeftPendingDoesntBlockTheNextLaunch() {
+        val removed = Profile(deviceId = uid, name = "", email = "", removed = true)
+        FirestoreEmulator.setIgnoringRules("profiles/$uid", ProfileFields.toMap(removed))
+        // Like an app that was closed after a refused delete, before this fix.
+        context.getSharedPreferences("profile_deletion", android.content.Context.MODE_PRIVATE)
+            .edit().putString("pending_uid", uid).commit()
+
+        runBlocking { withTimeout(TIMEOUT_MS) { repository.resumePendingDeletion() } }
+
+        assertEquals(removed, firstProfile { it.removed })
+    }
+
     private fun firstProfile(predicate: (Profile) -> Boolean): Profile = runBlocking {
         withTimeout(TIMEOUT_MS) { repository.currentProfile().first(predicate) }
     }
