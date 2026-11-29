@@ -55,6 +55,10 @@ Issue #151 waiting-list follow-up: Sreeman Reddy · last updated 2026-11-03.
 > document multi-owner lotteries: the ownerIds field, legacy fallback, query
 > merge, rules and UI changes, and the campsite ownerName copy. Human review
 > is pending.
+>
+> Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+> Addanki note the admins' message log query and its index (#50), on
+> November 28, 2026. Sashreek Addanki reviewed it.
 
 This page explains how the app is put together. It covers the class diagram and the reasons behind it, the backend on Firebase, and how the Android app splits into Model, View and Controller. Section 6 follows one entrant from tapping "Join" to holding a reservation, so you can see every layer working in one story. Section 7 is the practical part: where files live, what to name things, and how to add something to the frontend or the backend. If a term is new to you, like repository, Flow or transaction, `docs/glossary.md` explains it.
 
@@ -150,7 +154,7 @@ The diagram shows every collection, the fields in each document, and which field
 | `lotteries/{lotteryId}/entries/{uid}` | LotteryEntry | The document ID is the entrant, so nobody can join twice. Each entry also stores `entrantId`, a copy of that ID, so one collection group query finds every waiting list a person is on. |
 | `reservations/{reservationId}` | Reservation | Top level, so we can query by guest, by campsite or by status. |
 | `conversations/{reservationId}` | Conversation | The document ID is the reservation, which allows only one conversation per reservation. |
-| `conversations/{reservationId}/messages/{messageId}` | Message | Messages load in pages, newest first. |
+| `conversations/{reservationId}/messages/{messageId}` | Message | Messages load in pages, newest first. The admins' message log reads every conversation's messages with one collection group query on `sentAt`. |
 | `notifications/{notificationId}` | Notification | Every type goes in one collection, which the admin log reads. |
 | `images/{imageId}` | Image | The photo file itself is in Storage at `images/{imageId}.jpg`. |
 | `config/policy` | AppPolicy | The policy text and its version number. |
@@ -202,7 +206,7 @@ The app checks every rule before it calls Firestore, so users get a quick error 
 - Only an owner can run a lottery, and only for campsites whose owners are all listed in the lottery's owner list; every listed owner is the lottery's creator or owns one of those campsites. Every listed owner can edit it until it's drawn. Only Cloud Functions change its status.
 - Entrants can add or remove only their own entry, only while registration is open, and only in the same write that changes `entryCount` by one. The lottery's creator, or a listed owner whose campsite it covers, can read its waiting list.
 - Only admins can delete campsites and photos, ban or remove other people's profiles, take roles away, or read every profile, campsite and notification. An admin can't add a role, so nobody becomes an admin in the app. Users can delete their own profile.
-- Only the conversation's owner and entrant can read its messages, plus admins.
+- Only the conversation's owner and entrant can read its messages, plus admins. Admins can also read every conversation's messages in one collection group query, for the message log (03.12.01).
 - A removed profile can't write anything.
 
 ### Staying inside the free quotas
@@ -404,7 +408,7 @@ lambda-campsites/
 │   ├── main.py                          drawLotteries, sendPush, updateRatingStats, cleanUpCampsite, cleanUpProfile
 │   └── requirements.txt
 ├── firestore.rules                      Firestore security rules
-├── firestore.indexes.json               indexes for queries that filter on more than one field
+├── firestore.indexes.json               indexes for queries that filter on more than one field, and for collection group queries
 ├── storage.rules                        Storage security rules
 ├── firebase.json                        settings for the Firebase CLI
 └── docs/                                CONTRIBUTING and the architecture, testing, documentation and accessibility guides
@@ -482,7 +486,7 @@ Example: how `notifications` was set up.
 1. Choose the path and what the document ID should be. Use a meaningful ID when it enforces a rule. Ratings use the rater's `{uid}`, so each person can only have one rating per campsite.
 2. Add the domain class, a repository interface, its Firestore version and a fake for tests. Create the Firestore version in `AppContainer`.
 3. Add rules for the new path. Firestore denies everything by default, so allow exactly who can read and who can write.
-4. If a query filters or sorts on more than one field, add its index to `firestore.indexes.json`.
+4. If a query filters or sorts on more than one field, add its index to `firestore.indexes.json`. A collection group query needs a field override there for each field it filters or sorts on, like `entries.entrantId` and `messages.sentAt`.
 5. If the new documents belong to a campsite or a profile, make `cleanUpCampsite` or `cleanUpProfile` delete them too. Firestore won't.
 6. Add the collection to the Firestore layout diagram and the table in section 4.
 
