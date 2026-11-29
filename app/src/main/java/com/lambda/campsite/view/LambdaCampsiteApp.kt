@@ -97,6 +97,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.lambda.campsite.R
 import com.lambda.campsite.controller.AdminCampsiteListController
+import com.lambda.campsite.controller.AdminMessageLogController
 import com.lambda.campsite.controller.AdminCampsiteModerationController
 import com.lambda.campsite.controller.CampsiteQrCodeController
 import com.lambda.campsite.controller.CampsiteReviewController
@@ -134,6 +135,7 @@ import com.lambda.campsite.view.screens.OwnerBookedDatesScreen
 import com.lambda.campsite.view.screens.OwnerReservationsScreen
 import com.lambda.campsite.view.screens.OwnerHomeScreen
 import com.lambda.campsite.view.screens.AdminCampsiteListScreen
+import com.lambda.campsite.view.screens.AdminMessageLogScreen
 import com.lambda.campsite.view.screens.AdminCampsiteModerationScreen
 import com.lambda.campsite.view.screens.PlaceholderScreen
 import com.lambda.campsite.view.screens.SearchScreen
@@ -406,6 +408,11 @@ fun LambdaCampsiteApp(
                             AppTab.OWNER_CAMPSITES -> OwnerCampsitesList(navController)
                             AppTab.OWNER_LOTTERIES -> OwnerLotteriesList(navController)
                             AppTab.ADMIN_CAMPSITES -> AdminCampsitesList(navController)
+                            AppTab.ADMIN_LOGS -> {
+                                val messageLogController: AdminMessageLogController =
+                                    viewModel(factory = AdminMessageLogController.Factory)
+                                AdminMessageLogScreen(messageLogController)
+                            }
                             else -> PlaceholderScreen(tab)
                         }
                     }
