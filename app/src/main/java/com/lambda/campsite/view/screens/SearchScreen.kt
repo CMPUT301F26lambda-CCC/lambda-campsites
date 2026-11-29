@@ -20,6 +20,10 @@
 // Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
 // Addanki pass the Nearby chip's callback to the filter chips (WOW factor:
 // map view), on November 29, 2026. Sashreek Addanki reviewed it.
+//
+// Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+// Addanki pass each result's photo to its card (US 01.01.04), on November 29,
+// 2026. Sashreek Addanki reviewed it.
 package com.lambda.campsite.view.screens
 
 import androidx.compose.foundation.Image
@@ -205,7 +209,8 @@ fun SearchContent(state: SearchUiState, onSearch: (String) -> Unit, onRetry: () 
                         }
                         items(state.results, key = { it.id }) { camp ->
                             CampsiteSummaryCard(camp.name, camp.location, camp.maxOccupancy, camp.averageRating, camp.ratingCount,
-                                onDetails = { onCampsiteClick(camp.id) }, status = { status(camp) })
+                                onDetails = { onCampsiteClick(camp.id) }, status = { status(camp) },
+                                photoUrl = camp.imageId?.let { state.photoUrls[it] })
                         }
                     }
 

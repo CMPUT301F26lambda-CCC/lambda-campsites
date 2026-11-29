@@ -15,9 +15,14 @@
  * Addanki remove the placeholder map, now that the details screens show a
  * real one (US 01.01.05), on November 29, 2026. Sashreek Addanki reviewed
  * it.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki show the campsite's photo on the summary card (US 01.01.04), on
+ * November 29, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.components
 
+import coil3.compose.AsyncImage
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
@@ -81,12 +86,17 @@ fun CampsiteRating(average: Double?, count: Int, compact: Boolean = false) {
     }
 }
 
-/** Figma Campsite card: 72dp placeholder, wrapped metadata, optional live status and explicit details. */
+/**
+ * Figma Campsite card: 72dp photo, wrapped metadata, optional live status and explicit details.
+ *
+ * @param photoUrl the campsite photo's download URL. The placeholder shows
+ *   while it loads, if it fails, or when it's `null`.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CampsiteSummaryCard(name: String, location: String, maxGuests: Int, rating: Double?, ratingCount: Int,
     onDetails: () -> Unit, status: @Composable () -> Unit = {}, onSelect: (() -> Unit)? = null,
-    selected: Boolean? = null) {
+    selected: Boolean? = null, photoUrl: String? = null) {
     // The card is one TalkBack stop that reads its name, location, guests and
     // rating together (US 04.02.01). When it's a choice, it also says whether
     // it's selected (US 04.05.01).
@@ -97,7 +107,12 @@ fun CampsiteSummaryCard(name: String, location: String, maxGuests: Int, rating: 
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Surface(color = CampField, shape = RoundedCornerShape(12.dp), modifier = Modifier.size(72.dp)) {
-                    Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Photo, null, tint = CampSecondaryText) }
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Outlined.Photo, null, tint = CampSecondaryText)
+                        // Decorative: the card already reads the campsite's name.
+                        if (photoUrl != null) AsyncImage(model = photoUrl, contentDescription = null,
+                            contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+                    }
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(name, style = MaterialTheme.typography.titleMedium)
