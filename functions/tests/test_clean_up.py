@@ -257,6 +257,35 @@ def test_removed_profile_keeps_only_its_roles_and_removed_flag(db):
                        "roles": ["ENTRANT"], "removed": True}
 
 
+def test_profile_cleanup_does_not_release_nights_a_racing_rebooking_already_claimed(db, monkeypatch):
+    add_campsite(db)
+    db.document("campsites/pine/availability/calendar").update(
+        {"bookedNights": ["2026-12-10", "2026-12-11"]})
+    add_reservation(db, "mine", "2026-12-10", "2026-12-12", guest="gone")
+
+    # Between this function's outer read and its own transactional recheck,
+    # someone else cancels the booking and rebooks the same nights.
+    original = main._cancel_reservation_if_confirmed
+
+    def racing(transaction, reservation_ref, calendar_ref, today):
+        reservation_ref.set({
+            "guestId": "gone", "ownerId": "owner-1", "campsiteId": "pine", "campsiteName": "Pine Ridge",
+            "checkIn": "2026-12-10", "checkOut": "2026-12-12", "status": "CANCELLED",
+        })
+        db.document("reservations/new-guest").set({
+            "guestId": "new-guest", "ownerId": "owner-1", "campsiteId": "pine", "campsiteName": "Pine Ridge",
+            "checkIn": "2026-12-10", "checkOut": "2026-12-12", "status": "CONFIRMED",
+        })
+        return original(transaction, reservation_ref, calendar_ref, today)
+    monkeypatch.setattr(main, "_cancel_reservation_if_confirmed", racing)
+
+    main.clean_up_profile_data(db, "gone", {"name": "Gone"}, TODAY, "deleted")
+
+    nights = db.document("campsites/pine/availability/calendar").get().to_dict()["bookedNights"]
+    assert nights == ["2026-12-10", "2026-12-11"]
+    assert db.document("reservations/new-guest").get().to_dict()["status"] == "CONFIRMED"
+
+
 def test_banned_owner_loses_their_campsites_but_stays_an_entrant(db):
     add_campsite(db, campsite_id="mine", owner="banned")
     add_lottery(db, "open", ["other"], entries={"banned": "WAITING"})

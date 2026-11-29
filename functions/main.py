@@ -790,13 +790,8 @@ def clean_up_profile_data(db, uid, profile, today, reason):
             data = reservation.to_dict() or {}
             if data.get("status") != "CONFIRMED" or data.get("checkOut", "") <= today:
                 continue
-            batch = db.batch()
-            batch.update(reservation.reference, {"status": "CANCELLED", "cancelledAt": firestore.SERVER_TIMESTAMP})
-            nights = _nights(data.get("checkIn"), data.get("checkOut"))
             calendar_ref = db.document(f"campsites/{data.get('campsiteId')}/availability/calendar")
-            if nights and calendar_ref.get().exists:
-                batch.update(calendar_ref, {"bookedNights": firestore.ArrayRemove(nights)})
-            batch.commit()
+            _cancel_reservation_if_confirmed(db.transaction(), reservation.reference, calendar_ref, today)
 
         if profile.get("imageId"):
             db.collection("images").document(profile["imageId"]).delete()
@@ -811,6 +806,25 @@ def clean_up_profile_data(db, uid, profile, today, reason):
             })
         except NotFound:
             pass  # Deleted since it was removed, so there's nothing left to clear.
+
+
+@firestore.transactional
+def _cancel_reservation_if_confirmed(transaction, reservation_ref, calendar_ref, today):
+    """Cancels one reservation and frees its nights, rechecking its status first.
+
+    Reads and writes inside the same transaction, so a cancellation racing a
+    fresh booking on the same nights can't release nights the new booking
+    now holds: if the reservation isn't CONFIRMED by the time this commits,
+    it's left alone.
+    """
+    reservation = reservation_ref.get(transaction=transaction).to_dict()
+    if reservation is None or reservation.get("status") != "CONFIRMED" or reservation.get("checkOut", "") <= today:
+        return
+    nights = _nights(reservation.get("checkIn"), reservation.get("checkOut"))
+    calendar = calendar_ref.get(transaction=transaction) if nights else None
+    transaction.update(reservation_ref, {"status": "CANCELLED", "cancelledAt": firestore.SERVER_TIMESTAMP})
+    if calendar is not None and calendar.exists:
+        transaction.update(calendar_ref, {"bookedNights": firestore.ArrayRemove(nights)})
 
 
 @firestore.transactional
