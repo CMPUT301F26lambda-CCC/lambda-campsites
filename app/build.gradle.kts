@@ -25,6 +25,9 @@
 // dependencies used by the entrant QR scanner. Human review is pending.
 // GPT-6 (OpenAI), through Codex, assisted me with the Espresso-Intents
 // dependency for the owner campsite photo-picker test.
+// Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
+// Sashreek Addanki add the Maps Compose dependency for the real maps
+// (US 02.01.02, 02.01.04), on November 29, 2026. Sashreek Addanki reviewed it.
 import java.util.Properties
 
 plugins {
@@ -110,6 +113,9 @@ dependencies {
     implementation(libs.androidx.camera.view)
     // Loads campsite photos from their Storage download URL.
     implementation(libs.coil.compose)
+    // Google Maps for Compose, which brings in the Maps SDK. It reads the
+    // key the manifest gets from MAPS_API_KEY.
+    implementation(libs.maps.compose)
     implementation(libs.coil.network.okhttp)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
