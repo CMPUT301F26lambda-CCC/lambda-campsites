@@ -5,6 +5,10 @@
  * AI use: GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav Sethi write
  * this Flow 24 image list screen, its confirmation dialog and its TalkBack
  * labels, following AdminCampsiteModerationScreen; human review is pending.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki name the image on each Remove button for TalkBack (#46), on
+ * November 29, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -182,6 +186,8 @@ private fun AdminImageListRow(image: Image, state: AdminImageListUiState, onRemo
     val uploader = uploaderLabel(image, owner)
     val thumbnail = state.urls[image.id]
     val rowDescription = "$title, $uploader"
+    // Every row has a Remove button, so TalkBack names the image it removes.
+    val removeLabel = stringResource(R.string.admin_image_remove_named, title)
 
     // The merged row reads as one entry for TalkBack, so the thumbnail's own
     // description doesn't repeat the title.
@@ -201,7 +207,8 @@ private fun AdminImageListRow(image: Image, state: AdminImageListUiState, onRemo
             if (state.removing == image.id) {
                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
             } else {
-                TextButton(onClick = onRemove, enabled = state.removing == null) {
+                TextButton(onClick = onRemove, enabled = state.removing == null,
+                    modifier = Modifier.semantics { contentDescription = removeLabel }) {
                     Text(stringResource(R.string.admin_image_remove))
                 }
             }

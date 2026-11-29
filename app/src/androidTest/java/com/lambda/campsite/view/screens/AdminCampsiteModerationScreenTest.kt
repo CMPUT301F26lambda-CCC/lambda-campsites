@@ -8,7 +8,9 @@
  * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
  * Addanki make the review removal test open the confirmation through
  * pendingRemoval, like the controller does, on November 28, 2026. Sashreek
- * Addanki reviewed it.
+ * Addanki reviewed it. It also helped Sashreek Addanki scroll the list to the
+ * review before checking it, now that the screen is taller (#44), on
+ * November 29, 2026.
  */
 package com.lambda.campsite.view.screens
 
@@ -33,6 +35,9 @@ import com.lambda.campsite.view.theme.LambdaCampsiteTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onLast
 
 /** Verifies the moderation screen's rows, confirm dialog and retry (US 03.09.01, 03.10.01). */
 class AdminCampsiteModerationScreenTest {
@@ -62,10 +67,12 @@ class AdminCampsiteModerationScreenTest {
         // The full details section (US 03.04.01) sits above the lists.
         compose.onNodeWithText(context.getString(R.string.admin_moderation_stars_format, 2))
             .performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Rude note left at the site.").assertIsDisplayed()
         compose.onAllNodesWithText(text(R.string.admin_moderation_remove))[0]
-            .performClick()
+            .performScrollTo().performClick()
         compose.runOnIdle { assertEquals(ModerationItemId(true, "entrant-1"), requested) }
+        // The review sits further down the list, which only draws what's on screen.
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Rude note left at the site."))
+        compose.onNodeWithText("Rude note left at the site.").assertIsDisplayed()
     }
 
     @Test fun theFullCampsiteDetailsShowAboveTheLists() {
@@ -147,7 +154,10 @@ class AdminCampsiteModerationScreenTest {
                 onRemovalDismissed = {}, onRemovalRetry = {}, onBack = {})
         } }
 
-        compose.onAllNodesWithText(text(R.string.admin_moderation_remove))[1]
+        // The review is the last row; scroll to it, since the list only draws
+        // what's on screen, then use its Remove.
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Rude note left at the site."))
+        compose.onAllNodesWithText(text(R.string.admin_moderation_remove)).onLast()
             .performScrollTo().performClick()
         compose.onNodeWithText(text(R.string.admin_moderation_remove_review_title))
             .assertIsDisplayed()

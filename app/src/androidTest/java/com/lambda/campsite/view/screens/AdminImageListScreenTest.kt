@@ -6,6 +6,10 @@
  * AI use: GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav Sethi write
  * these Flow 24 UI tests, following AdminCampsiteModerationScreenTest; human
  * review is pending.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki fix the failed-load test, which left isLoading on (#46), on
+ * November 29, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -141,7 +145,7 @@ class AdminImageListScreenTest {
     @Test fun aFailedListOffersRetry() {
         var retried = false
         compose.setContent { LambdaCampsiteTheme {
-            AdminImageListContent(AdminImageListUiState(loadFailed = true),
+            AdminImageListContent(AdminImageListUiState(isLoading = false, loadFailed = true),
                 onRetry = { retried = true }, onRemoveRequested = {}, onRemovalConfirmed = {},
                 onRemovalDismissed = {}, onRemovalRetry = {})
         } }

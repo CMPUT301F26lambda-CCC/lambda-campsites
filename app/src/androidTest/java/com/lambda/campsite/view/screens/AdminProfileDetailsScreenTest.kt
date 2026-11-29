@@ -6,6 +6,11 @@
  * AI use: GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav Sethi write
  * these Flow 24 UI tests, following AdminCampsiteModerationScreenTest; human
  * review is pending.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki fix the failed-load test, which left isLoading on, and match the
+ * banned status inside its line (#45), on November 29, 2026. Sashreek
+ * Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -56,14 +61,15 @@ class AdminProfileDetailsScreenTest {
                 state().copy(profile = owner.copy(ownerBanned = true)),
                 onRetry = {}, onBack = {})
         } }
-        compose.onNodeWithText(text(R.string.admin_profile_details_owner_banned))
+        // The status line reads "Active · Owner banned".
+        compose.onNodeWithText(text(R.string.admin_profile_details_owner_banned), substring = true)
             .assertIsDisplayed()
     }
 
     @Test fun aFailedLoadOffersRetry() {
         var retried = false
         compose.setContent { LambdaCampsiteTheme {
-            AdminProfileDetailsContent(AdminProfileDetailsUiState(loadFailed = true),
+            AdminProfileDetailsContent(AdminProfileDetailsUiState(isLoading = false, loadFailed = true),
                 onRetry = { retried = true }, onBack = {})
         } }
         compose.onNodeWithText(text(R.string.admin_profile_details_load_failed))

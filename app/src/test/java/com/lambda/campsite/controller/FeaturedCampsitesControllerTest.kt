@@ -1,6 +1,11 @@
 /*
  * Purpose: checks live Flow 29 carousel changes from profile and calendar updates.
  * Outstanding issues: None known.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki make the photo retry test's image fake delegate to
+ * FakeImageRepository, so it builds with the admin image methods (#46), on
+ * November 29, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.controller
 
@@ -53,6 +58,8 @@ class FeaturedCampsitesControllerTest {
         val campsites = FakeCampsiteRepository(initial = listOf(site),
             initialCalendars = mapOf(site.id to Availability(today, today.plusDays(2))))
         var attempts = 0
+        // Delegating to the fake keeps this compiling when ImageRepository
+        // gains methods, like allImages() and remove() for the admin.
         val images = object : ImageRepository by FakeImageRepository() {
             override suspend fun downloadUrl(imageId: String): String {
                 attempts++
