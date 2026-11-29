@@ -12,7 +12,6 @@
 #
 # Outstanding issues:
 # - Flow 12: contact callable deployment and shared-project verification remain pending (#129).
-# - updateRatingStats isn't written yet. It comes with #111.
 # - The clean-up triggers (#113) run once per change. Python Firestore
 #   triggers have no retry option, so if one fails partway, whatever is left
 #   stays until it's run again by hand. Every step is safe to run twice.
@@ -55,6 +54,9 @@
 # Sashreek Addanki write clean_up_campsite, clean_up_profile and
 # clean_up_image, and move the notice retry into _create_notice_once so they
 # share it, on November 27, 2026 (#113). Sashreek Addanki reviewed them.
+# Flow 27 (#195, #196): GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav
+# Sethi write update_rating_stats, its deletion handling and its emulator
+# tests, in November 2026. Human review is pending.
 """Cloud Functions for Lambda Campsite.
 
 docs/architecture.md section 4 lists every function: drawLotteries,
@@ -409,6 +411,51 @@ def _create_notice_once(db, notification_id, notice):
             if attempt == max_attempts - 1:
                 raise
             sleep(2 ** attempt)
+
+
+@firestore_fn.on_document_written(document="campsites/{campsiteId}/ratings/{raterId}")
+def update_rating_stats(event: firestore_fn.Event) -> None:
+    """Keeps a campsite's ratingCount and ratingSum current (US 01.13.01, 03.09.01).
+
+    Runs whenever a rating is created, changed or removed. The campsite's
+    average rating comes from those two totals, so a rating an admin removes
+    stops counting as soon as this runs. Recomputing both totals from the
+    ratings subcollection inside a transaction makes the function safe to run
+    twice: Firebase can deliver the same trigger more than once, and a repeat
+    finds the totals already right and writes nothing.
+    """
+    update_campsite_rating_stats(firestore.client(), event.params["campsiteId"])
+
+
+def update_campsite_rating_stats(db, campsite_id):
+    """The recompute `update_rating_stats` runs for one campsite.
+
+    Split out so tests can call it directly, without building an event.
+    """
+    _apply_rating_stats(db.transaction(), db, campsite_id)
+
+
+@firestore.transactional
+def _apply_rating_stats(transaction, db, campsite_id):
+    """Recounts the campsite's ratings and saves the totals, if they changed."""
+    campsite_ref = db.collection("campsites").document(campsite_id)
+    campsite = campsite_ref.get(transaction=transaction).to_dict()
+    if campsite is None:
+        # The campsite is already gone, so there are no totals to update.
+        return
+    count = 0
+    total = 0
+    for rating in campsite_ref.collection("ratings").stream(transaction=transaction):
+        stars = (rating.to_dict() or {}).get("stars")
+        # The rules only accept 1 to 5, but a doc written by hand could hold
+        # anything, and one bad value mustn't poison the whole average.
+        if isinstance(stars, int) and 1 <= stars <= 5:
+            count += 1
+            total += stars
+    if campsite.get("ratingCount", 0) == count and campsite.get("ratingSum", 0) == total:
+        # A repeated trigger, or a write that didn't change the stars.
+        return
+    transaction.update(campsite_ref, {"ratingCount": count, "ratingSum": total})
 
 
 @firestore_fn.on_document_created(document="notifications/{notificationId}")

@@ -47,6 +47,8 @@ class FakeCampsiteRepository(
     override fun publishedCampsites(): Flow<List<Campsite>> =
         stored.map { campsites -> campsites.values.filter { it.published } }
 
+    override fun allCampsites(): Flow<List<Campsite>> = stored.map { it.values.toList() }
+
     override fun myCampsites(): Flow<List<Campsite>> =
         stored.map { campsites -> campsites.values.filter { it.ownerId == myUserId } }
 

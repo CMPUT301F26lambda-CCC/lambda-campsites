@@ -50,6 +50,7 @@ class EntrantCampsiteFlowTest {
             if (failLoad) throw java.io.IOException("Demo offline")
             emitAll(sites.map { all -> all.filter { it.published } })
         }
+        override fun allCampsites(): Flow<List<Campsite>> = sites
         override fun myCampsites() = sites
         override fun campsite(id: String) = sites.map { all -> all.firstOrNull { it.id == id } }
         override fun newCampsiteId() = "unused"

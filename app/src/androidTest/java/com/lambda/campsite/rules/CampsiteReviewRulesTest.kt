@@ -1,9 +1,12 @@
 /*
  * Purpose: Checks that only an entrant with a completed stay can write a
- * review, while signed-in users can read campsite reviews.
+ * review, while signed-in users can read campsite reviews and only an admin
+ * can remove one (US 01.13.02, 03.10.01).
  * Outstanding issues: None known.
  * AI use: GPT-6 (OpenAI), through Codex, assisted Sreeman Reddy with these
  * Flow 17 emulator tests. Human review is pending.
+ * Flow 27 (#196): GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav Sethi
+ * add the admin's removal tests; human review is pending.
  */
 package com.lambda.campsite.rules
 
@@ -110,6 +113,35 @@ class CampsiteReviewRulesTest {
         assertDenied { reviews.document(uid).set(mapOf("reservationId" to "past",
             "text" to "Forged time.", "postedAt" to Timestamp.now())).await() }
         assertDenied { reviews.document(uid).set(review("past", "")).await() }
+    }
+
+    @Test
+    fun adminCanRemoveAReviewThatBreaksThePolicy() {
+        FirestoreEmulator.setIgnoringRules("campsites/site-1/reviews/someone-else",
+            mapOf("reservationId" to "past", "text" to "Abusive text.",
+                "postedAt" to Timestamp.now()))
+
+        makeMeAdmin()
+        assertNull(firestoreErrorFrom { reviews.document("someone-else").delete().await() })
+        assertEquals(0, runBlocking { reviews.get(Source.SERVER).await().size() })
+    }
+
+    @Test
+    fun nonAdminOrRemovedAdminCannotRemoveAReview() {
+        FirestoreEmulator.setIgnoringRules("campsites/site-1/reviews/someone-else",
+            mapOf("reservationId" to "past", "text" to "Abusive text.",
+                "postedAt" to Timestamp.now()))
+
+        assertDenied { reviews.document("someone-else").delete().await() }
+        makeMeAdmin(removed = true)
+        assertDenied { reviews.document("someone-else").delete().await() }
+    }
+
+    /** Makes the signed-in user an admin, or a removed one, for the delete tests. */
+    private fun makeMeAdmin(removed: Boolean = false) {
+        FirestoreEmulator.setIgnoringRules("profiles/$uid", mapOf(
+            "name" to "Ada Admin", "roles" to listOf("ENTRANT", "ADMIN"),
+            "removed" to removed))
     }
 
     private fun review(reservationId: String, text: String) = mapOf(

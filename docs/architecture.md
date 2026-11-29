@@ -46,6 +46,10 @@ Issue #151 waiting-list follow-up: Sreeman Reddy · last updated 2026-11-03.
 > Sashreek Addanki update the Cloud Functions table and the security rules
 > list in section 4 for the admin rules and clean-up functions (#113), on
 > November 27, 2026. Sashreek Addanki reviewed it.
+>
+> Flow 27 (#195, #196): Raghav Sethi, 2026-11-28. GLM 5.3 Flash (Z.ai),
+> through OpenCode, helped update the Cloud Functions table and the rules
+> notes for the ratings and reviews moderation. Human review is pending.
 
 This page explains how the app is put together. It covers the class diagram and the reasons behind it, the backend on Firebase, and how the Android app splits into Model, View and Controller. Section 6 follows one entrant from tapping "Join" to holding a reservation, so you can see every layer working in one story. Section 7 is the practical part: where files live, what to name things, and how to add something to the frontend or the backend. If a term is new to you, like repository, Flow or transaction, `docs/glossary.md` explains it.
 
@@ -136,7 +140,7 @@ The diagram shows every collection, the fields in each document, and which field
 | `profiles/{uid}` | Profile | The document ID is the Firebase Auth user ID, so the app finds a profile without a query. |
 | `campsites/{campsiteId}` | Campsite, plus `ratingCount` and `ratingSum` | `averageRating` is worked out from those two numbers. |
 | `campsites/{campsiteId}/availability/calendar` | Availability | A separate document, so entrants can book nights without write access to the campsite itself. |
-| `campsites/{campsiteId}/ratings/{uid}` | Rating | The document ID is the rater, so rating again replaces the old rating (01.13.01). |
+| `campsites/{campsiteId}/ratings/{uid}` | Rating | The document ID is the rater, so rating again replaces the old rating (01.13.01). Only an admin deletes one (03.09.01). |
 | `lotteries/{lotteryId}` | Lottery, plus `entryCount` | A transaction checks the waiting-list limit (02.04.07) by reading one document. |
 | `lotteries/{lotteryId}/entries/{uid}` | LotteryEntry | The document ID is the entrant, so nobody can join twice. Each entry also stores `entrantId`, a copy of that ID, so one collection group query finds every waiting list a person is on. |
 | `reservations/{reservationId}` | Reservation | Top level, so we can query by guest, by campsite or by status. |
@@ -160,7 +164,7 @@ A few conventions keep the data consistent:
 | `drawLotteries` | Every 5 minutes, on a schedule | Finds open lotteries whose registration has closed. For each one, a transaction picks the winners at random, marks everyone else NOT_SELECTED, sets the lottery to DRAWN and writes the WIN and LOSE notifications. The transaction checks the status first, so a lottery is never drawn twice. |
 | `sendPush` | A notification or message document is created | Reads the recipient's `pushToken` and `notificationsOn`. If notifications are on, it sends the push through FCM. The in-app copy exists either way, which is what 01.10.01 needs. |
 | `owner_waiting_list_contacts` | Authenticated callable request | Checks active owner, lottery ownership and current entry membership on every call; returns only name/email/phone projections for requested registrations (US 02.09.01). It uses the standard deployed Firestore client; emulator tests configure the emulator separately. |
-| `updateRatingStats` | A rating is written | Updates `ratingCount` and `ratingSum` on the campsite. |
+| `updateRatingStats` | A rating is written, changed or deleted | Recomputes `ratingCount` and `ratingSum` on the campsite from its ratings subcollection, in a transaction. A rating an admin removes (03.09.01) stops counting toward the average, and a repeated trigger finds the totals already right and writes nothing. |
 | `cleanUpCampsite` | An admin deletes a campsite (03.01.01) | Deletes its subcollections (the `availability` calendar, and `ratings` once they exist) and its photo's document. Takes it out of its OPEN and DRAWN lotteries, and ends a lottery it was the only campsite of. Cancels its reservations that haven't ended. Sends one CAMPSITE_REMOVED notification to its owner, each affected guest and each entrant still waiting or holding an unbooked win. |
 | `cleanUpProfile` | A profile is deleted (01.08.01), or an admin removes it (03.02.01) or bans its owner (03.07.01) | Deleted or removed: takes the person off every open waiting list, declines a win they haven't booked, cancels their reservations that haven't ended and frees those nights, and deletes their photo's document. In all three cases it deletes their campsites, which runs `cleanUpCampsite` for each one. A removed profile keeps only its roles and `removed`, so the app can't recreate it. |
 | `cleanUpImage` | A photo's document is deleted, by an admin (03.03.01) or by the two functions above | Deletes the file from Storage and clears `imageId` on the campsite or profile that used it, which then shows its placeholder. |
@@ -188,6 +192,7 @@ The app checks every rule before it calls Firestore, so users get a quick error 
 
 - Every request has to come from a signed-in user. Anonymous sign-in counts.
 - Users can edit only their own profile. They can't add ADMIN to their roles, they can add OWNER only while `ownerBanned` is false, and they can't change `ownerBanned` or `removed`.
+- Only an entrant with a completed stay can rate a campsite, from 1 to 5 stars (01.13.01). Only an admin removes a rating (03.09.01) or a review (03.10.01), and admins read every campsite, published or not.
 - Only a campsite's owner can edit the campsite or set its season. An entrant can change the availability calendar only in the same write that creates their own reservation.
 - Only an owner can run a lottery, and only for campsites they own. They can edit it until it's drawn. Only Cloud Functions change its status.
 - Entrants can add or remove only their own entry, only while registration is open, and only in the same write that changes `entryCount` by one. Only the lottery's owner can read its waiting list.
