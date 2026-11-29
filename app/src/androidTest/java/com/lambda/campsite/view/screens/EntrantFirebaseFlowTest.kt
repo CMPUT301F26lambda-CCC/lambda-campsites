@@ -10,6 +10,7 @@
 package com.lambda.campsite.view.screens
 
 import androidx.compose.ui.test.*
+import androidx.test.espresso.Espresso
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.firebase.Firebase
@@ -79,7 +80,14 @@ class EntrantFirebaseFlowTest {
     private fun text(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
     private fun awaitText(value: String) {
-        compose.waitUntil(20_000) { compose.onAllNodesWithText(value, substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(20_000) {
+            // NavHost briefly has no Compose hierarchy while changing routes.
+            try {
+                compose.onAllNodesWithText(value, substring = true).fetchSemanticsNodes().isNotEmpty()
+            } catch (_: IllegalStateException) {
+                false
+            }
+        }
     }
 
     private fun capture(name: String) {
@@ -104,6 +112,10 @@ class EntrantFirebaseFlowTest {
         capture("search")
         compose.onNodeWithText(text(R.string.entrant_campsite_search_label)).performTextInput(site.name)
         compose.onNodeWithContentDescription(text(R.string.entrant_campsite_search_action)).performClick()
+        Espresso.closeSoftKeyboard()
+        // The featured carousel sits above search results, so move the result
+        // clear of the floating scanner button before opening its details.
+        compose.onAllNodes(hasScrollAction()).onFirst().performScrollToKey(site.id)
         compose.onNodeWithText(text(R.string.entrant_campsite_view_details)).performClick()
         awaitText(lottery.name)
         capture("campsite-top")

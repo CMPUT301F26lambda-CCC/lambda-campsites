@@ -16,6 +16,7 @@ package com.lambda.campsite.model.repository
 
 import com.lambda.campsite.model.Profile
 import com.lambda.campsite.model.Role
+import com.lambda.campsite.model.CampsitePreferences
 
 /**
  * How a [Profile] is stored in its Firestore document, `profiles/{deviceId}`.
@@ -40,6 +41,7 @@ object ProfileFields {
     const val REMOVED = "removed"
     const val PUSH_TOKEN = "pushToken"
     const val IMAGE_ID = "imageId"
+    const val CAMPSITE_PREFERENCES = "campsitePreferences"
 
     /** The document fields for [profile]. */
     fun toMap(profile: Profile): Map<String, Any?> = mapOf(
@@ -53,7 +55,29 @@ object ProfileFields {
         REMOVED to profile.removed,
         PUSH_TOKEN to profile.pushToken,
         IMAGE_ID to profile.imageId,
+        CAMPSITE_PREFERENCES to preferencesToMap(profile.campsitePreferences),
     )
+
+    /** Stores preferences as one map so updating them does not replace the profile. */
+    fun preferencesToMap(preferences: CampsitePreferences): Map<String, Any?> = mapOf(
+        "locations" to preferences.locations,
+        "typicalGuests" to preferences.typicalGuests,
+        "minPrice" to preferences.minPrice,
+        "maxPrice" to preferences.maxPrice,
+        "amenities" to preferences.amenities,
+    )
+
+    private fun preferencesFromMap(value: Any?): CampsitePreferences {
+        val values = value as? Map<*, *> ?: return CampsitePreferences()
+        fun names(key: String): List<String> = (values[key] as? List<*>)?.filterIsInstance<String>() ?: emptyList()
+        return CampsitePreferences(
+            locations = names("locations"),
+            typicalGuests = (values["typicalGuests"] as? Number)?.toInt(),
+            minPrice = (values["minPrice"] as? Number)?.toDouble(),
+            maxPrice = (values["maxPrice"] as? Number)?.toDouble(),
+            amenities = names("amenities"),
+        )
+    }
 
     /**
      * The profile stored in the document with ID [deviceId] and these [fields].
@@ -79,6 +103,7 @@ object ProfileFields {
             removed = fields[REMOVED] as? Boolean ?: defaults.removed,
             pushToken = fields[PUSH_TOKEN] as? String,
             imageId = fields[IMAGE_ID] as? String,
+            campsitePreferences = preferencesFromMap(fields[CAMPSITE_PREFERENCES]),
         )
     }
 }

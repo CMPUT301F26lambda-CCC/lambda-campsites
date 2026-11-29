@@ -14,6 +14,7 @@
 package com.lambda.campsite.model.repository
 
 import com.lambda.campsite.model.Profile
+import com.lambda.campsite.model.CampsitePreferences
 import com.lambda.campsite.model.Role
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -75,5 +76,13 @@ class ProfileFieldsTest {
         val read = ProfileFields.fromMap("device-1", mapOf(ProfileFields.POLICY_VERSION_AGREED to 3L))
 
         assertEquals(3, read.policyVersionAgreed)
+    }
+
+    @Test
+    fun `featured preferences survive a profile round trip`() {
+        val choices = CampsitePreferences(listOf("Banff"), 3, 50.0, 120.0, listOf("Showers"))
+        val stored = ProfileFields.toMap(profile.copy(campsitePreferences = choices))
+
+        assertEquals(choices, ProfileFields.fromMap("device-1", stored).campsitePreferences)
     }
 }

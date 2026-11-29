@@ -131,6 +131,7 @@ import androidx.compose.ui.semantics.Role as SemanticsRole
  * @param modifier the modifier applied to the screen layout.
  * @param onEditProfile callback invoked when the user selects Edit Profile.
  * @param onSettings callback invoked when the user opens Settings.
+ * @param onFeaturedPreferences opens the entrant's featured campsite choices.
  * @param onBack callback invoked when the user selects the back button.
  *  * @param photoUrl where to load the profile photo from, or `null` to show the initials.
  */
@@ -139,6 +140,7 @@ fun ProfileScreen(controller: ProfileController,
                   modifier: Modifier = Modifier,
                   onEditProfile: () -> Unit = {},
                   onSettings: () -> Unit = {},
+                  onFeaturedPreferences: () -> Unit = {},
                   onBack: () -> Unit = {},
                   photoUrl: String? = null,
 ) {
@@ -353,6 +355,18 @@ fun ProfileScreen(controller: ProfileController,
                         ?.takeIf { it.isNotBlank() }
                         ?: stringResource(R.string.profile_phone_not_provided),
                 )
+                HorizontalDivider(color = DeepGreen.copy(alpha = 0.25f))
+                Row(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                        .clickable(onClick = onFeaturedPreferences).padding(vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Default.Tune, contentDescription = null, tint = DeepGreen)
+                    Spacer(Modifier.width(16.dp))
+                    Text(stringResource(R.string.featured_preferences_title), modifier = Modifier.weight(1f),
+                        color = DeepGreen, style = MaterialTheme.typography.titleMedium)
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = DeepGreen)
+                }
                 HorizontalDivider(color = DeepGreen.copy(alpha = 0.25f))
                 Row(
                     modifier = Modifier

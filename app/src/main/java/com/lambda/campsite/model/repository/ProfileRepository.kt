@@ -26,6 +26,7 @@
 package com.lambda.campsite.model.repository
 
 import com.lambda.campsite.model.Profile
+import com.lambda.campsite.model.CampsitePreferences
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 
@@ -69,6 +70,11 @@ interface ProfileRepository {
      * @throws Exception if the profile can't be saved, for example when the phone is offline.
      */
     suspend fun save(profile: Profile)
+
+    /** Updates only the featured choices on this device's profile (Flow 29). */
+    suspend fun saveCampsitePreferences(preferences: CampsitePreferences) {
+        save(currentProfile().first().copy(campsitePreferences = preferences))
+    }
 
     /** Adds Owner while retaining the profile's other roles (Flow 23, #203).
      * Persistent repositories must update only the role field atomically.
