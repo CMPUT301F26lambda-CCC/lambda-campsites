@@ -109,8 +109,11 @@ fun AdminImageListContent(
     }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()
             .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(Mint)) {
+            if (state.removalFailed != null || state.removed != null) {
+                RemovalResultLines(state, onRemovalRetry)
+            }
             when {
-                state.isLoading && state.images.isEmpty() -> Box(Modifier.fillMaxSize(),
+                state.isLoading && !state.loadFailed && state.images.isEmpty() -> Box(Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = ForestGreen)
                 }
@@ -136,9 +139,6 @@ fun AdminImageListContent(
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        item {
-                            RemovalResultLines(state, onRemovalRetry)
-                        }
                         items(state.images, key = { it.id }) { image ->
                             AdminImageListRow(image, state) { onRemoveRequested(image.id) }
                         }
@@ -154,7 +154,7 @@ fun AdminImageListContent(
 
 @Composable
 private fun RemovalResultLines(state: AdminImageListUiState, onRemovalRetry: () -> Unit) {
-    Column {
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
         val failure = state.removalFailed
         if (failure != null) {
             Text(stringResource(R.string.admin_image_removal_failed),

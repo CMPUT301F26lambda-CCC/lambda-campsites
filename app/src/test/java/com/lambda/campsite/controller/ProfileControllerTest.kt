@@ -135,6 +135,23 @@ class ProfileControllerTest {
     }
 
     @Test
+    fun `a removed profile cannot switch roles or write its old profile`() {
+        val removed = owner.copy(removed = true)
+        val repository = FakeProfileRepository(removed)
+        val controller = ProfileController(repository)
+
+        controller.onSwitchRole(Role.OWNER)
+        controller.onRoleSelected(Role.OWNER)
+        controller.onBecomeOwner()
+        controller.onSaveProfile("New name", removed.email, "")
+        controller.onPushTokenAvailable("new-token")
+
+        assertEquals(Role.ENTRANT, controller.state.value.activeRole)
+        assertTrue(repository.saved.isEmpty())
+        assertTrue(repository.savedPushTokens.isEmpty())
+    }
+
+    @Test
     fun `a failed save shows an error and stays an entrant`() {
         val repository = FakeProfileRepository(entrant).apply { failSaves = true }
         val controller = ProfileController(repository)

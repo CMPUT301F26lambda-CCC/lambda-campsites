@@ -134,6 +134,7 @@ class ProfileController(
     /** Switches the app to [role], for the "Use the app as" buttons (US 03.11.01). */
     fun onSwitchRole(role: Role) {
         val profile = _state.value.profile ?: return
+        if (profile.removed) return
         if (role == Role.OWNER && profile.ownerBanned) {
             _state.update { it.copy(error = ProfileError.OWNER_BANNED) }
             return
@@ -148,6 +149,7 @@ class ProfileController(
     /** Selects a held role, or requests Owner without ever granting Admin (Flow 23, #203). */
     fun onRoleSelected(role: Role) {
         val profile = _state.value.profile ?: return
+        if (profile.removed) return
         if (role == Role.OWNER && !profile.hasRole(Role.OWNER)) onBecomeOwner()
         else onSwitchRole(role)
     }
@@ -158,6 +160,7 @@ class ProfileController(
      */
     fun onBecomeOwner() {
         val profile = _state.value.profile ?: return
+        if (profile.removed) return
         if (profile.ownerBanned) {
             _state.update { it.copy(error = ProfileError.OWNER_BANNED) }
             return
@@ -186,7 +189,8 @@ class ProfileController(
      */
     fun onPushTokenAvailable(token: String, expectedUid: String? = null) {
         val profile = _state.value.profile ?: return
-        if (_state.value.isDeleting || (expectedUid != null && expectedUid != profile.deviceId)) return
+        if (profile.removed || _state.value.isDeleting ||
+            (expectedUid != null && expectedUid != profile.deviceId)) return
         tokenForProfile = profile.deviceId to token
         if (profile.pushToken == token) return
         viewModelScope.launch {
@@ -209,6 +213,7 @@ class ProfileController(
     fun onFinishFirstLaunch(name: String) {
 
         val profile = _state.value.profile ?: return
+        if (profile.removed) return
 
         viewModelScope.launch {
             try {
@@ -255,6 +260,7 @@ class ProfileController(
      */
     fun onSaveProfile(name: String, email: String, phone: String, onSaved: () -> Unit = {}) {
         val profile = _state.value.profile ?: return
+        if (profile.removed) return
         if (name.trim() == profile.name &&
             email.trim() == profile.email &&
             phone.trim() == profile.phone.orEmpty()
@@ -279,7 +285,8 @@ class ProfileController(
 
     /** Saves or clears the entrant's featured choices without replacing their other profile fields. */
     fun onSaveCampsitePreferences(preferences: CampsitePreferences, onSaved: () -> Unit = {}) {
-        if (_state.value.profile == null || _state.value.isDeleting || _state.value.isSavingPreferences) return
+        if (_state.value.profile == null || _state.value.profile?.removed == true ||
+            _state.value.isDeleting || _state.value.isSavingPreferences) return
         if (!preferences.isValid()) {
             _state.update { it.copy(error = ProfileError.SAVE_FAILED) }
             return
