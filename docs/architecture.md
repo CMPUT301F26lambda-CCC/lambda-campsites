@@ -516,3 +516,9 @@ Change `firestore.rules` or `storage.rules` in the same pull request as the feat
 ### When a story needs both
 
 Most stories touch both sides. Do the backend part first, so the frontend has a repository method to call. Then build the screen and controller on top of it, and ship both in one pull request.
+
+### Flow 23: one profile, several roles (#203, #49)
+
+The active role chooses navigation; it does not change Firebase Auth identity or remove stored roles. ProfileScreen delegates selection to ProfileController.onRoleSelected: held roles switch locally, only Owner can be acquired through the existing registration path, and Admin is assigned outside the client. Firestore owner acquisition uses an atomic array union on the roles field, so it cannot overwrite a simultaneous Admin grant or profile edit. Missing, removed or owner-banned profiles cannot acquire Owner. Owner bans apply even when a stale role list still contains Owner; a live ban or role revocation leaves that mode. Switching back to Admin retains the same moderation privileges. The real-navigation and Firebase regression tests exercise the same profile across owner, entrant and admin modes, and reject client admin escalation.
+
+AI use: GPT-6 through Codex assisted Lalith Valluru with this Flow 23 explanation and regression coverage.
