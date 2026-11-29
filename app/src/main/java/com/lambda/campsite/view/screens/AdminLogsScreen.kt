@@ -1,13 +1,12 @@
 /*
- * Purpose: the admin's Logs tab (US 03.08.01, Flow 26), matching the Figma
- * mockup. It has its own header ("Logs", an Admin badge and the admin's
+ * Purpose: the admin's Logs tab (US 03.08.01, Flow 26). It has its own header
+ * ("Logs", an Admin badge and the admin's
  * initials, which open their profile), a Notifications / Messages toggle, a
  * search by recipient, and the live list of every notification, newest
  * first. Each entry shows what it's about, when it was sent, the recipient
  * and the message.
- * Feature owner: Harmanjoth Kaur. Last updated: 2026-11-29.
- * Outstanding issues: the recipient is shown by ID until profiles can be
- * read (Flow 24). The Messages side waits for messaging (Flow 20, US 03.12.01).
+ *
+ * Outstanding issues: the Messages side waits for US 03.12.01 in this same PR.
  */
 /*
  * AI use: Claude Opus 5.5 (Anthropic), used through Claude Code in November
@@ -227,7 +226,10 @@ fun AdminLogsContent(
                                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                                 )
                             }
-                            items(state.notifications, key = { it.id }) { AdminNotificationRow(it) }
+                            items(state.notifications, key = { it.id }) {
+                                val name = state.names[it.recipientId]?.takeIf { name -> name.isNotBlank() } ?: it.recipientId
+                                AdminNotificationRow(it, name)
+                            }
                             item {
                                 Text(
                                     text = stringResource(R.string.admin_logs_live),
@@ -341,7 +343,7 @@ private fun AdminLogSearch(query: String, onQueryChanged: (String) -> Unit, onSu
 }
 
 @Composable
-private fun AdminNotificationRow(notification: Notification) {
+private fun AdminNotificationRow(notification: Notification, recipientName: String) {
     // Read as one item by TalkBack: type and time, recipient, then the message.
     Row(
         modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
@@ -366,8 +368,8 @@ private fun AdminNotificationRow(notification: Notification) {
                 style = MaterialTheme.typography.labelSmall,
                 color = CampSecondaryText,
             )
-            // Until profiles can be read (Flow 24), the recipient is their ID.
-            Text(notification.recipientId, style = MaterialTheme.typography.titleMedium, color = CampOnSurface)
+
+            Text(recipientName, style = MaterialTheme.typography.titleMedium, color = CampOnSurface)
             Text(notification.body, style = MaterialTheme.typography.bodyMedium, color = CampSecondaryText)
         }
     }
