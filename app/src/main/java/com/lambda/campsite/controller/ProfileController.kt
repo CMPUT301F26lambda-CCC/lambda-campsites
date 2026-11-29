@@ -1,3 +1,4 @@
+// Flow 23 (#203): GPT-6 through Codex assisted Lalith Valluru with role selection and restriction checks.
 /*
  * Purpose: the controller (an Android ViewModel) for the profile screen and
  * for which role the app is used as. It sits between the profile screens
@@ -114,7 +115,9 @@ class ProfileController(
                 .collect { profile ->
                     _state.update { current ->
                         // If the active role was taken away, for example by an admin, go back to entrant.
-                        val role = if (profile.hasRole(current.activeRole)) current.activeRole else Role.ENTRANT
+                        val role = if (profile.hasRole(current.activeRole) &&
+                            !(current.activeRole == Role.OWNER && profile.ownerBanned)
+                        ) current.activeRole else Role.ENTRANT
                         current.copy(
                             profile = profile,
                             activeRole = role,
@@ -128,11 +131,22 @@ class ProfileController(
     /** Switches the app to [role], for the "Use the app as" buttons (US 03.11.01). */
     fun onSwitchRole(role: Role) {
         val profile = _state.value.profile ?: return
+        if (role == Role.OWNER && profile.ownerBanned) {
+            _state.update { it.copy(error = ProfileError.OWNER_BANNED) }
+            return
+        }
         if (!profile.hasRole(role)) {
             _state.update { it.copy(error = ProfileError.ROLE_NOT_HELD) }
             return
         }
         _state.update { it.copy(activeRole = role, error = null) }
+    }
+
+    /** Selects a held role, or requests Owner without ever granting Admin (Flow 23, #203). */
+    fun onRoleSelected(role: Role) {
+        val profile = _state.value.profile ?: return
+        if (role == Role.OWNER && !profile.hasRole(Role.OWNER)) onBecomeOwner()
+        else onSwitchRole(role)
     }
 
     /**
@@ -147,7 +161,7 @@ class ProfileController(
         }
         viewModelScope.launch {
             try {
-                repository.save(profile.becomeOwner())
+                repository.addOwnerRole()
                 _state.update { it.copy(activeRole = Role.OWNER, error = null) }
             } catch (e: CancellationException) {
                 throw e

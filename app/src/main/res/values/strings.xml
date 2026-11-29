@@ -640,6 +640,23 @@
     <string name="admin_image_removal_failed">Could not remove it. Check the connection and try again.</string>
     <string name="admin_image_removed">Image removed.</string>
     <string name="admin_image_removing">Removing&#8230;</string>
+
+    <!-- Flow 20: reservation conversations (US 01.14.01, 02.12.01) -->
+    <string name="flow20_message_guest">Message guest</string>
+    <string name="flow20_message_owner">Message campsite owner</string>
+    <string name="flow20_owner_context">%1$s · %2$s</string>
+    <string name="flow20_entrant_context">Message from %1$s</string>
+    <string name="flow20_private">Only the owner, entrant, and admins can view this conversation.</string>
+    <string name="flow20_load_failed">Could not load this conversation.</string>
+    <string name="flow20_older_messages">Earlier messages</string>
+    <string name="flow20_older_failed">Could not load earlier messages. Tap to retry.</string>
+    <string name="flow20_empty">No messages yet. Start the conversation below.</string>
+    <string name="flow20_send_failed">Not sent. Tap to retry.</string>
+    <string name="flow20_write_message">Write a message</string>
+    <string name="flow20_send">Send message</string>
+    <string name="flow20_owner_fallback">Campsite owner</string>
+    <string name="flow20_title">Conversation</string>
+    <string name="flow20_sending_time">Sending…</string>
     <string name="reservation_csv_download">Download reservation CSV</string>
     <string name="reservation_csv_saved">Reservation CSV saved.</string>
     <string name="reservation_csv_failed">Could not save the CSV. Tap Download again to retry.</string>

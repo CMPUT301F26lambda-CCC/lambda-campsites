@@ -80,6 +80,7 @@ fun OwnerReservationsScreen(
     controller: OwnerReservationsController,
     onBack: () -> Unit,
     initialTab: OwnerReservationTab,
+    onMessage: (String) -> Unit = {},
 ) {
     val state by controller.state.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { controller.onResume() }
@@ -102,6 +103,7 @@ fun OwnerReservationsScreen(
             onRejectDismissed = controller::onRejectDismissed,
             onRejectConfirmed = controller::onRejectConfirmed,
             onRejectResultShown = controller::onRejectResultShown,
+            onMessage = { onMessage(selected.id) },
         )
     }
 }
