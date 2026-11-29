@@ -137,7 +137,7 @@ remains the team's original overview.
 | Reservations store CONFIRMED, CANCELLED or REJECTED. "Completed" is worked out from the check-out date. | Nothing has to run at midnight to change statuses. |
 | A lottery is saved as OPEN and stays OPEN until it's drawn or cancelled. UPCOMING is worked out from `registrationOpens`. | Nothing has to run when registration opens to change the status, and the draw only has to look for OPEN lotteries. |
 | A lottery covers at most five campsites. | The security rules check that each campsite's owner is listed in the lottery's owner list, that every listed owner is the lottery's creator or owns one of those campsites (so a stranger can't join the owner list to read the waiting list), that the signed-in user is one of those owners, and that each campsite gets its own read. Rules can't loop over a list, so each campsite gets its own check. A request can also read at most 10 documents. |
-| Messaging is two-way, with one Conversation per reservation, created when the chat opens. | 02.12.01 asks for owner messages and replies are wow factor 7. A new conversation can have zero messages, so `lastMessage` and `lastMessageAt` are nullable. |
+| Messaging is two-way, with one Conversation per reservation, created when the chat opens. | 02.12.01 and 01.14.01 let the owner and entrant reply to each other. A new conversation can have zero messages, so `lastMessage` and `lastMessageAt` are nullable. |
 | We use the Blaze plan but stay inside the free quotas. | Cloud Functions only run on Blaze, and Cloud Storage has needed Blaze since February 3, 2026. The free quotas still apply on Blaze, and our expected usage is far below them (see section 4). |
 | Controllers are Jetpack ViewModels, not the lecture's `TModel` and `TView` classes. | Android keeps a ViewModel when the phone rotates, and Compose redraws from its state by itself, so we don't write our own lists of views or code to remove them. Model, View and Controller still do the same jobs. |
 
@@ -309,19 +309,26 @@ Automatic lottery results reuse the ownership-checked lottery/entry listeners. T
 | CampsiteScreen | CampsiteController | CampsiteRepository | 01.01.05, 01.13.01, 02.01.01 to 02.03.01 |
 | EntrantLotteryDetailsScreen | LotteryController (entrant only) | LotteryRepository | 01.01.06 to 01.02.02 |
 | EntrantReservationsScreen | EntrantReservationsController | ReservationRepository | 01.06.01, 01.06.02 |
-| EntrantReservationDetailsScreen | EntrantReservationsController, CampsiteController | ReservationRepository, CampsiteRepository | 01.06.01, 01.06.02, 01.07.01 |
+| EntrantReservationDetailsScreen | EntrantReservationsController, CampsiteController | ReservationRepository, CampsiteRepository | 01.06.01, 01.06.02, 01.07.01, 01.14.01 |
 | Owner lottery setup/edit screens (Flow 4, #121) | Owner configuration controller supplied by Flow 4 | LotteryRepository | 02.04.01 to 02.04.07, 02.10.01 |
 | OwnerWaitingListScreen | OwnerWaitingListController | LotteryRepository, ProfileRepository, WaitingListContactRepository | 02.09.01 |
 | ReservationsScreen | ReservationController | ReservationRepository | 01.04.01 to 01.07.02, 02.06.01 to 02.08.01, 02.11.01 |
 | OwnerHomeScreen | OwnerReservationsController | ReservationRepository | 02.06.01, 02.07.01 to 02.07.03 |
-| OwnerReservationsScreen | OwnerReservationsController | ReservationRepository | 02.07.01 to 02.07.03 |
+| OwnerReservationsScreen | OwnerReservationsController | ReservationRepository | 02.07.01 to 02.07.03, 02.12.01 |
 | OwnerBookedDatesScreen | OwnerBookedDatesController | CampsiteRepository, ReservationRepository | 02.06.01 |
 | ProfileScreen | ProfileController | ProfileRepository | 01.07.03 to 01.11.01, 03.11.01 |
 | InboxScreen | NotificationController | NotificationRepository | 01.03.01, 01.03.02, 02.10.02 |
-| ConversationScreen | ConversationController | ConversationRepository | 02.12.01 |
+| ConversationScreen | ConversationController | ConversationRepository | 01.14.01, 02.12.01 |
 | AdminScreen | AdminController | AdminModeration | 03.01.01 to 03.12.01 |
 
 `CampsiteSearch` and `AdminModeration` are services from the class diagram, and they call the repositories themselves.
+
+Both reservation details screens open the conversation for their reservation.
+`ConversationController` opens it through `ConversationRepository`, listens for new messages,
+and keeps earlier pages visible as replies arrive. If reconnecting skips a page, Load earlier
+starts at the new live page and fills the gap. A rejected local message leaves the chat, while
+its draft remains available to retry. Firestore rules limit the conversation to its
+owner and guest; the shared repository also marks incoming messages read while the chat is open.
 
 The entrant Home route owns the Scan QR code action. `QrScannerScreen` requests
 camera permission and presents a CameraX preview; `QrFrameDecoder` reads QR

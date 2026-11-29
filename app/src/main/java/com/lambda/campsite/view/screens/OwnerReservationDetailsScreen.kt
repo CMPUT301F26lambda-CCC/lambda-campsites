@@ -1,7 +1,7 @@
 /*
- * Purpose: Shows an owner's reservation details and the rejection confirmation
- * for US 02.08.01.
- * Outstanding issues: Contact details and messaging belong to US 02.08.02.
+ * Purpose: Shows an owner's reservation details, rejection confirmation,
+ * and entry to reservation messaging.
+ * Outstanding issues: None known.
  * AI use: GPT-6 (OpenAI), through Codex, assisted with this screen using the
  * read-only Figma rejection mockups. Human review is pending.
  */
@@ -27,6 +27,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -76,6 +78,7 @@ fun OwnerReservationDetailsScreen(
     onRejectDismissed: () -> Unit,
     onRejectConfirmed: () -> Unit,
     onRejectResultShown: () -> Unit,
+    onMessage: () -> Unit = {},
 ) {
     BackHandler(enabled = state.confirmingId != reservation.id) { onBack() }
     val snackbar = remember { SnackbarHostState() }
@@ -146,6 +149,10 @@ fun OwnerReservationDetailsScreen(
                 DetailSection(stringResource(R.string.owner_reservation_rules)) {
                     Text(stringResource(R.string.owner_reservation_rules_agreed),
                         style = MaterialTheme.typography.bodyMedium)
+                }
+                Button(onClick = onMessage, modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Flow11Colors.header)) {
+                    Text(stringResource(R.string.flow20_message_guest))
                 }
                 if (state.canReject(reservation)) {
                     Spacer(Modifier.height(8.dp))
