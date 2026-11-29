@@ -1,17 +1,24 @@
 /*
- * Purpose: The admin's view of one campsite's ratings and reviews, with a
- * remove action for each (US 03.09.01, 03.10.01).
+ * Purpose: The admin's view of one campsite's full details, ratings and
+ * reviews, with a remove action for each rating and review
+ * (US 03.04.01, 03.09.01, 03.10.01).
  * Outstanding issues: Removing the campsite itself comes with Flow 25 (#41).
  * AI use: GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav Sethi write
  * this Flow 27 moderation screen, its confirmation dialog and its TalkBack
- * labels; human review is pending.
+ * labels; human review is pending. The same assistant helped add the full
+ * campsite details section for Flow 24 (US 03.04.01); human review is
+ * pending.
  */
 package com.lambda.campsite.view.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -35,7 +42,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -43,10 +52,12 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
 import com.lambda.campsite.R
 import com.lambda.campsite.controller.AdminCampsiteModerationController
 import com.lambda.campsite.controller.AdminCampsiteModerationUiState
 import com.lambda.campsite.controller.ModerationItemId
+import com.lambda.campsite.model.Campsite
 import com.lambda.campsite.model.CampsiteReview
 import com.lambda.campsite.model.Rating
 import com.lambda.campsite.view.components.CampsiteReadingSection
@@ -62,9 +73,10 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * One campsite's moderation screen (US 03.09.01, 03.10.01). The admin sees
- * every rating and review and can remove the ones that break the app's
- * policy; the live lists and the campsite's average update on their own.
+ * One campsite's details and moderation screen (US 03.04.01, 03.09.01,
+ * 03.10.01). The admin sees the campsite's full details, and every rating and
+ * review with a remove action for each; the live lists and the campsite's
+ * average update on their own.
  *
  * @param controller the moderation controller for this campsite.
  * @param onBack returns to the admin's campsite list.
@@ -144,13 +156,11 @@ private fun ModerationLists(
     val camp = state.campsite ?: return
     LazyColumn(Modifier.fillMaxWidth()) {
         item {
+            CampsiteDetails(camp, state.photoUrl)
+        }
+        item {
             Column(Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(camp.name, style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.semantics { heading() })
-                Text(camp.location, style = MaterialTheme.typography.bodyMedium,
-                    color = CampSecondaryText)
-                CampsiteRating(camp.averageRating, camp.ratingCount)
                 val failure = state.removalFailed
                 if (failure != null) {
                     Text(stringResource(R.string.admin_moderation_removal_failed),
@@ -190,6 +200,60 @@ private fun ModerationLists(
                 }
             }
         }
+    }
+}
+
+/**
+ * The campsite's full details (US 03.04.01): its photo, name, owner,
+ * location, description, amenities, occupancy, price, rules and published
+ * state, with its live average rating.
+ */
+@Composable
+private fun CampsiteDetails(camp: Campsite, photoUrl: String?) {
+    Column(Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.fillMaxWidth().height(160.dp)
+            .clip(RoundedCornerShape(16.dp)).background(CampSurfaceHigh),
+            contentAlignment = Alignment.Center) {
+            if (photoUrl != null) {
+                AsyncImage(photoUrl,
+                    contentDescription = stringResource(R.string.owner_campsite_photo, camp.name),
+                    contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            } else {
+                Text(stringResource(R.string.entrant_campsite_photo_placeholder),
+                    style = MaterialTheme.typography.labelMedium, color = CampSecondaryText)
+            }
+        }
+        Text(camp.name, style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.semantics { heading() })
+        DetailLine(stringResource(R.string.admin_campsite_details_owner),
+            camp.ownerName.ifBlank { stringResource(R.string.admin_owner_unknown) })
+        DetailLine(stringResource(R.string.admin_campsite_details_location), camp.location)
+        CampsiteRating(camp.averageRating, camp.ratingCount)
+        Text(stringResource(if (camp.published) R.string.admin_campsite_published
+            else R.string.admin_campsite_unpublished),
+            style = MaterialTheme.typography.labelLarge, color = CampSecondaryText)
+        DetailLine(stringResource(R.string.admin_campsite_details_description),
+            camp.description.ifBlank { stringResource(R.string.admin_campsite_details_none) })
+        DetailLine(stringResource(R.string.heading_amenities),
+            camp.amenities.joinToString(", ").ifBlank {
+                stringResource(R.string.admin_campsite_details_none)
+            })
+        DetailLine(stringResource(R.string.admin_campsite_details_occupancy),
+            stringResource(R.string.admin_campsite_details_occupancy_format, camp.maxOccupancy))
+        DetailLine(stringResource(R.string.admin_campsite_details_price),
+            camp.pricePerNight?.let { stringResource(R.string.price_per_night_format, it) }
+                ?: stringResource(R.string.admin_campsite_details_no_price))
+        DetailLine(stringResource(R.string.owner_rules_label),
+            camp.rules.ifBlank { stringResource(R.string.admin_campsite_details_none) })
+    }
+}
+
+@Composable
+private fun DetailLine(label: String, value: String) {
+    Column {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = CampSecondaryText)
+        Text(value, style = MaterialTheme.typography.bodyMedium)
     }
 }
 

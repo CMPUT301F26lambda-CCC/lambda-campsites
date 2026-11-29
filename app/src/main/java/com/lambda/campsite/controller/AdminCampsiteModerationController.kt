@@ -1,10 +1,12 @@
 /*
- * Purpose: Loads one campsite's ratings and reviews for the admin and removes
- * the ones that break the app's policy.
+ * Purpose: Loads one campsite's full details, ratings and reviews for the
+ * admin, and removes the ones that break the app's policy.
  * Outstanding issues: None known.
  * AI use: GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav Sethi write
  * this Flow 27 moderation controller, its state and its retry behavior,
- * following CampsiteReviewController; human review is pending.
+ * following CampsiteReviewController; human review is pending. Flow 24 (#44):
+ * the same assistant helped expand it with the campsite's photo for the full
+ * details view; human review is pending.
  */
 package com.lambda.campsite.controller
 
@@ -20,6 +22,7 @@ import com.lambda.campsite.model.Rating
 import com.lambda.campsite.model.repository.CampsiteRatingRepository
 import com.lambda.campsite.model.repository.CampsiteRepository
 import com.lambda.campsite.model.repository.CampsiteReviewRepository
+import com.lambda.campsite.model.repository.ImageRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,6 +47,9 @@ data class ModerationItemId(val isRating: Boolean, val id: String)
  * Moderation state for one campsite (US 03.09.01, 03.10.01).
  *
  * @property campsite the campsite being moderated, with its live average rating.
+ * @property photoUrl where to load the campsite's promo photo from, or `null`
+ *   while it's loading, when there's no photo, or when its address couldn't
+ *   be found.
  * @property ratings its star ratings, newest first.
  * @property reviews its written reviews, newest first.
  * @property isLoading whether the campsite, ratings and reviews are still loading.
@@ -55,6 +61,7 @@ data class ModerationItemId(val isRating: Boolean, val id: String)
  */
 data class AdminCampsiteModerationUiState(
     val campsite: Campsite? = null,
+    val photoUrl: String? = null,
     val ratings: List<Rating> = emptyList(),
     val reviews: List<CampsiteReview> = emptyList(),
     val isLoading: Boolean = true,
@@ -75,11 +82,13 @@ class AdminCampsiteModerationController(
     private val campsiteRepository: CampsiteRepository,
     private val ratingRepository: CampsiteRatingRepository,
     private val reviewRepository: CampsiteReviewRepository,
+    private val imageRepository: ImageRepository? = null,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(AdminCampsiteModerationUiState())
     /** The current moderation state. The screen reads it with `collectAsStateWithLifecycle()`. */
     val state: StateFlow<AdminCampsiteModerationUiState> = mutableState.asStateFlow()
     private var listener: Job? = null
+    private var shownImageId: String? = null
 
     init { observe() }
 
@@ -133,7 +142,8 @@ class AdminCampsiteModerationController(
 
     private fun observe() {
         listener?.cancel()
-        mutableState.update { it.copy(isLoading = true, loadFailed = false) }
+        shownImageId = null
+        mutableState.update { it.copy(isLoading = true, loadFailed = false, photoUrl = null) }
         listener = viewModelScope.launch {
             combine(
                 campsiteRepository.campsite(campsiteId),
@@ -151,7 +161,30 @@ class AdminCampsiteModerationController(
                         it.copy(campsite = campsite, ratings = ratings, reviews = reviews,
                             isLoading = false, loadFailed = false)
                     }
+                    if (campsite?.imageId != shownImageId) {
+                        shownImageId = campsite?.imageId
+                        findPhoto(campsite?.imageId)
+                    }
                 }
+        }
+    }
+
+    // Offline, the photo address can't be found, so the placeholder stays.
+    private fun findPhoto(imageId: String?) {
+        val images = imageRepository ?: return
+        if (imageId == null) {
+            mutableState.update { it.copy(photoUrl = null) }
+            return
+        }
+        viewModelScope.launch {
+            val url = try {
+                images.downloadUrl(imageId)
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (_: Exception) {
+                null
+            }
+            if (shownImageId == imageId) mutableState.update { it.copy(photoUrl = url) }
         }
     }
 
@@ -163,7 +196,7 @@ class AdminCampsiteModerationController(
                     as LambdaApplication
                 AdminCampsiteModerationController(campsiteId,
                     app.container.campsiteRepository, app.container.campsiteRatingRepository,
-                    app.container.campsiteReviewRepository)
+                    app.container.campsiteReviewRepository, app.container.imageRepository)
             }
         }
     }
