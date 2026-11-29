@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.lambda.campsite.R
 import com.lambda.campsite.controller.CampsiteRatingUiState
@@ -58,7 +59,8 @@ fun CampsiteRatingSection(
         else -> {
             Text(stringResource(if (state.myRating == null) R.string.campsite_rating_prompt
                 else R.string.campsite_rating_yours), style = MaterialTheme.typography.bodyMedium)
-            RatingStars(state.myRating?.stars ?: 0, onRateRequested, iconSize = 36)
+            RatingStars(state.myRating?.stars ?: 0, onRateRequested, iconSize = 36,
+                centered = false)
             if (state.saved) Text(stringResource(R.string.campsite_rating_saved),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
@@ -68,8 +70,10 @@ fun CampsiteRatingSection(
 
 /** A row of five buttons with one accessible choice per star value. */
 @Composable
-private fun RatingStars(selectedStars: Int, onSelect: (Int) -> Unit, iconSize: Int) {
-    Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+private fun RatingStars(selectedStars: Int, onSelect: (Int) -> Unit, iconSize: Int,
+    centered: Boolean) {
+    Row(horizontalArrangement = if (centered) Arrangement.Center else Arrangement.Start,
+        verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth()) {
         for (stars in 1..5) {
             IconButton(onClick = { onSelect(stars) },
@@ -100,8 +104,10 @@ fun CampsiteRatingSheet(
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(stringResource(R.string.campsite_rating_sheet_title, campsiteName),
                 style = MaterialTheme.typography.headlineSmall,
+                textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().semantics { heading() })
-            RatingStars(state.selectedStars, onStarsSelected, iconSize = 44)
+            RatingStars(state.selectedStars, onStarsSelected, iconSize = 44,
+                centered = true)
             Text(stringResource(R.string.campsite_rating_selected, state.selectedStars),
                 style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.campsite_rating_change_hint),
