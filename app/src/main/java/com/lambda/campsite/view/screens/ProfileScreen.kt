@@ -1,3 +1,4 @@
+// Flow 23 (#203): GPT-6 through Codex assisted Lalith Valluru with role selection and restriction checks.
 /* Outstanding issues: Manual TalkBack review remains. */
 // AI use: For issue #150, GPT-6 (OpenAI), through Codex, assisted me with this follow-up.
 /*
@@ -143,9 +144,6 @@ fun ProfileScreen(controller: ProfileController,
 ) {
     val state by controller.state.collectAsStateWithLifecycle()
     val profile = state.profile
-    var selectedRole by remember(state.activeRole) {
-        mutableStateOf(state.activeRole)
-    }
     // Checking whether the profile has loaded before accessing its properties.
     // If the profile is null, show a loading or error message instead of displaying
     // profile information that is not yet available
@@ -283,12 +281,7 @@ fun ProfileScreen(controller: ProfileController,
                                     // TalkBack says which role is selected, not only the
                                     // colour and tick (US 04.05.01).
                                     .selectable(selected = isSelected, role = SemanticsRole.Tab) {
-                                        when {
-                                            profile.hasRole(role) -> controller.onSwitchRole(role)
-                                            // Owner is the only role the app can grant:
-                                            // "List your campsite" adds it and switches (US 03.11.01).
-                                            else -> controller.onBecomeOwner()
-                                        }
+                                        controller.onRoleSelected(role)
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
