@@ -1,7 +1,6 @@
 /*
  * Purpose: Loads every profile for the admin's profile browse list (US 03.05.01).
- * Outstanding issues: Removing or banning a profile from this screen comes
- * with Flow 25 (#42, #47); this flow only browses.
+ * Outstanding issues: None known.
  * AI use: GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav Sethi write
  * this Flow 24 list controller, following AdminCampsiteListController; human
  * review is pending.
