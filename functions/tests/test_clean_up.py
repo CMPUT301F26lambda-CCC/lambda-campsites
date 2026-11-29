@@ -173,6 +173,36 @@ def test_campsite_cleanup_sends_one_notice_each_even_when_run_twice(db):
     assert "removed your campsite" in notices_for(db, "owner-1")[0]["body"]
 
 
+def test_campsite_cleanup_recovers_every_notice_after_a_failed_first_run(db, monkeypatch):
+    data = add_campsite(db)
+    add_lottery(db, "shared", ["pine", "cedar"], entries={"entrant-1": "WAITING"})
+    add_reservation(db, "upcoming", "2026-12-10", "2026-12-12", guest="guest-1")
+    db.document("campsites/pine").delete()
+
+    # The state changes commit, but the run is interrupted before any notice
+    # is created.
+    def failing(*_args, **_kwargs):
+        raise RuntimeError("notification outage")
+    monkeypatch.setattr(main, "_create_notice_once", failing)
+    try:
+        main.clean_up_deleted_campsite(db, "pine", data, TODAY)
+    except RuntimeError:
+        pass
+    monkeypatch.undo()
+    assert db.document("lotteries/shared").get().to_dict()["campsiteIds"] == ["cedar"]
+    assert notices_for(db, "entrant-1") == []
+
+    # Rerun with the original deleted campsite data. The lottery and
+    # reservation no longer show the campsite, but everyone still gets
+    # notified.
+    second = main.clean_up_deleted_campsite(db, "pine", data, TODAY)
+
+    assert second == ["entrant-1", "guest-1", "owner-1"]
+    assert "still in the lottery" in notices_for(db, "entrant-1")[0]["body"]
+    assert "2026-12-10" in notices_for(db, "guest-1")[0]["body"]
+    assert "removed your campsite" in notices_for(db, "owner-1")[0]["body"]
+
+
 def test_campsite_trigger_passes_the_deleted_campsite(db, monkeypatch):
     calls = []
     monkeypatch.setattr(main.firestore, "client", lambda: db)
