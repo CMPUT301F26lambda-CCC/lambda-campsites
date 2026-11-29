@@ -110,6 +110,48 @@ class FirestoreProfileRepositoryTest {
     }
 
     @Test
+    fun adminCanReadSomeoneElsesProfileById() {
+        firstProfile { true }
+        FirestoreEmulator.setIgnoringRules(
+            "profiles/$uid",
+            ProfileFields.toMap(Profile(deviceId = uid, name = "", email = "", roles = setOf(Role.ENTRANT, Role.ADMIN))),
+        )
+        FirestoreEmulator.setIgnoringRules(
+            "profiles/someone-else",
+            ProfileFields.toMap(Profile(deviceId = "someone-else", name = "Sam", email = "sam@example.com")),
+        )
+
+        val found = runBlocking { withTimeout(TIMEOUT_MS) { repository.profile("someone-else") } }
+
+        assertEquals("Sam", found?.name)
+    }
+
+    @Test
+    fun aNonAdminCantReadSomeoneElsesProfileById() {
+        FirestoreEmulator.setIgnoringRules(
+            "profiles/someone-else",
+            ProfileFields.toMap(Profile(deviceId = "someone-else", name = "Sam", email = "sam@example.com")),
+        )
+
+        val error = firestoreErrorFrom { repository.profile("someone-else") }
+
+        assertEquals(FirebaseFirestoreException.Code.PERMISSION_DENIED, error?.code)
+    }
+
+    @Test
+    fun aProfileThatDoesntExistReadsAsNullForAnAdmin() {
+        firstProfile { true }
+        FirestoreEmulator.setIgnoringRules(
+            "profiles/$uid",
+            ProfileFields.toMap(Profile(deviceId = uid, name = "", email = "", roles = setOf(Role.ENTRANT, Role.ADMIN))),
+        )
+
+        val found = runBlocking { withTimeout(TIMEOUT_MS) { repository.profile("no-such-profile") } }
+
+        assertEquals(null, found)
+    }
+
+    @Test
     fun savingThePushTokenBeforeTheProfileExistsDoesntCreateIt() {
         // Firebase can hand out the token before the first launch creates the
         // profile. A profile created by the token save would hold only the

@@ -50,4 +50,14 @@ interface ProfileRepository {
      *   profile doesn't exist yet or the phone is offline.
      */
     suspend fun savePushToken(token: String)
+
+    /**
+     * The profile with this [uid], or `null` if there isn't one (US 03.12.01).
+     * Only an admin can read another device's profile this way; [currentProfile]
+     * is for this device's own.
+     *
+     * @throws Exception if the server can't be reached, or this device's
+     *   profile isn't an admin.
+     */
+    suspend fun profile(uid: String): Profile?
 }

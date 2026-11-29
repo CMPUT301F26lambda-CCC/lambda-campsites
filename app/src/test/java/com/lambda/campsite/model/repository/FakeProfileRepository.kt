@@ -66,4 +66,13 @@ class FakeProfileRepository(initial: Profile) : ProfileRepository {
     fun changeElsewhere(profile: Profile) {
         stored.value = profile
     }
+
+    /** Other profiles [profile] can look up by ID, besides the device's own. */
+    var others: Map<String, Profile> = emptyMap()
+
+    override suspend fun profile(uid: String): Profile? {
+        if (failLoads) throw IOException("Can't load")
+        if (uid == stored.value.deviceId) return stored.value
+        return others[uid]
+    }
 }

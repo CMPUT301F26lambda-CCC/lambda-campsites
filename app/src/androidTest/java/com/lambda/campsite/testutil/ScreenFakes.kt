@@ -122,4 +122,6 @@ class ScreenFakeProfile(
         // No lottery screen test changes a push token; check the profile's
         // test fakes for how a real fake would store it.
     }
+
+    override suspend fun profile(uid: String): Profile? = if (uid == stored.value.deviceId) stored.value else null
 }

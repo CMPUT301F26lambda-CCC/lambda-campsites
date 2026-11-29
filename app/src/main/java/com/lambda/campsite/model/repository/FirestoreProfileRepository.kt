@@ -133,6 +133,19 @@ class FirestoreProfileRepository(
         profiles.document(uid).update(ProfileFields.PUSH_TOKEN, token).await()
     }
 
+    /**
+     * Reads `profiles/{uid}` once, skipping the phone's cache, for the admin
+     * message log (US 03.12.01). `null` if there's no such profile.
+     *
+     * @throws com.google.firebase.firestore.FirebaseFirestoreException if
+     *   the server refuses the read, for example when this device's
+     *   profile isn't an admin.
+     */
+    override suspend fun profile(uid: String): Profile? {
+        val snapshot = profiles.document(uid).get().await()
+        return if (snapshot.exists()) ProfileFields.fromMap(uid, snapshot.data.orEmpty()) else null
+    }
+
     private companion object {
         const val COLLECTION = "profiles"
     }
