@@ -306,7 +306,7 @@ Automatic lottery results reuse the ownership-checked lottery/entry listeners. T
 |---|---|---|---|
 | SearchScreen | SearchController | CampsiteSearch | 01.01.01 to 01.01.04 |
 | QrScannerScreen | QrScanController | QRCode, CampsiteRepository | 01.12.01 |
-| CampsiteScreen | CampsiteController | CampsiteRepository | 01.01.05, 01.13.01, 02.01.01 to 02.03.01 |
+| CampsiteScreen | CampsiteController, CampsiteRatingController, CampsiteReviewController | CampsiteRepository, CampsiteRatingRepository, CampsiteReviewRepository, ReservationRepository | 01.01.05, 01.13.01, 01.13.02, 02.01.01 to 02.03.01 |
 | EntrantLotteryDetailsScreen | LotteryController (entrant only) | LotteryRepository | 01.01.06 to 01.02.02 |
 | EntrantReservationsScreen | EntrantReservationsController | ReservationRepository | 01.06.01, 01.06.02 |
 | EntrantReservationDetailsScreen | EntrantReservationsController, CampsiteController | ReservationRepository, CampsiteRepository | 01.06.01, 01.06.02, 01.07.01, 01.14.01 |
