@@ -9,6 +9,9 @@
  * this file in October 2026. It helped with the Kotlin code, syntax and KDoc.
  * It also helped add the availability methods in November 2026. Sashreek
  * Addanki reviewed it.
+ * Flow 27 (#195, #196): GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav
+ * Sethi add allCampsites() for the admin's moderation list; human review is
+ * pending.
  */
 package com.lambda.campsite.model.repository
 
@@ -32,6 +35,14 @@ interface CampsiteRepository {
      * text (US 01.01.01).
      */
     fun publishedCampsites(): Flow<List<Campsite>>
+
+    /**
+     * Every campsite, published or not, in no particular order, sent again
+     * whenever one changes (US 03.09.01, 03.10.01). The security rules refuse
+     * this query for everyone but admins, so only the admin moderation
+     * screens call it.
+     */
+    fun allCampsites(): Flow<List<Campsite>>
 
     /**
      * The campsites this device's profile owns, published or not, in no

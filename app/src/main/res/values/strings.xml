@@ -22,6 +22,8 @@
   AI use:Claude Opus 5.5 (Anthropic), used through Claude Code, helped write
   Entrant Profile, FirstLaunchScreen, Filter Screen and SettingScreen in November
   2026. Harmanjoth Kaur reviewed and committed them.
+  Flow 27 (#195, #196): GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav
+  Sethi write the admin moderation strings in November 2026; human review pending.
 -->
 <!-- Follow-up #172: Lalith Valluru, 2026-11-04. OpenAI GPT-6 through Codex assisted with edit labels and plurals; human review pending. -->
 <resources>
@@ -549,4 +551,30 @@
     <string name="campsite_reviews_cancel">Cancel</string>
     <string name="campsite_reviews_post">Post review</string>
     <string name="campsite_reviews_save">Save review</string>
+
+    <!-- Admin campsite moderation (US 03.09.01, 03.10.01) -->
+    <string name="admin_campsite_list_title">All campsites</string>
+    <string name="admin_campsite_list_empty">No campsites have been registered.</string>
+    <string name="admin_campsite_list_load_failed">Could not load campsites.</string>
+    <string name="admin_campsite_published">Published</string>
+    <string name="admin_campsite_unpublished">Unpublished</string>
+    <string name="admin_moderation_title">Moderate campsite</string>
+    <string name="admin_moderation_load_failed">Could not load this campsite\'s ratings and reviews.</string>
+    <string name="admin_moderation_no_such_campsite">This campsite is no longer in the app.</string>
+    <string name="admin_moderation_ratings_heading">Ratings</string>
+    <string name="admin_moderation_reviews_heading">Reviews</string>
+    <string name="admin_moderation_ratings_empty">No ratings yet.</string>
+    <string name="admin_moderation_reviews_empty">No reviews yet.</string>
+    <string name="admin_moderation_stars_format">%1$d of 5 stars</string>
+    <string name="admin_moderation_remove">Remove</string>
+    <string name="admin_moderation_remove_rating_title">Remove this rating?</string>
+    <string name="admin_moderation_remove_review_title">Remove this review?</string>
+    <string name="admin_moderation_remove_rating_body">Its stars stop counting toward the campsite\'s average. This can\'t be undone.</string>
+    <string name="admin_moderation_remove_review_body">It disappears from the campsite\'s details screens. This can\'t be undone.</string>
+    <string name="admin_moderation_confirm_remove">Remove it</string>
+    <string name="admin_moderation_keep">Keep it</string>
+    <string name="admin_moderation_removal_failed">Could not remove it. Check the connection and try again.</string>
+    <string name="admin_moderation_rating_removed">Rating removed.</string>
+    <string name="admin_moderation_review_removed">Review removed.</string>
+    <string name="admin_moderation_removing">Removing…</string>
 </resources>
