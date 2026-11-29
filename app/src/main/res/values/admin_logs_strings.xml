@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Strings for the admin's Logs tab (US 03.08.01, Flow 26), kept in their own
-  file so they don't conflict with other flows' strings.
+    Strings for the admin's Logs tab (US 03.08.01, 03.12.01, Flow 26)
   AI use: Claude Opus 5.5 (Anthropic), used through Claude Code in November
   2026, helped Harmanjoth Kaur write them. Harmanjoth Kaur reviewed and
   committed them.
@@ -43,10 +42,8 @@
     <string name="admin_logs_messages_no_match_title">No matching messages</string>
     <string name="admin_logs_messages_no_match_body">Nothing matches “%1$s”. Try another sender or recipient.</string>
     <string name="admin_logs_messages_live">New messages appear as they are sent.</string>
-    <string name="admin_logs_type_owner_message">Owner message</string>
-    <string name="admin_logs_type_entrant_message">Entrant message</string>
+    <string name="admin_logs_type_message">Message</string>
     <string name="admin_logs_sender_to_recipient">%1$s → %2$s</string>
-    <string name="admin_logs_unknown_person">Unknown</string>
     <plurals name="admin_logs_message_count">
         <item quantity="one">%d message · newest first</item>
         <item quantity="other">%d messages · newest first</item>
