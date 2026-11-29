@@ -761,7 +761,8 @@ service cloud.firestore {
       allow read: if signedIn()
         && (resource == null
             || resource.data.guestId == request.auth.uid
-            || resource.data.ownerId == request.auth.uid);
+            || resource.data.ownerId == request.auth.uid
+            || isAdmin());
 
       // A winner books a stay for themselves (US 01.04.02). booksStay checks
       // everything else.
