@@ -121,7 +121,7 @@ fun SearchContent(state: SearchUiState, onSearch: (String) -> Unit, onRetry: () 
     Scaffold(containerColor = ForestGreen, topBar = { EntrantSearchHeader(profileName, onInbox, unreadCount) }) { padding ->
         Surface(Modifier.fillMaxSize().padding(padding), color = Mint, contentColor = CampOnSurface,
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 24.dp),
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 112.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item { featured() }
                 item {
