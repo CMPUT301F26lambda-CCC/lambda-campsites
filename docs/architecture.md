@@ -110,7 +110,7 @@ remains the team's original overview.
 
 | Group | Classes | What they cover | Stories |
 |---|---|---|---|
-| People and roles | Profile, Role, DeviceIdentity, AppPolicy | Who the user is, which roles they hold, the policy they agreed to | 01.07.03 to 01.11.01, 03.11.01 |
+| People and roles | Profile, CampsitePreferences, Role, DeviceIdentity, AppPolicy | Who the user is, which roles they hold, the policy they agreed to, and their featured campsite choices | 01.07.03 to 01.11.01, 03.11.01, Flow 29 |
 | Campsites | Campsite, Availability, Rating, Image, ImageOwner, QRCode, CampsiteSearch | Listings, photos, free nights, ratings, QR codes, search | 01.01.01 to 01.01.05, 01.12.01, 01.13.01, 02.01.01 to 02.03.01 |
 | Lotteries | Lottery, LotteryEntry, LotteryDraw | Registration window, waiting list, the automatic draw | 01.01.06 to 01.04.03, 02.04.01 to 02.05.01, 02.09.01 |
 | Bookings | Reservation, ConfirmationExport | Confirmed stays, cancelling and rejecting, confirmations by notification or CSV | 01.04.02 to 01.07.02, 02.06.01 to 02.08.01, 02.11.01 |
@@ -151,7 +151,7 @@ The diagram shows every collection, the fields in each document, and which field
 
 | Firestore path | Holds | Why this shape |
 |---|---|---|
-| `profiles/{uid}` | Profile | The document ID is the Firebase Auth user ID, so the app finds a profile without a query. |
+| `profiles/{uid}` | Profile, including `campsitePreferences` | The document ID is the Firebase Auth user ID, so the app finds a profile without a query. Featured choices are a field on the profile, so profile deletion removes them too. |
 | `campsites/{campsiteId}` | Campsite, plus `ratingCount`, `ratingSum` and `ownerName` | `averageRating` is worked out from those two numbers. `ownerName` copies the listing owner's profile name, since profiles are private and other users can't read them (US 02.04.08); the rules only accept it blank or equal to the owner's profile name. |
 | `campsites/{campsiteId}/availability/calendar` | Availability | A separate document, so entrants can book nights without write access to the campsite itself. |
 | `campsites/{campsiteId}/ratings/{uid}` | Rating | The document ID is the rater, so rating again replaces the old rating (01.13.01). Only an admin deletes one (03.09.01). |
@@ -529,3 +529,7 @@ Most stories touch both sides. Do the backend part first, so the frontend has a 
 The active role chooses navigation; it does not change Firebase Auth identity or remove stored roles. ProfileScreen delegates selection to ProfileController.onRoleSelected: held roles switch locally, only Owner can be acquired through the existing registration path, and Admin is assigned outside the client. Firestore owner acquisition uses an atomic array union on the roles field, so it cannot overwrite a simultaneous Admin grant or profile edit. Missing, removed or owner-banned profiles cannot acquire Owner. Owner bans apply even when a stale role list still contains Owner; a live ban or role revocation leaves that mode. Switching back to Admin retains the same moderation privileges. The real-navigation and Firebase regression tests exercise the same profile across owner, entrant and admin modes, and reject client admin escalation.
 
 AI use: GPT-6 through Codex assisted Lalith Valluru with this Flow 23 explanation and regression coverage.
+
+### Flow 29: featured campsites (#209)
+
+Entrant Home uses `FeaturedCampsitesController` to watch published campsites and their calendars. `FeaturedCampsites` excludes unpublished sites and those without a free night left in the current season, then ranks the rest by saved choices, prior reservations and lottery entries, ratings and rating count. With no choices or activity, ratings and rating count provide the initial order. The carousel opens the normal campsite details route. The profile's preferences screen saves only the `campsitePreferences` field; it can also clear or skip the choices. Firestore rules validate the preference map, and deleting the profile deletes the choices with it.

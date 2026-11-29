@@ -37,6 +37,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.MetadataChanges
 import com.lambda.campsite.model.Profile
+import com.lambda.campsite.model.CampsitePreferences
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -148,6 +149,15 @@ class FirestoreProfileRepository(
         check(pendingDeletionId != uid) { "This profile is being deleted." }
         // update refuses missing profiles; rules still enforce owner bans and removal.
         profiles.document(uid).update(ProfileFields.ROLES, FieldValue.arrayUnion("OWNER")).await()
+    }
+
+    /** Saves featured choices without replacing other profile fields. */
+    override suspend fun saveCampsitePreferences(preferences: CampsitePreferences) {
+        require(preferences.isValid()) { "Invalid campsite preferences." }
+        val uid = auth.signedInUserId().first()
+        check(pendingDeletionId != uid) { "This profile is being deleted." }
+        profiles.document(uid).update(ProfileFields.CAMPSITE_PREFERENCES,
+            ProfileFields.preferencesToMap(preferences)).await()
     }
 
     /**
