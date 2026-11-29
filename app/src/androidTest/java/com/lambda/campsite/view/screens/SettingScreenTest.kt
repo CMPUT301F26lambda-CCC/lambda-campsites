@@ -9,8 +9,8 @@
 *   do them.
 *
 * Outstanding issues:
-* - These tests only cover the screens. They don't check that the profile is
-*   really deleted as Only UI is done for Delete Profile
+* - These tests cover the screen callback and states; controller tests cover
+*   the deletion request. Linked-data cleanup is tested with Cloud Functions.
 *
 * AI use: Claude Sonnet 5.5 (Anthropic), used through the Claude chat app,
 * helped with the test cases, the Kotlin syntax and reviewing Kdoc on November 2026.
@@ -19,9 +19,14 @@
 package com.lambda.campsite.view.screens
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -65,6 +70,8 @@ class SettingScreenTest {
         notificationsOn: Boolean = true,
         onNotificationsChange: (Boolean) -> Unit = {},
         onDeleteCalled: () -> Unit = {},
+        isDeleting: Boolean = false,
+        deleteFailed: Boolean = false,
     ) {
         val navController = rememberNavController()
         NavHost(navController = navController, startDestination = "settings") {
@@ -74,6 +81,8 @@ class SettingScreenTest {
                     notificationsOn = notificationsOn,
                     onNotificationsChange = onNotificationsChange,
                     onBack = {},
+                    isDeleting = isDeleting,
+                    deleteFailed = deleteFailed,
                     onDeleteProfile = {
                         onDeleteCalled()
                         navController.navigate("first_launch") {
@@ -138,6 +147,37 @@ class SettingScreenTest {
         composeRule.onNodeWithText(str(R.string.profile_settings)).assertIsDisplayed()
         composeRule.onNodeWithTag("get_started_button").assertDoesNotExist()
         assertFalse(deleteCalled)
+    }
+
+    @Test
+    fun deletionInProgressKeepsConfirmationOpenAndDisablesCancel() {
+        composeRule.setContent {
+            var isDeleting by remember { mutableStateOf(false) }
+            SettingScreen(
+                name = "Test",
+                notificationsOn = true,
+                onNotificationsChange = {},
+                onBack = {},
+                onDeleteProfile = { isDeleting = true },
+                isDeleting = isDeleting,
+            )
+        }
+
+        composeRule.onNodeWithText(str(R.string.settings_delete_profile)).performClick()
+        composeRule.onNodeWithText(str(R.string.delete)).performClick()
+
+        composeRule.onNodeWithText(str(R.string.delete_dialog_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.cancel)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun failedDeletionShowsErrorAndKeepsConfirmationOpen() {
+        composeRule.setContent { SettingsFlowHost(deleteFailed = true) }
+
+        composeRule.onNodeWithText(str(R.string.settings_delete_profile)).performClick()
+
+        composeRule.onNodeWithText(str(R.string.delete_profile_failed)).assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.delete)).assertIsDisplayed()
     }
 
     @Test

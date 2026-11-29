@@ -1,5 +1,8 @@
 # Lambda Campsite architecture
 
+> Flow 21 (#201, #56): GPT-6 (OpenAI), through Codex, assisted Lalith Valluru
+> with the reservation-confirmation trigger description below.
+
 Sashreek and Sreeman · original architecture updated November 1, 2026
 
 Flow 11 update: Sreeman Reddy · last updated 2026-11-03.
@@ -59,6 +62,12 @@ Issue #151 waiting-list follow-up: Sreeman Reddy · last updated 2026-11-03.
 > document multi-owner lotteries: the ownerIds field, legacy fallback, query
 > merge, rules and UI changes, and the campsite ownerName copy. Human review
 > is pending.
+>
+> Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+> Addanki note the admins' message log query and its index (#50), on
+> November 28, 2026. Sashreek Addanki reviewed it. It also helped Sashreek
+> Addanki add the admins' reservation read to the rules list (#41), on
+> November 28, 2026.
 
 This page explains how the app is put together. It covers the class diagram and the reasons behind it, the backend on Firebase, and how the Android app splits into Model, View and Controller. Section 6 follows one entrant from tapping "Join" to holding a reservation, so you can see every layer working in one story. Section 7 is the practical part: where files live, what to name things, and how to add something to the frontend or the backend. If a term is new to you, like repository, Flow or transaction, `docs/glossary.md` explains it.
 
@@ -154,7 +163,7 @@ The diagram shows every collection, the fields in each document, and which field
 | `lotteries/{lotteryId}/entries/{uid}` | LotteryEntry | The document ID is the entrant, so nobody can join twice. Each entry also stores `entrantId`, a copy of that ID, so one collection group query finds every waiting list a person is on. |
 | `reservations/{reservationId}` | Reservation | Top level, so we can query by guest, by campsite or by status. |
 | `conversations/{reservationId}` | Conversation | The document ID is the reservation, which allows only one conversation per reservation. |
-| `conversations/{reservationId}/messages/{messageId}` | Message | Messages load in pages, newest first. |
+| `conversations/{reservationId}/messages/{messageId}` | Message | Messages load in pages, newest first. The admins' message log reads every conversation's messages with one collection group query on `sentAt`. |
 | `notifications/{notificationId}` | Notification | Every type goes in one collection, which the admin log reads. |
 | `images/{imageId}` | Image | The photo file itself is in Storage at `images/{imageId}.jpg`. The document holds only `ownerId`, so the admin's image browser (03.06.01) works out which campsite or profile an image belongs to by looking the ID up against the campsites' and profiles' `imageId`s. |
 | `config/policy` | AppPolicy | The policy text and its version number. |
@@ -171,6 +180,8 @@ A few conventions keep the data consistent:
 | Function | Runs when | What it does |
 |---|---|---|
 | `drawLotteries` | Every 5 minutes, on a schedule | Finds open lotteries whose registration has closed. For each one, a transaction picks the winners at random, marks everyone else NOT_SELECTED, sets the lottery to DRAWN and writes the WIN and LOSE notifications. The transaction checks the status first, so a lottery is never drawn twice. |
+| `notify_confirmed_reservation` | A reservation document is created | For a confirmed booking, creates one `RESERVATION_CONFIRMED` inbox receipt containing the campsite, ISO stay dates, short number and full reservation ID (#201, #56). Uses the booking event snapshot and a deterministic notification ID; the shared notice writer retries transient errors. Existing `sendPush` respects the guest's push preference. |
+| `recover_reservation_confirmations` | Every five minutes | Recovers missing confirmation receipts only for reservations whose server `createdAt` is at or after the fixed `confirmationRecovery/config.startedAt` rollout boundary, including eligible bookings cancelled or rejected after their original trigger failed. Run `python functions/enable_confirmation_recovery.py --project PROJECT_ID` before deploying either confirmation function; it sets server time once and preserves it on reruns. Missing configuration fails closed instead of backfilling historical bookings. Processes at most 200 reservations per run using a server-only cursor in `confirmationRecovery/state`, and cycles back to the start after reaching the end. Failed pages retain their previous cursor; existing notices and their read flags are preserved. |
 | `sendPush` | A notification or message document is created | Reads the recipient's `pushToken` and `notificationsOn`. If notifications are on, it sends the push through FCM. The in-app copy exists either way, which is what 01.10.01 needs. |
 | `owner_waiting_list_contacts` | Authenticated callable request | Checks active owner, lottery ownership and current entry membership on every call; returns only name/email/phone projections for requested registrations (US 02.09.01). It uses the standard deployed Firestore client; emulator tests configure the emulator separately. |
 | `updateRatingStats` | A rating is written, changed or deleted | Recomputes `ratingCount` and `ratingSum` on the campsite from its ratings subcollection, in a transaction. A rating an admin removes (03.09.01) stops counting toward the average, and a repeated trigger finds the totals already right and writes nothing. |
@@ -205,8 +216,8 @@ The app checks every rule before it calls Firestore, so users get a quick error 
 - Only a campsite's owner can edit the campsite or set its season. An entrant can change the availability calendar only in the same write that creates their own reservation.
 - Only an owner can run a lottery, and only for campsites whose owners are all listed in the lottery's owner list; every listed owner is the lottery's creator or owns one of those campsites. Every listed owner can edit it until it's drawn. Only Cloud Functions change its status.
 - Entrants can add or remove only their own entry, only while registration is open, and only in the same write that changes `entryCount` by one. The lottery's creator, or a listed owner whose campsite it covers, can read its waiting list.
-- Only admins can delete campsites and photos, ban or remove other people's profiles, take roles away, or read every profile, campsite and notification. An admin can't add a role, so nobody becomes an admin in the app. Users can delete their own profile.
-- Only the conversation's owner and entrant can read its messages, plus admins.
+- Only admins can delete campsites and photos, ban or remove other people's profiles, take roles away, or read every profile, campsite, reservation and notification. An admin can't add a role, so nobody becomes an admin in the app. Users can delete their own profile.
+- Only the conversation's owner and entrant can read its messages, plus admins. Admins can also read every conversation's messages in one collection group query, for the message log (03.12.01).
 - A removed profile can't write anything.
 
 ### Staying inside the free quotas
@@ -410,7 +421,7 @@ lambda-campsites/
 │   ├── main.py                          drawLotteries, sendPush, updateRatingStats, cleanUpCampsite, cleanUpProfile
 │   └── requirements.txt
 ├── firestore.rules                      Firestore security rules
-├── firestore.indexes.json               indexes for queries that filter on more than one field
+├── firestore.indexes.json               indexes for queries that filter on more than one field, and for collection group queries
 ├── storage.rules                        Storage security rules
 ├── firebase.json                        settings for the Firebase CLI
 └── docs/                                CONTRIBUTING and the architecture, testing, documentation and accessibility guides
@@ -488,7 +499,7 @@ Example: how `notifications` was set up.
 1. Choose the path and what the document ID should be. Use a meaningful ID when it enforces a rule. Ratings use the rater's `{uid}`, so each person can only have one rating per campsite.
 2. Add the domain class, a repository interface, its Firestore version and a fake for tests. Create the Firestore version in `AppContainer`.
 3. Add rules for the new path. Firestore denies everything by default, so allow exactly who can read and who can write.
-4. If a query filters or sorts on more than one field, add its index to `firestore.indexes.json`.
+4. If a query filters or sorts on more than one field, add its index to `firestore.indexes.json`. A collection group query needs a field override there for each field it filters or sorts on, like `entries.entrantId` and `messages.sentAt`.
 5. If the new documents belong to a campsite or a profile, make `cleanUpCampsite` or `cleanUpProfile` delete them too. Firestore won't.
 6. Add the collection to the Firestore layout diagram and the table in section 4.
 

@@ -1,0 +1,10 @@
+<!-- Purpose: Registers the test-only CSV document destination for Flow 21.
+     Outstanding issues: None known.
+     AI use: GPT-6 (OpenAI), through Codex, assisted Lalith Valluru with this fixture. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Test-only document provider; never packaged into the production app. -->
+        <provider android:name="com.lambda.campsite.view.screens.Flow21ReceiptProvider"
+            android:authorities="com.lambda.campsite.test.flow21receipt" android:exported="true" />
+    </application>
+</manifest>

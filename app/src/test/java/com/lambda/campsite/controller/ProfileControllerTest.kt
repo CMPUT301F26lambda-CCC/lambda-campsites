@@ -53,6 +53,16 @@ class ProfileControllerTest {
     }
 
     @Test
+    fun `startup finishes a pending deletion before loading a profile`() {
+        val repository = FakeProfileRepository(entrant).apply { pendingDeletion = true }
+
+        val controller = ProfileController(repository)
+
+        assertEquals(1, repository.resumeCalls)
+        assertEquals("new-user", controller.state.value.profile?.deviceId)
+    }
+
+    @Test
     fun `switching to a role the profile holds changes the active role`() {
         val controller = ProfileController(FakeProfileRepository(owner))
 
@@ -149,6 +159,43 @@ class ProfileControllerTest {
     }
 
     @Test
+    fun `the current push token is saved again for the new profile after deletion`() {
+        val repository = FakeProfileRepository(entrant.copy(pushToken = "token-1"))
+        val controller = ProfileController(repository)
+        controller.onPushTokenAvailable("token-1", entrant.deviceId)
+
+        controller.onDeleteProfile()
+        controller.onPushTokenAvailable("token-1", "new-user")
+
+        assertEquals("new-user", controller.state.value.profile?.deviceId)
+        assertEquals(listOf("token-1"), repository.savedPushTokens)
+        assertEquals("token-1", controller.state.value.profile?.pushToken)
+    }
+
+    @Test
+    fun `a delayed token result for the deleted UID does not update the new profile`() {
+        val repository = FakeProfileRepository(entrant)
+        val controller = ProfileController(repository)
+        controller.onDeleteProfile()
+
+        controller.onPushTokenAvailable("old-token", entrant.deviceId)
+
+        assertTrue(repository.savedPushTokens.isEmpty())
+    }
+
+    @Test
+    fun `onboarding keeps the token if its separate update has not completed`() {
+        val repository = FakeProfileRepository(entrant).apply { failPushTokenSaves = true }
+        val controller = ProfileController(repository)
+        controller.onPushTokenAvailable("token-1", entrant.deviceId)
+        repository.failPushTokenSaves = false
+
+        controller.onFinishFirstLaunch("Alex Smith")
+
+        assertEquals("token-1", repository.saved.last().pushToken)
+    }
+
+    @Test
     fun `a failed push token save shows no error`() {
         val repository = FakeProfileRepository(entrant).apply { failSaves = true }
         val controller = ProfileController(repository)
@@ -192,5 +239,44 @@ class ProfileControllerTest {
             ProfileError.SAVE_FAILED,
             controller.state.value.error
         )
+    }
+
+    @Test
+    fun `deleting a profile starts a new user profile`() {
+        val repository = FakeProfileRepository(entrant)
+        val controller = ProfileController(repository)
+
+        controller.onDeleteProfile()
+
+        assertEquals(1, repository.deleteCalls)
+        assertEquals("new-user", controller.state.value.profile?.deviceId)
+        assertNull(controller.state.value.profile?.policyVersionAgreed)
+        assertNull(controller.state.value.error)
+        assertTrue(!controller.state.value.isDeleting)
+    }
+
+    @Test
+    fun `a failed deletion keeps the current profile and shows an error`() {
+        val repository = FakeProfileRepository(entrant).apply { failDeletes = true }
+        val controller = ProfileController(repository)
+
+        controller.onDeleteProfile()
+
+        assertEquals(1, repository.deleteCalls)
+        assertEquals(entrant, controller.state.value.profile)
+        assertEquals(ProfileError.DELETE_FAILED, controller.state.value.error)
+        assertTrue(!controller.state.value.isDeleting)
+    }
+
+    @Test
+    fun `a new sign-in failure after deletion clears the old profile`() {
+        val repository = FakeProfileRepository(entrant).apply { failNewSignIn = true }
+        val controller = ProfileController(repository)
+
+        controller.onDeleteProfile()
+
+        assertEquals(1, repository.deleteCalls)
+        assertNull(controller.state.value.profile)
+        assertEquals(ProfileError.LOAD_FAILED, controller.state.value.error)
     }
 }

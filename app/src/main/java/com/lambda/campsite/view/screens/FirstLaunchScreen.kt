@@ -28,6 +28,11 @@ Outstanding Issue-None
  * profile-saving functionality. It also helped draft and revise the KDoc
  * documentation for this file in November 2026. Harmanjoth Kaur reviewed,
  * edited and tested the changes.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki mark the titles as headings, name the policy checkbox, widen the
+ * policy sheet's drag handle touch target and announce a failed save (#74,
+ * #81, #82), on November 28, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -68,6 +73,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import com.lambda.campsite.view.components.SheetDragHandle
 
 /**
  * Displays the first-launch screen for the Lambda Campsite application.
@@ -126,7 +137,8 @@ fun FirstLaunchScreen(onGetStarted: (String) -> Unit,
                 Text(
                     text = stringResource(R.string.app_name),
                     style = MaterialTheme.typography.headlineLarge,
-                    color = Color.White
+                    color = Color.White,
+                    modifier = Modifier.semantics { heading() }
                 )
             }
 
@@ -162,7 +174,8 @@ fun FirstLaunchScreen(onGetStarted: (String) -> Unit,
             ) {
                 Text(
                     text = stringResource(R.string.get_started_heading),
-                    style = MaterialTheme.typography.titleLarge
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.semantics { heading() }
                 )
             }
             Row(
@@ -187,11 +200,15 @@ fun FirstLaunchScreen(onGetStarted: (String) -> Unit,
                 modifier = Modifier.padding(15.dp),
                 verticalAlignment = Alignment.CenterVertically
             ){
+                // TalkBack names the checkbox, which sits apart from its text.
+                val agreeLabel = stringResource(R.string.policy_agreement).trim() + " " +
+                    stringResource(R.string.policy_link).trim()
                 Checkbox(
                     checked = hasAgreed,
                     onCheckedChange = { checked ->
                         hasAgreed = checked
                     },modifier = Modifier.testTag("policy_checkbox")
+                        .semantics { contentDescription = agreeLabel }
                 )
                 Text(
                     text = stringResource(R.string.policy_agreement)
@@ -231,6 +248,7 @@ fun FirstLaunchScreen(onGetStarted: (String) -> Unit,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 8.dp)
+                            .semantics { liveRegion = LiveRegionMode.Polite }
                     )
                 }
             }
@@ -243,11 +261,7 @@ fun FirstLaunchScreen(onGetStarted: (String) -> Unit,
                     showPolicySheet = false
                 },
                 containerColor =  Mint,
-                dragHandle = {
-                    BottomSheetDefaults.DragHandle(
-                        color = DeepGreen
-                    )
-                }
+                dragHandle = { SheetDragHandle(color = DeepGreen) }
             ) {
                 AppPolicySheet(
                     name = name,

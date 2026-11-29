@@ -14,6 +14,10 @@
 // assisted with read-only draw metadata/results integration; human review pending.
 // Issue #151: GPT-6 (OpenAI), through Codex, assisted me with the read-only
 // Figma contact sheet alignment and labeled contact-copy actions.
+//
+// Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+// Addanki widen the sheet's drag handle touch target (#74), on November 28,
+// 2026. Sashreek Addanki reviewed it.
 package com.lambda.campsite.view.screens
 
 import android.content.ClipData
@@ -55,6 +59,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+import com.lambda.campsite.view.components.SheetDragHandle
 
 /**
  * Live owner waiting list (US 02.09.01). The host supplies the shared bottom navigation.
@@ -181,6 +186,7 @@ fun OwnerWaitingListContent(
     state.selectedEntrant?.let { entry ->
         val contact = state.contacts[entry.entrantId]
         ModalBottomSheet(onDismissRequest = onDismissEntrant, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            dragHandle = { SheetDragHandle() },
             contentColor = MaterialTheme.colorScheme.onSurface,
             scrimColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f),
             properties = ModalBottomSheetProperties(isAppearanceLightStatusBars = false,

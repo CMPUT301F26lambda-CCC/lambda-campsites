@@ -1,11 +1,10 @@
 /*
  * Purpose: tests FirestoreProfileRepository against the Firestore emulator
- * (US 01.09.01, 01.10.01): creating, saving and reading back a profile,
- * and saving the push token on its own.
+ * (US 01.09.01, 01.10.01, 03.05.01): creating, saving and reading back a
+ * profile, saving the push token on its own, and an admin listing every
+ * profile.
  *
- * Outstanding issues:
- * - Nothing tests the offline behaviour, because the tests can't cut the
- *   emulator off partway through.
+ * Outstanding issues: None known for profile-deletion recovery.
  *
  * AI use: Claude Opus 5.5 (Anthropic), used through Claude Code, helped write
  * these tests in October 2026. It helped with the test cases, the coroutines
@@ -16,10 +15,15 @@
  * Sashreek Addanki add the push token tests, on November 1, 2026, and change
  * the one for a token saved before the profile exists, on November 2, 2026.
  * Sashreek Addanki reviewed them.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
+ * Sashreek Addanki add the allProfiles tests, on November 28, 2026. Sashreek
+ * Addanki reviewed them.
  */
 package com.lambda.campsite.model.repository
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -30,12 +34,20 @@ import com.lambda.campsite.model.Role
 import com.lambda.campsite.testutil.FirestoreEmulator
 import com.lambda.campsite.testutil.firestoreErrorFrom
 import com.lambda.campsite.testutil.signInAsNewUser
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -51,12 +63,15 @@ import org.junit.runner.RunWith
 class FirestoreProfileRepositoryTest {
 
     private val firestore = Firebase.firestore
-    private val repository = FirestoreProfileRepository(Firebase.auth, firestore)
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val repository = FirestoreProfileRepository(Firebase.auth, firestore, context)
     private lateinit var uid: String
 
     @Before
     fun setUp() {
         FirestoreEmulator.clear()
+        context.getSharedPreferences("profile_deletion", android.content.Context.MODE_PRIVATE)
+            .edit().clear().commit()
         uid = runBlocking { signInAsNewUser() }
     }
 
@@ -120,6 +135,82 @@ class FirestoreProfileRepositoryTest {
         // Firestore gets as far as NOT_FOUND. Either way nothing is created.
         assertNotNull(error)
         assertEquals(Profile(deviceId = uid, name = "", email = ""), firstProfile { true })
+    }
+
+    @Test
+    fun deletingProfileStartsNewUserWithoutRecreatingOldDocument() {
+        val oldUid = uid
+        firstProfile { true }
+
+        runBlocking { withTimeout(TIMEOUT_MS) { repository.deleteCurrentProfile() } }
+        val newProfile = firstProfile { it.deviceId != oldUid }
+
+        assertNotEquals(oldUid, newProfile.deviceId)
+        assertEquals("", newProfile.name)
+        assertEquals(null, newProfile.policyVersionAgreed)
+        assertFalse(FirestoreEmulator.existsIgnoringRules("profiles/$oldUid"))
+    }
+
+    @Test
+    fun interruptedOfflineDeletionResumesWithoutRecreatingTheOldProfile() {
+        val oldUid = uid
+        firstProfile { true }
+        val preferences = context.getSharedPreferences("profile_deletion", android.content.Context.MODE_PRIVATE)
+
+        runBlocking {
+            firestore.disableNetwork().await()
+            try {
+                // Simulate a process ending while Firestore has queued the delete.
+                val interrupted = launch(Dispatchers.Default) { repository.deleteCurrentProfile() }
+                withTimeout(TIMEOUT_MS) {
+                    while (preferences.getString("pending_uid", null) != oldUid) delay(10)
+                }
+                interrupted.cancelAndJoin()
+
+                val reopened = FirestoreProfileRepository(Firebase.auth, firestore, context)
+                val firstVisibleProfile = async(Dispatchers.Default) { reopened.currentProfile().first() }
+                val recovery = async(Dispatchers.Default) { reopened.resumePendingDeletion() }
+                firestore.enableNetwork().await()
+                withTimeout(TIMEOUT_MS) { recovery.await() }
+                val newProfile = withTimeout(TIMEOUT_MS) { firstVisibleProfile.await() }
+
+                assertNotEquals(oldUid, newProfile.deviceId)
+                assertNull(preferences.getString("pending_uid", null))
+            } finally {
+                firestore.enableNetwork().await()
+            }
+        }
+        assertFalse(FirestoreEmulator.existsIgnoringRules("profiles/$oldUid"))
+    }
+
+    @Test
+    fun anAdminGetsEveryProfileSortedByName() {
+        FirestoreEmulator.setIgnoringRules("profiles/$uid", ProfileFields.toMap(
+            Profile(deviceId = uid, name = "Ada Admin", email = "", roles = setOf(Role.ENTRANT, Role.ADMIN))))
+        FirestoreEmulator.setIgnoringRules("profiles/zed",
+            ProfileFields.toMap(Profile(deviceId = "zed", name = "Zed Owner", email = "")))
+        FirestoreEmulator.setIgnoringRules("profiles/bea",
+            ProfileFields.toMap(Profile(deviceId = "bea", name = "bea entrant", email = "")))
+        val expected = listOf("Ada Admin", "bea entrant", "Zed Owner")
+
+        // The phone's cache can still hold profiles from earlier tests, so
+        // wait for the server's list.
+        val all = runBlocking {
+            withTimeout(TIMEOUT_MS) { repository.allProfiles().first { list -> list.map { it.name } == expected } }
+        }
+
+        assertEquals(listOf(uid, "bea", "zed"), all.map { it.deviceId })
+    }
+
+    @Test
+    fun anEntrantCantListEveryProfile() {
+        firstProfile { true }
+
+        // Collect until the flow ends, since the phone's cache can send a
+        // list first and the server's refusal after it.
+        val error = firestoreErrorFrom { repository.allProfiles().collect { } }
+
+        assertEquals(FirebaseFirestoreException.Code.PERMISSION_DENIED, error?.code)
     }
 
     /** The first profile from [FirestoreProfileRepository.currentProfile] that matches [predicate]. */

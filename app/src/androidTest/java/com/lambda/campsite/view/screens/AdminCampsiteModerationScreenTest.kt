@@ -157,4 +157,61 @@ class AdminCampsiteModerationScreenTest {
             .assertIsDisplayed()
         compose.onNodeWithText("Rude note left at the site.").assertDoesNotExist()
     }
+
+    @Test fun removeCampsiteButtonOpensTheConfirmDialog() {
+        var clicked = false
+        compose.setContent { LambdaCampsiteTheme {
+            AdminCampsiteModerationContent(state(),
+                onRetry = {}, onRemoveRequested = {}, onRemovalConfirmed = {},
+                onRemovalDismissed = {}, onRemovalRetry = {}, onBack = {},
+                onRemoveCampsiteClicked = { clicked = true })
+        } }
+
+        compose.onNodeWithText(text(R.string.admin_remove_campsite_button)).performClick()
+        compose.runOnIdle { assertEquals(true, clicked) }
+    }
+
+    @Test fun confirmDialogWarnsWhenThereIsAnActiveLotteryOrReservation() {
+        compose.setContent { LambdaCampsiteTheme {
+            AdminCampsiteModerationContent(state().copy(
+                confirmingCampsiteRemoval = true, hasActiveLottery = true),
+                onRetry = {}, onRemoveRequested = {}, onRemovalConfirmed = {},
+                onRemovalDismissed = {}, onRemovalRetry = {}, onBack = {})
+        } }
+
+        compose.onNodeWithText(text(R.string.admin_remove_warning_active)).assertIsDisplayed()
+    }
+
+    @Test fun confirmDialogHasNoWarningWithoutAnActiveLotteryOrReservation() {
+        compose.setContent { LambdaCampsiteTheme {
+            AdminCampsiteModerationContent(state().copy(confirmingCampsiteRemoval = true),
+                onRetry = {}, onRemoveRequested = {}, onRemovalConfirmed = {},
+                onRemovalDismissed = {}, onRemovalRetry = {}, onBack = {})
+        } }
+
+        compose.onNodeWithText(text(R.string.admin_remove_warning_active)).assertDoesNotExist()
+    }
+
+    @Test fun confirmingCampsiteRemovalInvokesTheCallback() {
+        var confirmed = false
+        compose.setContent { LambdaCampsiteTheme {
+            AdminCampsiteModerationContent(state().copy(confirmingCampsiteRemoval = true),
+                onRetry = {}, onRemoveRequested = {}, onRemovalConfirmed = {},
+                onRemovalDismissed = {}, onRemovalRetry = {}, onBack = {},
+                onRemoveCampsiteConfirmed = { confirmed = true })
+        } }
+
+        compose.onNodeWithText(text(R.string.admin_moderation_confirm_remove)).performClick()
+        compose.runOnIdle { assertEquals(true, confirmed) }
+    }
+
+    @Test fun aFailedCampsiteRemovalShowsAnError() {
+        compose.setContent { LambdaCampsiteTheme {
+            AdminCampsiteModerationContent(state().copy(campsiteRemovalFailed = true),
+                onRetry = {}, onRemoveRequested = {}, onRemovalConfirmed = {},
+                onRemovalDismissed = {}, onRemovalRetry = {}, onBack = {})
+        } }
+
+        compose.onNodeWithText(text(R.string.admin_remove_failed)).assertIsDisplayed()
+    }
 }

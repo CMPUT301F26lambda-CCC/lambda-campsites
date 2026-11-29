@@ -52,6 +52,11 @@ since each role has a different navigation bar and set of screens.
 
 // Follow-up #176: Lalith Valluru, 2026-11-04. OpenAI GPT-6 (OpenAI), through Codex,
 // assisted with Admin option visibility and role-row dividers; human review pending.
+//
+// Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+// Addanki make the role switch say which role is selected and move the Back
+// label into strings.xml (#74, #78), on November 28, 2026. Sashreek Addanki
+// reviewed it.
 package com.lambda.campsite.view.screens
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.foundation.layout.Arrangement
@@ -105,6 +110,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.lambda.campsite.view.theme.SelectedMint
 import com.lambda.campsite.view.components.ProfileAvatar
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role as SemanticsRole
 /**
  * Displays the user's profile information, including their name, email,
  * phone number and assigned roles (US 03.11.01). Allows users to select
@@ -183,7 +191,7 @@ fun ProfileScreen(controller: ProfileController,
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = stringResource(R.string.action_back),
                             tint = Mint,
                         )
                     }
@@ -262,6 +270,7 @@ fun ProfileScreen(controller: ProfileController,
                             .fillMaxSize()
                             .padding(1.dp)
                             .clip(RoundedCornerShape(50))
+                            .selectableGroup()
                     ) {
                         val roles = Role.entries.filter { it != Role.ADMIN || profile.hasRole(Role.ADMIN) }
                         roles.forEachIndexed { index, role ->
@@ -271,7 +280,9 @@ fun ProfileScreen(controller: ProfileController,
                                     .weight(1f)
                                     .fillMaxHeight()
                                     .background(if (isSelected) SelectedMint else Color.Transparent)
-                                    .clickable {
+                                    // TalkBack says which role is selected, not only the
+                                    // colour and tick (US 04.05.01).
+                                    .selectable(selected = isSelected, role = SemanticsRole.Tab) {
                                         when {
                                             profile.hasRole(role) -> controller.onSwitchRole(role)
                                             // Owner is the only role the app can grant:
@@ -288,7 +299,7 @@ fun ProfileScreen(controller: ProfileController,
                                     if (isSelected) {
                                         Icon(
                                             imageVector = Icons.Default.Check,
-                                            contentDescription = "Selected role",
+                                            contentDescription = null,
                                             tint = DeepGreen.copy(alpha = 0.85f),
                                             modifier = Modifier.size(17.dp)
                                         )
@@ -408,6 +419,7 @@ private fun errorMessage(error: ProfileError): String = stringResource(
         ProfileError.OWNER_BANNED -> R.string.error_owner_banned
         ProfileError.SAVE_FAILED -> R.string.error_save_failed
         ProfileError.LOAD_FAILED -> R.string.error_load_failed
+        ProfileError.DELETE_FAILED -> R.string.delete_profile_failed
     },
 )
 /**

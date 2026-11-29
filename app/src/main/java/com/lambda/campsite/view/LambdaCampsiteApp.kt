@@ -726,13 +726,9 @@ fun LambdaCampsiteApp(
                         onNotificationsChange = profileController::onSetNotificationsOn,
                         onBack = { navController.popBackStack() },
                         saveFailed = state.error == ProfileError.SAVE_FAILED,
-                        onDeleteProfile = {
-                            // TODO (backend): call profileController.onDeleteProfile() here
-                            // to delete the profile before navigating.
-                            navController.navigate(FIRST_LAUNCH_ROUTE) {
-                                popUpTo(navController.graph.findStartDestination().id) { inclusive = true }
-                            }
-                        },
+                        onDeleteProfile = profileController::onDeleteProfile,
+                        isDeleting = state.isDeleting,
+                        deleteFailed = state.error == ProfileError.DELETE_FAILED,
                     )
                 }
 

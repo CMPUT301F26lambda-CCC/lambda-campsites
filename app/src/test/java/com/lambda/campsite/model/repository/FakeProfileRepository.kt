@@ -14,6 +14,10 @@
  * Sashreek Addanki add savePushToken, on November 1, 2026. Sashreek Addanki
  * reviewed it.
  *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
+ * Sashreek Addanki add allProfiles and otherProfiles, on November 28, 2026.
+ * Sashreek Addanki reviewed it.
+ *
  * Flow 24 (#44): GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav Sethi
  * add the profile directory behind allProfiles() and profile(); human review
  * is pending.
@@ -24,6 +28,7 @@ import com.lambda.campsite.model.Profile
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -49,14 +54,37 @@ class FakeProfileRepository(initial: Profile) : ProfileRepository {
     /** Every token passed to [savePushToken], in order. */
     val savedPushTokens = mutableListOf<String>()
 
+    /** Number of profile deletions requested by the controller. */
+    var deleteCalls = 0
+        private set
+
+    /** Simulates a deletion that must finish when the app opens again. */
+    var pendingDeletion = false
+
+    /** Number of startup recovery checks made by the controller. */
+    var resumeCalls = 0
+        private set
+
+    /** When true, deletion fails without changing the stored profile. */
+    var failDeletes = false
+
+    /** When true, deletion works but starting the next anonymous user fails. */
+    var failNewSignIn = false
+
     /** When `true`, [save] and [savePushToken] throw as if the phone were offline. */
     var failSaves = false
 
-    /** When `true`, [currentProfile] fails as if Firestore refused to send the profile. */
+    /** When true, only saving the push token fails. */
+    var failPushTokenSaves = false
+
+    /** When `true`, [currentProfile] and [allProfiles] fail as if Firestore refused to send them. */
     var failLoads = false
 
     /** When `true`, [allProfiles] and [profile] fail as if Firestore refused the read. */
     var failDirectoryLoads = false
+
+    /** Everyone else's profiles, which [allProfiles] lists along with this device's. */
+    val otherProfiles = MutableStateFlow<List<Profile>>(emptyList())
 
     override fun currentProfile(): Flow<Profile> = flow {
         if (failLoads) throw IOException("Can't load")
@@ -64,8 +92,16 @@ class FakeProfileRepository(initial: Profile) : ProfileRepository {
     }
 
     override fun allProfiles(): Flow<List<Profile>> = flow {
-        if (failDirectoryLoads) throw IOException("Can't load the profiles")
-        emitAll(directory)
+        if (failLoads || failDirectoryLoads) throw IOException("Can't load")
+        // The directory is what the Flow 24 tests change; otherProfiles is what
+        // the admin log tests change. Merge them so both work, with this
+        // device's current profile winning over any older copy.
+        emitAll(combine(directory, otherProfiles, stored) { mine, others, current ->
+            (others + mine + current)
+                .associateBy { it.deviceId }
+                .values
+                .sortedBy { it.name.lowercase() }
+        })
     }
 
     override fun profile(deviceId: String): Flow<Profile?> =
@@ -78,9 +114,24 @@ class FakeProfileRepository(initial: Profile) : ProfileRepository {
     }
 
     override suspend fun savePushToken(token: String) {
-        if (failSaves) throw IOException("Offline")
+        if (failSaves || failPushTokenSaves) throw IOException("Offline")
         savedPushTokens += token
         stored.value = stored.value.copy(pushToken = token)
+    }
+
+    override suspend fun resumePendingDeletion() {
+        resumeCalls++
+        if (pendingDeletion) {
+            pendingDeletion = false
+            stored.value = Profile(deviceId = "new-user", name = "", email = "")
+        }
+    }
+
+    override suspend fun deleteCurrentProfile() {
+        deleteCalls++
+        if (failDeletes) throw IOException("Offline")
+        if (failNewSignIn) throw ProfileSignInException(IOException("Sign-in failed"))
+        stored.value = Profile(deviceId = "new-user", name = "", email = "")
     }
 
     /** Changes the stored profile without a save, like an admin editing it elsewhere. */

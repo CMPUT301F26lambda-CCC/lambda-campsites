@@ -1,13 +1,22 @@
 /*
  * Purpose: The admin's view of one campsite's full details, ratings and
- * reviews, with a remove action for each rating and review
- * (US 03.04.01, 03.09.01, 03.10.01).
- * Outstanding issues: Removing the campsite itself comes with Flow 25 (#41).
+ * reviews, with a remove action for each (US 03.04.01, 03.09.01, 03.10.01),
+ * and a Remove action for the campsite itself (US 03.01.01, Flow 25, #41),
+ * which warns but doesn't block on an active lottery or reservation.
+ * Outstanding issues: None known.
  * AI use: GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav Sethi write
  * this Flow 27 moderation screen, its confirmation dialog and its TalkBack
  * labels; human review is pending. The same assistant helped add the full
  * campsite details section for Flow 24 (US 03.04.01); human review is
  * pending.
+ *
+ * The campsite removal action was added by Aarush Bhat with the assistance
+ * of Claude Sonnet 5 (Anthropic), through Claude Code, in November 2026.
+ * Aarush Bhat reviewed and committed it.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki disable Remove campsite while the removal runs (#41), on November
+ * 28, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -27,6 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -39,6 +49,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -93,7 +104,13 @@ fun AdminCampsiteModerationScreen(
         onRemovalConfirmed = controller::onRemovalConfirmed,
         onRemovalDismissed = controller::onRemovalDismissed,
         onRemovalRetry = controller::onRemovalRetry,
-        onBack = onBack)
+        onBack = onBack,
+        onRemoveCampsiteClicked = controller::onRemoveCampsiteClicked,
+        onRemoveCampsiteConfirmed = controller::onRemoveCampsiteConfirmed,
+        onRemoveCampsiteDismissed = controller::onRemoveCampsiteDismissed)
+    if (state.campsiteRemoved) {
+        LaunchedEffect(Unit) { onBack() }
+    }
 }
 
 /** The stateless moderation content, so UI tests can render it without Firestore. */
@@ -107,6 +124,9 @@ fun AdminCampsiteModerationContent(
     onRemovalDismissed: () -> Unit,
     onRemovalRetry: () -> Unit,
     onBack: () -> Unit,
+    onRemoveCampsiteClicked: () -> Unit = {},
+    onRemoveCampsiteConfirmed: () -> Unit = {},
+    onRemoveCampsiteDismissed: () -> Unit = {},
 ) {
     StatusBarIconStyle(darkIcons = false)
     Scaffold(containerColor = ForestGreen, topBar = {
@@ -139,11 +159,20 @@ fun AdminCampsiteModerationContent(
                     stringResource(R.string.admin_moderation_no_such_campsite),
                     Modifier.padding(24.dp).semantics { liveRegion = LiveRegionMode.Polite },
                     style = MaterialTheme.typography.bodyMedium)
-                else -> ModerationLists(state, onRemoveRequested, onRemovalRetry)
+                else -> ModerationLists(state, onRemoveRequested, onRemovalRetry, onRemoveCampsiteClicked)
             }
         }
         val pending = state.pendingRemoval
         if (pending != null) RemovalConfirmation(pending, onRemovalConfirmed, onRemovalDismissed)
+        if (state.confirmingCampsiteRemoval) {
+            RemoveCampsiteConfirmation(
+                campsiteName = state.campsite?.name.orEmpty(),
+                warn = state.hasActiveLottery || state.hasActiveReservation,
+                removing = state.removingCampsite,
+                onConfirmed = onRemoveCampsiteConfirmed,
+                onDismissed = onRemoveCampsiteDismissed,
+            )
+        }
     }
 }
 
@@ -152,6 +181,7 @@ private fun ModerationLists(
     state: AdminCampsiteModerationUiState,
     onRemoveRequested: (ModerationItemId) -> Unit,
     onRemovalRetry: () -> Unit,
+    onRemoveCampsiteClicked: () -> Unit,
 ) {
     val camp = state.campsite ?: return
     LazyColumn(Modifier.fillMaxWidth()) {
@@ -161,6 +191,21 @@ private fun ModerationLists(
         item {
             Column(Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // The name, owner, location and rating live in the details
+                // item above; this item holds the removal actions.
+                Button(
+                    onClick = onRemoveCampsiteClicked,
+                    enabled = !state.removingCampsite,
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                ) {
+                    Text(stringResource(R.string.admin_remove_campsite_button))
+                }
+                if (state.campsiteRemovalFailed) {
+                    Text(stringResource(R.string.admin_remove_failed),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive })
+                }
                 val failure = state.removalFailed
                 if (failure != null) {
                     Text(stringResource(R.string.admin_moderation_removal_failed),
@@ -335,6 +380,42 @@ private fun RemovalConfirmation(
         },
         dismissButton = {
             TextButton(onClick = onRemovalDismissed) {
+                Text(stringResource(R.string.admin_moderation_keep))
+            }
+        })
+}
+
+/**
+ * Asks once more before removing the campsite itself (US 03.01.01). Warns
+ * if [warn] is set, but the confirm button always removes it either way.
+ */
+@Composable
+private fun RemoveCampsiteConfirmation(
+    campsiteName: String,
+    warn: Boolean,
+    removing: Boolean,
+    onConfirmed: () -> Unit,
+    onDismissed: () -> Unit,
+) {
+    AlertDialog(onDismissRequest = { if (!removing) onDismissed() },
+        title = { Text(stringResource(R.string.admin_remove_confirm_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.admin_remove_confirm_body, campsiteName))
+                if (warn) {
+                    Text(stringResource(R.string.admin_remove_warning_active),
+                        color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onConfirmed, enabled = !removing) {
+                if (removing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                else Text(stringResource(R.string.admin_moderation_confirm_remove))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismissed, enabled = !removing) {
                 Text(stringResource(R.string.admin_moderation_keep))
             }
         })

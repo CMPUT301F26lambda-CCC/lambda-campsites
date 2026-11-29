@@ -3,6 +3,10 @@
  * Feature owner: Lalith Valluru. Last updated: 2026-11-03 (#149).
  * Outstanding issues: none known in these controller scenarios.
  * AI use: OpenAI GPT-6 (OpenAI), through Codex, assisted with test cases; human review pending.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki add the photo link tests (#76), on November 28, 2026. Sashreek
+ * Addanki reviewed them.
  */
 package com.lambda.campsite.controller
 
@@ -18,6 +22,8 @@ import kotlinx.coroutines.flow.flow
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
+import com.lambda.campsite.model.repository.FakeImageRepository
+import com.lambda.campsite.model.repository.ImageRepository
 
 /** Tests published details, season updates, inaccessible records and retry (US 01.01.05). */
 class CampsiteControllerTest {
@@ -34,6 +40,22 @@ class CampsiteControllerTest {
         assertEquals("Updated Aspen", control.state.value.campsite?.name)
         repository.changeCalendarElsewhere(site.id, season.copy(bookedNights = setOf(season.seasonStart)))
         assertEquals(setOf(season.seasonStart), control.state.value.availability?.bookedNights)
+    }
+
+    @Test fun `the campsite's photo link loads for the photo`() {
+        val photos = object : ImageRepository by FakeImageRepository() {
+            override suspend fun downloadUrl(imageId: String) = "https://example.com/$imageId.jpg"
+        }
+        val repository = FakeCampsiteRepository(initial = listOf(site.copy(imageId = "photo-1")))
+        val control = CampsiteController(site.id, repository, photos)
+        assertEquals("https://example.com/photo-1.jpg", control.state.value.photoUrl)
+        repository.changeElsewhere(site.copy(imageId = null))
+        assertNull(control.state.value.photoUrl)
+    }
+
+    @Test fun `a campsite without a photo has no photo link`() {
+        val control = CampsiteController(site.id, FakeCampsiteRepository(initial = listOf(site)), FakeImageRepository())
+        assertNull(control.state.value.photoUrl)
     }
 
     @Test fun `missing or unpublished campsite is unavailable`() {

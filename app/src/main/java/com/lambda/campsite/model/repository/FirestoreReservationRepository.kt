@@ -94,6 +94,14 @@ class FirestoreReservationRepository(
                 .map { it.toReservations() }
         }
 
+    override fun reservationsFor(campsiteId: String): Flow<List<Reservation>> =
+        auth.signedInUserId().flatMapLatest {
+            reservations
+                .whereEqualTo(ReservationFields.CAMPSITE_ID, campsiteId)
+                .liveSnapshots()
+                .map { it.toReservations() }
+        }
+
     /**
      * If another winner books one of the same nights while this runs,
      * [retryIfRaced] runs the transaction again on the new calendar, which

@@ -25,6 +25,10 @@
  * Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
  * Sashreek Addanki add the reservation repository, on November 2, 2026.
  * Sashreek Addanki reviewed it.
+ *
+ * The conversation repository was added by Aarush Bhat with the assistance
+ * of Claude Sonnet 5 (Anthropic), through Claude Code, in November 2026.
+ * Aarush Bhat reviewed and committed it.
  */
 // Flow 12 feature owner: Lalith Valluru. OpenAI GPT-6 through Codex assisted
 // with the contact repository binding. Human review pending.
@@ -35,6 +39,7 @@
 // Sethi add the rating repository binding. Human review is pending.
 package com.lambda.campsite
 
+import android.content.Context
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
@@ -47,9 +52,11 @@ import com.google.firebase.storage.storage
 import com.lambda.campsite.model.repository.CampsiteRatingRepository
 import com.lambda.campsite.model.repository.CampsiteRepository
 import com.lambda.campsite.model.repository.CampsiteReviewRepository
+import com.lambda.campsite.model.repository.ConversationRepository
 import com.lambda.campsite.model.repository.FirestoreCampsiteRatingRepository
 import com.lambda.campsite.model.repository.FirestoreCampsiteRepository
 import com.lambda.campsite.model.repository.FirestoreCampsiteReviewRepository
+import com.lambda.campsite.model.repository.FirestoreConversationRepository
 import com.lambda.campsite.model.repository.FirestoreImageRepository
 import com.lambda.campsite.model.repository.FirestoreLotteryRepository
 import com.lambda.campsite.model.repository.FirestoreNotificationRepository
@@ -73,8 +80,10 @@ import com.lambda.campsite.model.repository.WaitingListContactRepository
  * Add each new repository here as a `by lazy` property. A repository can start
  * as an in-memory version with sample data and move to its Firestore version
  * later. That move is a change to this file, and nothing else in the app.
+ *
+ * @param context provides private storage for an interrupted profile deletion.
  */
-class AppContainer {
+class AppContainer(private val context: Context) {
 
     /**
      * Firebase Auth. Each install signs in anonymously, and its user ID is the
@@ -92,7 +101,7 @@ class AppContainer {
     val functions: FirebaseFunctions by lazy { Firebase.functions }
 
     /** This device's profile, stored in Firestore. */
-    val profileRepository: ProfileRepository by lazy { FirestoreProfileRepository(auth, firestore) }
+    val profileRepository: ProfileRepository by lazy { FirestoreProfileRepository(auth, firestore, context) }
 
     /** Every campsite, stored in Firestore. */
     val campsiteRepository: CampsiteRepository by lazy { FirestoreCampsiteRepository(auth, firestore) }
@@ -126,4 +135,7 @@ class AppContainer {
 
     /** Campsite photos, stored in Storage and Firestore. */
     val imageRepository: ImageRepository by lazy { FirestoreImageRepository(auth, firestore, storage) }
+
+    /** Owner-and-guest chat about a reservation, stored in Firestore. */
+    val conversationRepository: ConversationRepository by lazy { FirestoreConversationRepository(auth, firestore) }
 }

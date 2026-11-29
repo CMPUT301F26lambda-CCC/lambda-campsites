@@ -5,12 +5,10 @@
  *
  * Outstanding issues:
  * - On a first launch, creating the profile replaces the whole document. If
- *   the push token is saved in the same moment, the create can wipe it.
- *   ProfileController.onPushTokenAvailable saves it again on every app
- *   start, which puts it back.
- * - Deleting a profile (US 01.08.01) has to sign the user out too, or
- *   currentProfile creates a new empty profile straight away. That story
- *   isn't built yet.
+ *   it wipes an in-flight push token update, MainActivity requests the
+ *   current token again when the loaded profile has no token.
+ * - The linked-data cleanup runs in a Cloud Function after deletion, so it
+ *   may finish after the app has shown the new-user screen.
  *
  * AI use: Claude Opus 5.5 (Anthropic), used through Claude Code, helped write
  * this file in October 2026. It helped with the Kotlin code, the Flow and
@@ -26,20 +24,26 @@
  * profile holding only the token, on November 2, 2026. Sashreek Addanki
  * reviewed it.
  *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
+ * Sashreek Addanki add allProfiles for the admin screens, on November 28,
+ * 2026. Sashreek Addanki reviewed it.
+ *
  * Flow 24 (#44): GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav Sethi
- * add the admins' all-profiles query and the single-profile listener for
- * US 03.05.01; human review is pending.
+ * add the single-profile listener for US 03.05.01; human review is pending.
  */
 package com.lambda.campsite.model.repository
 
+import android.content.Context
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.QuerySnapshot
 import com.lambda.campsite.model.Profile
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -61,13 +65,18 @@ import kotlinx.coroutines.tasks.await
  * @param auth gives the signed-in user's ID. `LambdaApplication` signs in when
  *   the app starts.
  * @param firestore the database.
+ * @param context stores a pending deletion across app restarts.
  */
 class FirestoreProfileRepository(
     private val auth: FirebaseAuth,
     firestore: FirebaseFirestore,
+    context: Context,
 ) : ProfileRepository {
 
     private val profiles = firestore.collection(COLLECTION)
+    private val deletionPreferences = context.getSharedPreferences(DELETION_PREFERENCES, Context.MODE_PRIVATE)
+    private val pendingDeletionId: String?
+        get() = deletionPreferences.getString(PENDING_DELETION_ID, null)
 
     /**
      * Sends the profile once sign-in has finished and the profile has loaded,
@@ -86,11 +95,14 @@ class FirestoreProfileRepository(
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun currentProfile(): Flow<Profile> =
-        auth.signedInUserId().flatMapLatest { uid ->
+        auth.userIdChanges().flatMapLatest { uid ->
+            if (uid == null) return@flatMapLatest emptyFlow()
             // INCLUDE also sends a snapshot when only its source changes, so we
             // hear when the server confirms there's no profile.
             profiles.document(uid).liveSnapshots(MetadataChanges.INCLUDE).mapNotNull { snapshot ->
                 when {
+                    // The delete may still be queued if the app restarted offline.
+                    pendingDeletionId == uid -> null
                     snapshot.exists() -> ProfileFields.fromMap(uid, snapshot.data.orEmpty())
                     // The phone's copy can be empty just because it hasn't loaded
                     // yet, so only create the profile when the server says so.
@@ -104,6 +116,22 @@ class FirestoreProfileRepository(
         }.distinctUntilChanged()
 
     /**
+     * Sends every profile, sorted by name ignoring case, then again whenever
+     * one changes. Only admins may list every profile, so for anyone else the
+     * rules refuse the query and the flow ends with a
+     * `FirebaseFirestoreException` (PERMISSION_DENIED).
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun allProfiles(): Flow<List<Profile>> =
+        auth.signedInUserId().flatMapLatest {
+            profiles.liveSnapshots().map { snapshot ->
+                snapshot.documents
+                    .map { ProfileFields.fromMap(it.id, it.data.orEmpty()) }
+                    .sortedBy { it.name.lowercase() }
+            }
+        }
+
+    /**
      * Saves [profile] to `profiles/{deviceId}`, replacing what's there. Returns
      * once the server accepts it. Offline, the phone keeps the change and this
      * waits until the connection comes back.
@@ -113,15 +141,9 @@ class FirestoreProfileRepository(
      *   allow the change.
      */
     override suspend fun save(profile: Profile) {
+        check(pendingDeletionId != profile.deviceId) { "This profile is being deleted." }
         profiles.document(profile.deviceId).set(ProfileFields.toMap(profile)).await()
     }
-
-    // Only admins may read every profile, so only the admin profile browse
-    // screens call this. The unfiltered query is refused for everyone else.
-    override fun allProfiles(): Flow<List<Profile>> =
-        auth.signedInUserId().flatMapLatest {
-            profiles.liveSnapshots().map { it.toProfiles() }
-        }
 
     /**
      * Offline, it sends the copy saved on the phone. A profile the phone has
@@ -138,9 +160,6 @@ class FirestoreProfileRepository(
                 }
             }
         }.distinctUntilChanged()
-
-    private fun QuerySnapshot.toProfiles(): List<Profile> =
-        documents.map { ProfileFields.fromMap(it.id, it.data.orEmpty()) }
 
     /**
      * Saves [token] in the `pushToken` field of `profiles/{uid}`, changing
@@ -163,10 +182,58 @@ class FirestoreProfileRepository(
      */
     override suspend fun savePushToken(token: String) {
         val uid = auth.signedInUserId().first()
+        check(pendingDeletionId != uid) { "This profile is being deleted." }
         profiles.document(uid).update(ProfileFields.PUSH_TOKEN, token).await()
+    }
+
+    /** Finishes an interrupted deletion before the controller loads a profile. */
+    override suspend fun resumePendingDeletion() {
+        val pendingUid = pendingDeletionId ?: return
+        val currentUid = auth.currentUser?.uid ?: auth.signedInUserId().first()
+        if (currentUid == pendingUid) {
+            finishDeletion(pendingUid)
+        } else {
+            // The old delete was acknowledged before sign-out. A new sign-in
+            // completed after the app was interrupted, so the marker is stale.
+            clearPendingDeletion()
+        }
+    }
+
+    /** Deletes the current profile before signing out, then signs in as a new user. */
+    override suspend fun deleteCurrentProfile() {
+        val uid = auth.signedInUserId().first()
+        // commit() finishes before the delete is queued, so a process restart
+        // cannot forget which profile must not be recreated.
+        check(deletionPreferences.edit().putString(PENDING_DELETION_ID, uid).commit()) {
+            "Could not save the pending profile deletion."
+        }
+        finishDeletion(uid)
+    }
+
+    private suspend fun finishDeletion(uid: String) {
+        // Repeating a delete is safe if the first attempt was queued offline
+        // or succeeded just before the app was interrupted.
+        profiles.document(uid).delete().await()
+        auth.signOut()
+        try {
+            auth.signInAnonymously().await()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            throw ProfileSignInException(error)
+        }
+        clearPendingDeletion()
+    }
+
+    private fun clearPendingDeletion() {
+        check(deletionPreferences.edit().remove(PENDING_DELETION_ID).commit()) {
+            "Could not clear the pending profile deletion."
+        }
     }
 
     private companion object {
         const val COLLECTION = "profiles"
+        const val PENDING_DELETION_ID = "pending_uid"
+        const val DELETION_PREFERENCES = "profile_deletion"
     }
 }

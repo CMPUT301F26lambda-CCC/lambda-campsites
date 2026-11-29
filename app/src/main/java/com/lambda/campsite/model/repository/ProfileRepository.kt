@@ -14,14 +14,21 @@
  * Sashreek Addanki add savePushToken, on November 1, 2026, and say it never
  * creates the profile, on November 2, 2026. Sashreek Addanki reviewed it.
  *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
+ * Sashreek Addanki add allProfiles for the admin screens, on November 28,
+ * 2026. Sashreek Addanki reviewed it.
+ *
  * Flow 24 (#44): GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav Sethi
- * add allProfiles() and profile() for the admin's profile browse screens
- * (US 03.05.01); human review is pending.
+ * add profile() for the admin's profile details screen (US 03.05.01); human
+ * review is pending.
  */
 package com.lambda.campsite.model.repository
 
 import com.lambda.campsite.model.Profile
 import kotlinx.coroutines.flow.Flow
+
+/** The old profile is gone, but Firebase could not start the replacement session. */
+class ProfileSignInException(cause: Throwable) : Exception(cause)
 
 /**
  * Loads and saves the profile for this device, and lists every profile for
@@ -39,9 +46,10 @@ interface ProfileRepository {
     fun currentProfile(): Flow<Profile>
 
     /**
-     * Every profile in the app, in no particular order, sent again whenever one
-     * changes (US 03.05.01). The security rules refuse this query for everyone
-     * but admins, so only the admin profile browse screens call it.
+     * Every profile, sorted by name, sent again whenever one changes. Admins
+     * use it to browse profiles (US 03.05.01) and to show names instead of
+     * IDs in the admin logs. The security rules refuse it for everyone but
+     * admins, so only the admin screens call it.
      */
     fun allProfiles(): Flow<List<Profile>>
 
@@ -70,4 +78,16 @@ interface ProfileRepository {
      *   profile doesn't exist yet or the phone is offline.
      */
     suspend fun savePushToken(token: String)
+
+    /** Completes a deletion left pending by a previous app process before loading a profile. */
+    suspend fun resumePendingDeletion()
+
+    /**
+     * Deletes this user's profile and starts a new anonymous session
+     * (US 01.08.01). The cleanup function removes linked data after the
+     * profile document is deleted.
+     *
+     * @throws Exception if the profile could not be deleted.
+     */
+    suspend fun deleteCurrentProfile()
 }
