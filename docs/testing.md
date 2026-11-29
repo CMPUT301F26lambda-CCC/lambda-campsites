@@ -248,6 +248,28 @@ pending. Outstanding checks: manual TalkBack and physical-device review.
 These tests cover the acceptance-criteria fixes; the broader Figma search-card
 polish and consolidation with owner campsite sections are not asserted here.
 
+## Ratings and reviews moderation (Flow 27, #195 and #196)
+
+Added by Raghav Sethi, 2026-11-28. GLM 5.3 Flash (Z.ai), through OpenCode,
+assisted with the summary; human review is pending.
+
+- `RatingFieldsTest` checks the rating document's field mapping and its star
+  bounds. `AdminCampsiteListControllerTest` and
+  `AdminCampsiteModerationControllerTest` check the admin's lists, the
+  confirmed removal of a rating and a review, dismissal, failure and retry,
+  and that removing one kind keeps the other when both share an author ID.
+- `CampsiteRatingRulesTest` runs against the emulator: a completed guest can
+  rate and replace 1 to 5 stars, a future or cancelled stay can't, nobody
+  rates as someone else or forges the timestamp, and only an active admin can
+  remove a rating or read an unpublished campsite's ratings.
+- `CampsiteReviewRulesTest` also covers the admin's review removal.
+- `functions/tests/test_update_rating_stats.py` checks that `updateRatingStats`
+  counts new and changed ratings, drops a removed one, skips stars outside
+  1 to 5, skips a deleted campsite, and writes nothing on a repeated delivery.
+- `AdminCampsiteListScreenTest` and `AdminCampsiteModerationScreenTest` cover
+  the moderation screen's rows, confirmation dialog, failure retry and the
+  removed-item announcement.
+
 ## Tests in CI
 
 The CI pipeline is `.github/workflows/android-ci.yml`. It runs on

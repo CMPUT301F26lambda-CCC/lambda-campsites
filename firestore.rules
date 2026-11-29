@@ -1,12 +1,16 @@
 // Follow-up #172: Lalith Valluru, 2026-11-04. OpenAI GPT-6 through Codex assisted
 // with joined-entrant edit locks and capacity validation; human review pending.
+// Issue #194: DeepSeek V4.1 Flash Free (DeepSeek), through OpenCode, helped allow one
+// lottery to cover several owners' campsites and let each owner read its waiting
+// list; human review pending.
 // Purpose: the Firestore security rules, the server-side check on every read
 // and write the app makes. The app can be modified, so anything that must
 // hold, like who owns a campsite or which nights are free, is enforced here.
 //
 // Outstanding issues:
-// - Admins can't read messages yet. That rule goes in with the messaging
-//   rules (#112, PR #186), which add the messages collection.
+// - Admins read conversations and messages one conversation at a time. A log
+//   of every message (US 03.12.01) still needs a collection group rule on
+//   messages, which comes with that story.
 // - Cancelling and rejecting are allowed until the end of check-in day in
 //   UTC, a few hours past what the app allows, because the rules don't
 //   know the phone's time zone. The app stops them at local midnight.
@@ -15,6 +19,8 @@
 //   that the others are exactly the nights up to check-out. Rules can't loop
 //   over dates. The app's booking transaction writes the right nights, and
 //   moving booking into a Cloud Function would close the gap.
+// - A message's text has no length limit, so a very long one could still be
+//   stored. No story asks for a cap.
 //
 // AI use: Claude Opus 5.5 (Anthropic), used through Claude Code, helped write
 // the profile rules in October 2026, following docs/architecture.md section 4.
@@ -43,13 +49,24 @@
 // profile missing its ownerBanned or removed field can still be saved, on
 // November 2, 2026. Sashreek Addanki reviewed them.
 //
+// The conversation and message rules were coded by Aarush Bhat with the
+// assistance of Claude Sonnet 5 (Anthropic), through Claude Code, in
+// November 2026, following docs/architecture.md section 4 and the
+// reservation and calendar rules' pattern for a paired write. Aarush Bhat
+// reviewed and committed them.
+//
 // Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
 // Sashreek Addanki add the admin rules: isAdmin(), reading every profile,
 // campsite and notification, deleting campsites and images, banning and
 // removing profiles, and deleting your own profile (#113), on November 27,
-// 2026. Sashreek Addanki reviewed them.
+// 2026. Sashreek Addanki reviewed them. It also helped Sashreek Addanki let
+// admins read conversations and their messages, on November 29, 2026.
+// Sashreek Addanki reviewed it.
 // Flow 17 (#192): GPT-6 (OpenAI), through Codex, assisted Sreeman Reddy with
 // the campsite review read/write rules. Human review is pending.
+// Flow 27 (#195, #196): GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav
+// Sethi add isAdmin(), the admins' campsite read, the campsite rating rules
+// and the admins' review removal, in November 2026. Human review is pending.
 rules_version = '2';
 
 service cloud.firestore {
@@ -118,6 +135,14 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/campsites/$(campsiteId)).data.ownerId == request.auth.uid;
     }
 
+    // The campsite's ownerName copy is blank or the owner's own profile name,
+    // so a campsite can't claim someone else lists it (US 02.04.08).
+    // myProfile() is cached per request, so this is no extra read on create.
+    function ownerNameMatchesProfile(data) {
+      return data.get('ownerName', '') == ''
+        || data.ownerName == myProfile().get('name', '');
+    }
+
     // A campsite's photo has to be one its owner uploaded, or none, so
     // deleting the campsite can't take someone else's photo with it
     // (US 02.01.02). Checking the photo costs one more document read, and a
@@ -141,24 +166,59 @@ service cloud.firestore {
         && data.seasonStart < data.seasonEnd;
     }
 
-    // The signed-in user owns every campsite in this list of one to five
-    // (US 02.04.02). Rules can't loop over a list, so each place is checked
-    // on its own. Each check reads one campsite, and a request can read at
+    // The owner of the campsite with this ID (US 02.04.08). Reading a campsite
+    // costs one document read.
+    function campsiteOwner(campsiteId) {
+      return get(/databases/$(database)/documents/campsites/$(campsiteId)).data.ownerId;
+    }
+
+    // Every owner a lottery lists. Lotteries saved before US 02.04.08 only
+    // store their creator in ownerId, so they count as single-owner lotteries.
+    function lotteryOwners(data) {
+      return data.get('ownerIds', [data.ownerId]);
+    }
+
+    // Every owner the lottery's campsite list and its creator allow
+    // (US 02.04.08). Rules can't loop over a list, so each campsite
+    // contributes one entry, with the creator standing in for the campsites
+    // past the end of the list. The gets are cached per request, so this is
+    // no extra reads beyond checking each campsite once.
+    function allowedLotteryOwners(ids, creator) {
+      return [creator,
+              campsiteOwner(ids[0]),
+              ids.size() > 1 ? campsiteOwner(ids[1]) : creator,
+              ids.size() > 2 ? campsiteOwner(ids[2]) : creator,
+              ids.size() > 3 ? campsiteOwner(ids[3]) : creator,
+              ids.size() > 4 ? campsiteOwner(ids[4]) : creator].toSet();
+    }
+
+    // A lottery covers one to five different campsites, each owned by one of
+    // its owners, every listed owner is the creator or owns one of those
+    // campsites, and the signed-in user is one of the owners (US 02.04.02,
+    // 02.04.08). The last check keeps a stranger out of the owner list:
+    // otherwise someone who owns nothing in the lottery could read its
+    // waiting list. Rules can't loop over a list, so each campsite gets its
+    // own check. Each check reads one campsite, and a request can read at
     // most 10 documents.
-    function ownsCampsites(ids) {
+    function ownsLotteryCampsites(ids, owners, creator) {
       return ids is list && ids.size() >= 1 && ids.size() <= 5
         && ids.toSet().size() == ids.size()
-        && ownsCampsite(ids[0])
-        && (ids.size() < 2 || ownsCampsite(ids[1]))
-        && (ids.size() < 3 || ownsCampsite(ids[2]))
-        && (ids.size() < 4 || ownsCampsite(ids[3]))
-        && (ids.size() < 5 || ownsCampsite(ids[4]));
+        && owners is list && owners.size() >= 1
+        && owners.toSet().size() == owners.size()
+        && request.auth.uid in owners
+        && campsiteOwner(ids[0]) in owners
+        && (ids.size() < 2 || campsiteOwner(ids[1]) in owners)
+        && (ids.size() < 3 || campsiteOwner(ids[2]) in owners)
+        && (ids.size() < 4 || campsiteOwner(ids[3]) in owners)
+        && (ids.size() < 5 || campsiteOwner(ids[4]) in owners)
+        && owners.toSet().difference(allowedLotteryOwners(ids, creator)).size() == 0;
     }
 
     // The fields an owner sets when they run a lottery (US 02.04.01 to
-    // 02.04.05, 02.04.07). Only joining and leaving change `entryCount`.
+    // 02.04.05, 02.04.07, 02.04.08). Only joining and leaving change
+    // `entryCount`.
     function lotteryFields() {
-      return ['ownerId', 'name', 'campsiteIds', 'registrationOpens', 'registrationCloses',
+      return ['ownerId', 'ownerIds', 'name', 'campsiteIds', 'registrationOpens', 'registrationCloses',
               'stayStart', 'stayEnd', 'numberOfWinners', 'capacity', 'status'];
     }
 
@@ -185,6 +245,28 @@ service cloud.firestore {
 
     function lotteryAfter(lotteryId) {
       return getAfter(/databases/$(database)/documents/lotteries/$(lotteryId)).data;
+    }
+
+    // Whether the signed-in user owns one of these campsites. There are at
+    // most five, and each read is cached for the request.
+    function ownsOneOfItsCampsites(ids) {
+      return ids is list && ids.size() >= 1
+        && (campsiteOwner(ids[0]) == request.auth.uid
+            || (ids.size() > 1 && campsiteOwner(ids[1]) == request.auth.uid)
+            || (ids.size() > 2 && campsiteOwner(ids[2]) == request.auth.uid)
+            || (ids.size() > 3 && campsiteOwner(ids[3]) == request.auth.uid)
+            || (ids.size() > 4 && campsiteOwner(ids[4]) == request.auth.uid));
+    }
+
+    // Whether the signed-in user runs this lottery: they created it, or they
+    // are one of its listed owners and own one of its campsites
+    // (US 02.04.08). ownerIds alone can't decide this, because a document
+    // saved before the stricter rules could name someone who owns nothing in
+    // it, and that person must not read the waiting list.
+    function runsLottery(lottery) {
+      return request.auth.uid == lottery.get('ownerId', '')
+        || (request.auth.uid in lotteryOwners(lottery)
+            && ownsOneOfItsCampsites(lottery.get('campsiteIds', [])));
     }
 
     // Entrants can join or leave from when registration opens until it
@@ -230,12 +312,12 @@ service cloud.firestore {
       return timestamp.date(int(parts[0]), int(parts[1]), int(parts[2]));
     }
 
-    // A written review needs a confirmed stay at this campsite whose
-    // check-out date has arrived. The date is checked in UTC, like the
+    // A rating or written review needs a confirmed stay at this campsite
+    // whose check-out date has arrived. The date is checked in UTC, like the
     // reservation cancellation rules above.
-    function completedReviewStay(campsiteId, reviewerId, reservationId) {
+    function completedStay(campsiteId, guestId, reservationId) {
       let stay = get(/databases/$(database)/documents/reservations/$(reservationId)).data;
-      return stay.guestId == reviewerId
+      return stay.guestId == guestId
         && stay.campsiteId == campsiteId
         && stay.status == 'CONFIRMED'
         && request.time >= day(stay.checkOut);
@@ -321,6 +403,95 @@ service cloud.firestore {
         && removed.size() * 86400000 == day(r.checkOut).toMillis() - day(r.checkIn).toMillis();
     }
 
+    // Every field a conversation has once it's opened. The app always
+    // writes all of them.
+    function conversationFields() {
+      return ['ownerId', 'guestId', 'lastMessage', 'lastMessageAt', 'lastMessageId',
+              'ownerUnreadCount', 'guestUnreadCount'];
+    }
+
+    // The conversation with this reservationId is opened for exactly the
+    // owner and guest that reservation names, with no message in it yet
+    // (US 02.12.01).
+    function opensConversationFor(reservationId, c) {
+      let reservation = get(/databases/$(database)/documents/reservations/$(reservationId)).data;
+      return c.ownerId == reservation.ownerId && c.guestId == reservation.guestId
+        && (request.auth.uid == c.ownerId || request.auth.uid == c.guestId)
+        && c.lastMessage == null && c.lastMessageAt == null && c.lastMessageId == null
+        && c.ownerUnreadCount == 0 && c.guestUnreadCount == 0;
+    }
+
+    // This same write also creates the message that this conversation's
+    // lastMessageId now names, with this text, sent now, by the owner or
+    // the guest, and raises only the other side's unread count by one
+    // (US 02.12.01, 02.12.02). The message's own create rule checks the
+    // other half: that it's the message this conversation now names.
+    function sentMessageUpdatesThisConversation(reservationId, before, after) {
+      let messagePath = /databases/$(database)/documents/conversations/$(reservationId)/messages/$(after.lastMessageId);
+      let message = getAfter(messagePath).data;
+      let sender = message.senderId;
+      let recipientField = sender == before.ownerId ? 'guestUnreadCount' : 'ownerUnreadCount';
+      let senderField = sender == before.ownerId ? 'ownerUnreadCount' : 'guestUnreadCount';
+      // Nothing else on the conversation, like ownerId or guestId, can ride
+      // along with a send.
+      return after.diff(before).affectedKeys()
+          .hasOnly(['lastMessage', 'lastMessageAt', 'lastMessageId', 'ownerUnreadCount', 'guestUnreadCount'])
+        && after.lastMessageId is string
+        && !exists(messagePath) && existsAfter(messagePath)
+        && message.text == after.lastMessage
+        && message.sentAt == after.lastMessageAt
+        && (sender == before.ownerId || sender == before.guestId)
+        && after.get(recipientField, 0) == before.get(recipientField, 0) + 1
+        && after.get(senderField, 0) == before.get(senderField, 0);
+    }
+
+    // One chat per reservation, opened empty when the chat screen opens
+    // and filled in by its messages (US 02.12.01, 02.12.02). Only its
+    // owner and guest can read or open it.
+    match /conversations/{reservationId} {
+      allow read: if signedIn()
+        && (resource == null
+            || resource.data.ownerId == request.auth.uid
+            || resource.data.guestId == request.auth.uid
+            || isAdmin());
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(conversationFields())
+        && request.resource.data.keys().hasAll(conversationFields())
+        && opensConversationFor(reservationId, request.resource.data);
+
+      // Either side marks their own unread count read, or this is the
+      // other half of sending a message (US 02.12.02).
+      allow update: if signedIn()
+        && ((resource.data.ownerId == request.auth.uid
+             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ownerUnreadCount'])
+             && request.resource.data.ownerUnreadCount == 0)
+         || (resource.data.guestId == request.auth.uid
+             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['guestUnreadCount'])
+             && request.resource.data.guestUnreadCount == 0)
+         || sentMessageUpdatesThisConversation(reservationId, resource.data, request.resource.data));
+    }
+
+    // A message in one conversation (US 02.12.01, 02.12.02). Only that
+    // conversation's owner and guest can read or send one. Sending one
+    // only goes through together with the conversation's own update,
+    // which sentMessageUpdatesThisConversation checks.
+    match /conversations/{reservationId}/messages/{messageId} {
+      allow read: if signedIn()
+        && (get(/databases/$(database)/documents/conversations/$(reservationId)).data.ownerId == request.auth.uid
+            || get(/databases/$(database)/documents/conversations/$(reservationId)).data.guestId == request.auth.uid
+            || isAdmin());
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['senderId', 'text', 'sentAt'])
+        && request.resource.data.senderId == request.auth.uid
+        && request.resource.data.sentAt == request.time
+        && request.resource.data.text is string && request.resource.data.text.size() > 0
+        && (request.auth.uid == get(/databases/$(database)/documents/conversations/$(reservationId)).data.ownerId
+            || request.auth.uid == get(/databases/$(database)/documents/conversations/$(reservationId)).data.guestId)
+        && getAfter(/databases/$(database)/documents/conversations/$(reservationId)).data.lastMessageId == messageId;
+    }
+
     // One profile per install. The document ID is its Firebase Auth user ID
     // (US 01.09.01). Only its owner reads it, plus admins, who browse every
     // profile (US 03.05.01).
@@ -354,8 +525,9 @@ service cloud.firestore {
       allow delete: if isSelf(uid);
     }
 
-    // Signed-in users can read published campsites, and owners can also read
-    // their own unpublished ones (US 02.03.01). Reading a campsite that doesn't
+    // Signed-in users can read published campsites, owners can also read
+    // their own unpublished ones, and admins can read every campsite
+    // (US 02.03.01, 03.09.01). Reading a campsite that doesn't
     // exist is allowed, so a QR code for a deleted campsite shows "not found"
     // instead of an error (US 01.12.01). Rules don't filter queries: a query
     // has to ask for published campsites or the user's own, or it's refused.
@@ -367,21 +539,27 @@ service cloud.firestore {
             || isAdmin());
 
       // An owner lists a campsite as themselves, with no ratings yet and a
-      // photo they uploaded, if any (US 02.01.01).
+      // photo they uploaded, if any (US 02.01.01). The ownerName copy is
+      // blank or the owner's own profile name, so a campsite can't claim
+      // someone else lists it (US 02.04.08).
       allow create: if activeOwner()
         && request.resource.data.ownerId == request.auth.uid
         && !request.resource.data.keys().hasAny(['ratingCount', 'ratingSum'])
-        && ownPhotoOrNone(request.resource.data);
+        && ownPhotoOrNone(request.resource.data)
+        && ownerNameMatchesProfile(request.resource.data);
 
       // An owner edits their own campsites (US 02.01.03). A new photo has to
       // be one they uploaded. Only Cloud Functions change the rating totals,
-      // and only admins unpublish (US 03.07.01).
+      // and only admins unpublish (US 03.07.01). A changed ownerName copy still
+      // has to name its own owner (US 02.04.08).
       allow update: if activeOwner()
         && resource.data.ownerId == request.auth.uid
         && !request.resource.data.diff(resource.data).affectedKeys()
             .hasAny(['ownerId', 'published', 'ratingCount', 'ratingSum'])
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['imageId'])
-            || ownPhotoOrNone(request.resource.data));
+            || ownPhotoOrNone(request.resource.data))
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['ownerName'])
+            || ownerNameMatchesProfile(request.resource.data));
 
       // Only an admin removes a campsite (US 03.01.01). The cleanUpCampsite
       // Cloud Function then deletes its calendar and photo, takes it out of
@@ -418,9 +596,38 @@ service cloud.firestore {
           && reservationChangesWith(request.resource.data.lastReservationId, campsiteId);
       }
 
+      // Only an entrant with a completed reservation at this campsite can
+      // rate it, from 1 to 5 stars, as themselves (US 01.13.01). The document
+      // ID is the rater, so rating again replaces the old stars. Any
+      // signed-in user can read the ratings, which the moderation screen
+      // lists (US 03.09.01).
+      match /ratings/{raterId} {
+        allow read: if signedIn();
+
+        allow create, update: if isSelf(raterId)
+          && activeEntrant()
+          // The parent must still exist when this write commits, the same
+          // check the review rules make.
+          && existsAfter(/databases/$(database)/documents/campsites/$(campsiteId))
+          && request.resource.data.keys().hasOnly(['reservationId', 'stars', 'ratedAt'])
+          && request.resource.data.keys().hasAll(['reservationId', 'stars', 'ratedAt'])
+          && request.resource.data.reservationId is string
+          && request.resource.data.stars is int
+          && request.resource.data.stars >= 1
+          && request.resource.data.stars <= 5
+          && request.resource.data.ratedAt == request.time
+          && completedStay(campsiteId, raterId, request.resource.data.reservationId);
+
+        // Only an admin removes a rating that breaks the app's policy
+        // (US 03.09.01). The updateRatingStats Cloud Function then takes its
+        // stars out of the campsite's average.
+        allow delete: if isAdmin();
+      }
+
       // Every entrant may post one written review per campsite after a
       // completed reservation (US 01.13.02). Reposting replaces their own
-      // text; nobody can change another entrant's review.
+      // text; nobody but an admin can remove another entrant's review
+      // (US 03.10.01).
       match /reviews/{reviewerId} {
         allow read: if signedIn();
 
@@ -436,7 +643,12 @@ service cloud.firestore {
           && request.resource.data.text.size() > 0
           && request.resource.data.text.size() <= 1000
           && request.resource.data.postedAt == request.time
-          && completedReviewStay(campsiteId, reviewerId, request.resource.data.reservationId);
+          && completedStay(campsiteId, reviewerId, request.resource.data.reservationId);
+
+        // Only an admin removes a review that breaks the app's policy
+        // (US 03.10.01). It then disappears from every campsite details
+        // screen that shows reviews.
+        allow delete: if isAdmin();
       }
     }
 
@@ -446,26 +658,33 @@ service cloud.firestore {
     match /lotteries/{lotteryId} {
       allow read: if signedIn();
 
-      // An owner runs a lottery for their own campsites. It starts OPEN with
-      // nobody on the waiting list. Only Cloud Functions change the status,
-      // when they draw or cancel it (US 02.05.01).
+      // An owner runs a lottery for campsites of theirs and of other owners who
+      // join the lottery. It starts OPEN with nobody on the waiting list. Only
+      // Cloud Functions change the status, when they draw or cancel it
+      // (US 02.04.01, 02.04.08, 02.05.01).
       allow create: if activeOwner()
         && request.resource.data.ownerId == request.auth.uid
         && request.resource.data.keys().hasOnly(lotteryFields())
         && request.resource.data.status == 'OPEN'
-        && ownsCampsites(request.resource.data.campsiteIds)
+        && ownsLotteryCampsites(request.resource.data.campsiteIds, lotteryOwners(request.resource.data),
+            request.resource.data.ownerId)
         && validLottery(request.resource.data);
 
-      // The owner can edit it until it's drawn (US 02.04.06), but not who
-      // owns it, its status or how many people have joined.
+      // Any of the lottery's owners can edit it until it's drawn (US 02.04.06,
+      // 02.04.08), but not who created it, its status or how many people have
+      // joined. The creator always stays an owner.
       allow update: if activeOwner()
-        && resource.data.ownerId == request.auth.uid
+        && request.auth.uid in lotteryOwners(resource.data)
         && resource.data.status == 'OPEN'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'campsiteIds',
-            'registrationOpens', 'registrationCloses', 'stayStart', 'stayEnd', 'numberOfWinners', 'capacity'])
-        && ownsCampsites(request.resource.data.campsiteIds)
+            'ownerIds', 'registrationOpens', 'registrationCloses', 'stayStart', 'stayEnd',
+            'numberOfWinners', 'capacity'])
+        && resource.data.ownerId in lotteryOwners(request.resource.data)
+        && ownsLotteryCampsites(request.resource.data.campsiteIds, lotteryOwners(request.resource.data),
+            request.resource.data.ownerId)
         && (resource.data.get('entryCount', 0) == 0
             || (request.resource.data.campsiteIds == resource.data.campsiteIds
+                && lotteryOwners(request.resource.data) == lotteryOwners(resource.data)
                 && request.resource.data.registrationOpens == resource.data.registrationOpens
                 && request.resource.data.registrationCloses == resource.data.registrationCloses))
         && (request.resource.data.get('capacity', null) == null
@@ -482,11 +701,12 @@ service cloud.firestore {
       // One entry per entrant, and its ID is theirs, so nobody can join
       // twice.
       match /entries/{entrantId} {
-        // Entrants see their own entry, and the owner sees the whole waiting
-        // list (US 02.09.01). Looking up an entry that doesn't exist is
+        // Entrants see their own entry, and the lottery's creator or an owner
+        // whose campsite it covers sees the whole waiting list
+        // (US 02.09.01, 02.04.08). Looking up an entry that doesn't exist is
         // allowed, so the app can check whether the user has joined.
         allow read: if isSelf(entrantId)
-          || (signedIn() && lotteryBefore(lotteryId).ownerId == request.auth.uid);
+          || (signedIn() && runsLottery(lotteryBefore(lotteryId)));
 
         // An entrant joins as themselves while registration is open and the
         // list has space (US 01.02.01). The entry waits for the draw, and

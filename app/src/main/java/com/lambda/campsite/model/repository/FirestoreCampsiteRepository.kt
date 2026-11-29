@@ -8,6 +8,8 @@
  * this file in October 2026. It helped with the Kotlin code, the Firestore
  * queries, syntax and KDoc. It also helped add the availability calendar in
  * November 2026. Sashreek Addanki reviewed it.
+ * Flow 27 (#195, #196): GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav
+ * Sethi add the admins' all-campsites query; human review is pending.
  */
 package com.lambda.campsite.model.repository
 
@@ -54,6 +56,14 @@ class FirestoreCampsiteRepository(
     override fun publishedCampsites(): Flow<List<Campsite>> =
         auth.signedInUserId().flatMapLatest {
             campsites.whereEqualTo(CampsiteFields.PUBLISHED, true).liveSnapshots().map { it.toCampsites() }
+        }
+
+    // Only admins may read every campsite, published or not, so only the
+    // admin moderation screens call this. The unfiltered query is refused for
+    // everyone else.
+    override fun allCampsites(): Flow<List<Campsite>> =
+        auth.signedInUserId().flatMapLatest {
+            campsites.liveSnapshots().map { it.toCampsites() }
         }
 
     override fun myCampsites(): Flow<List<Campsite>> =
