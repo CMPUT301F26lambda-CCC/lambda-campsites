@@ -230,6 +230,40 @@ class FirestoreProfileRepositoryTest {
         assertEquals(FirebaseFirestoreException.Code.PERMISSION_DENIED, error?.code)
     }
 
+    @Test
+    fun adminCanRemoveAnotherProfileWithoutDeletingItsGuard() {
+        FirestoreEmulator.setIgnoringRules("profiles/$uid", ProfileFields.toMap(
+            Profile(uid, "Ada Admin", "", roles = setOf(Role.ENTRANT, Role.ADMIN))))
+        val target = Profile("target", "Avery Stone", "avery@example.com")
+        FirestoreEmulator.setIgnoringRules("profiles/target", ProfileFields.toMap(target))
+
+        runBlocking { withTimeout(TIMEOUT_MS) { repository.removeProfile("target") } }
+
+        val saved = runBlocking {
+            firestore.document("profiles/target").get(Source.SERVER).await()
+        }
+        assertEquals(true, saved.getBoolean(ProfileFields.REMOVED))
+        assertEquals(true, FirestoreEmulator.existsIgnoringRules("profiles/target"))
+    }
+
+    @Test
+    fun adminBanRemovesOnlyTheOwnerRoleAndKeepsEntrantAccess() {
+        FirestoreEmulator.setIgnoringRules("profiles/$uid", ProfileFields.toMap(
+            Profile(uid, "Ada Admin", "", roles = setOf(Role.ENTRANT, Role.ADMIN))))
+        val target = Profile("target", "Avery Stone", "avery@example.com",
+            roles = setOf(Role.ENTRANT, Role.OWNER))
+        FirestoreEmulator.setIgnoringRules("profiles/target", ProfileFields.toMap(target))
+
+        runBlocking { withTimeout(TIMEOUT_MS) { repository.banOwner("target") } }
+
+        val saved = runBlocking {
+            firestore.document("profiles/target").get(Source.SERVER).await()
+        }
+        assertEquals(true, saved.getBoolean(ProfileFields.OWNER_BANNED))
+        assertEquals(listOf("ENTRANT"), saved.get(ProfileFields.ROLES))
+        assertEquals("Avery Stone", saved.getString(ProfileFields.NAME))
+    }
+
     /** The first profile from [FirestoreProfileRepository.currentProfile] that matches [predicate]. */
     @Test
     fun aBannedOwnersRefusedDeleteKeepsTheProfileLoading() {

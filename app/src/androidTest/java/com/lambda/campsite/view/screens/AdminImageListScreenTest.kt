@@ -130,6 +130,18 @@ class AdminImageListScreenTest {
         compose.onNodeWithText(text(R.string.admin_image_list_empty)).assertIsDisplayed()
     }
 
+    @Test fun removingTheLastImageStillShowsSuccess() {
+        compose.setContent { LambdaCampsiteTheme {
+            AdminImageListContent(AdminImageListUiState(
+                isLoading = false, removed = "image-1"),
+                onRetry = {}, onRemoveRequested = {}, onRemovalConfirmed = {},
+                onRemovalDismissed = {}, onRemovalRetry = {})
+        } }
+
+        compose.onNodeWithText(text(R.string.admin_image_removed)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.admin_image_list_empty)).assertIsDisplayed()
+    }
+
     @Test fun aFailedListOffersRetry() {
         var retried = false
         compose.setContent { LambdaCampsiteTheme {
