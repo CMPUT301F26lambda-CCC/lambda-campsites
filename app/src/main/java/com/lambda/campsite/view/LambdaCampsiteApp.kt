@@ -42,19 +42,25 @@
 // Flow 27 (#195, #196): GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav
 // Sethi route the admin campsites tab and its moderation screen; human review
 // is pending.
+// Flow 24 (#44, #45, #46): the same assistant helped route the admin profiles
+// and images tabs and the admin profile details screen; human review is
+// pending.
 // Follow-up #172: Lalith Valluru, 2026-11-04. OpenAI GPT-6 (OpenAI), through Codex,
 // assisted with edit guards, race handling and merge preservation. Human review pending.
 /*
 * Flow 14: Harmanjoth Kaur, November 2026. Claude Opus 5.5 (Anthropic), through
 * Claude Code, helped add the Settings, Edit Profile and First Launch routes
 *
-* Flow 18: Harmanjoth Kaur, November 2026. Claude Opus 5.5 (Anthropic), through
+*  Flow 18: Harmanjoth Kaur, November 2026. Claude Opus 5.5 (Anthropic), through
 * Claude Code, helped connect ProfilePhotoController to the Profile and Edit Profile
 * routes, to add, change and remove the photo (US 01.08.02).
 *
-* Flow 26: Harmanjoth Kaur, November 2026. Claude Opus 5.5 (Anthropic), through
-* Claude Code, helped connect the admin Logs tab (US 03.08.01).
+* Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+* Addanki tell Settings when the profile can't be deleted (#217), on November
+* 29, 2026. Sashreek Addanki reviewed it.
 *
+* Flow 26: Harmanjoth Kaur, November 2026. Claude Opus 5.5 (Anthropic), through
+* Claude Code, helped connect the admin Logs tab (US 03.08.01, 03.12.01).
 */
 package com.lambda.campsite.view
 
@@ -101,8 +107,12 @@ import androidx.navigation.navArgument
 import com.lambda.campsite.R
 import com.lambda.campsite.controller.AdminCampsiteListController
 import com.lambda.campsite.controller.AdminCampsiteModerationController
+import com.lambda.campsite.controller.AdminImageListController
+import com.lambda.campsite.controller.AdminProfileDetailsController
+import com.lambda.campsite.controller.AdminProfileListController
 import com.lambda.campsite.controller.CampsiteQrCodeController
 import com.lambda.campsite.controller.CampsiteReviewController
+import com.lambda.campsite.controller.CampsiteRatingController
 import com.lambda.campsite.controller.MapLocationController
 import com.lambda.campsite.controller.NewLotteryController
 import com.lambda.campsite.controller.OwnerCampsiteAddController
@@ -138,13 +148,20 @@ import com.lambda.campsite.view.screens.OwnerReservationsScreen
 import com.lambda.campsite.view.screens.OwnerHomeScreen
 import com.lambda.campsite.view.screens.AdminCampsiteListScreen
 import com.lambda.campsite.view.screens.AdminCampsiteModerationScreen
+import com.lambda.campsite.view.screens.AdminImageListScreen
+import com.lambda.campsite.view.screens.AdminProfileDetailsScreen
+import com.lambda.campsite.view.screens.AdminProfileListScreen
 import com.lambda.campsite.view.screens.PlaceholderScreen
 import com.lambda.campsite.view.screens.SearchScreen
+import com.lambda.campsite.view.screens.FeaturedPreferencesScreen
 import com.lambda.campsite.view.screens.CampsiteScreen
 import com.lambda.campsite.view.screens.EntrantLotteryDetailsScreen
 import com.lambda.campsite.view.screens.ProfileScreen
 import com.lambda.campsite.view.screens.EntrantReservationsScreen
 import com.lambda.campsite.view.screens.EntrantReservationDetailsScreen
+import com.lambda.campsite.view.screens.ConversationScreen
+import com.lambda.campsite.view.screens.ConversationRouteState
+import com.lambda.campsite.controller.ConversationController
 import com.lambda.campsite.controller.WinnerBookingController
 import com.lambda.campsite.controller.WinnerOffersController
 import com.lambda.campsite.view.screens.WinnerBookingScreen
@@ -171,6 +188,7 @@ private const val ENTRANT_INBOX_ROUTE = "entrant/home/inbox"
 private const val WINNER_OFFERS_ROUTE = "entrant/reservations/wins"
 private const val ENTRANT_LOTTERY_ROUTE = "entrant/home/details/{campsiteId}/lottery/{lotteryId}"
 private const val ENTRANT_RESERVATION_DETAILS_ROUTE = "entrant/reservations/details/{reservationId}"
+private const val ENTRANT_CONVERSATION_ROUTE = "entrant/reservations/conversation/{reservationId}"
 private const val ENTRANT_SCAN_ROUTE = "entrant/home/scan"
 
 /** Owner campsite routes keep the Campsites tab selected. */
@@ -181,6 +199,7 @@ private const val OWNER_QR_ROUTE = "owner/campsites/qr/{campsiteId}"
 private const val OWNER_BOOKED_DATES_ROUTE = "owner/campsites/booked/{campsiteId}"
 private const val OWNER_HOME_BOOKED_DATES_ROUTE = "owner/home/booked"
 private const val OWNER_RESERVATIONS_ROUTE = "owner/home/reservations/{tab}"
+private const val OWNER_CONVERSATION_ROUTE = "owner/home/conversation/{reservationId}"
 
 /** The owner lotteries tab's screens: the wizard, a lottery's details and its results (US 02.04, 02.05). */
 private const val OWNER_LOTTERY_NEW_ROUTE = "owner/lotteries/new"
@@ -197,6 +216,13 @@ private const val ADMIN_MODERATION_ROUTE = "admin/campsites/details/{campsiteId}
 /** Builds the moderation route for [campsiteId]. */
 private fun adminModerationRoute(campsiteId: String) =
     "admin/campsites/details/${Uri.encode(campsiteId)}"
+
+/** The admin's profile browse tab's details screen (US 03.05.01). */
+private const val ADMIN_PROFILE_DETAILS_ROUTE = "admin/profiles/details/{deviceId}"
+
+/** Builds the admin profile details route for [deviceId]. */
+private fun adminProfileDetailsRoute(deviceId: String) =
+    "admin/profiles/details/${Uri.encode(deviceId)}"
 
 /** Opens the map picker with exact initial coordinates, and returnTo = [OWNER_PICKER_RETURN_ADD]/[OWNER_PICKER_RETURN_EDIT]. */
 private const val OWNER_MAP_PICKER_ROUTE =
@@ -281,6 +307,7 @@ fun LambdaCampsiteApp(
     val state by profileController.state.collectAsStateWithLifecycle()
     val tabs = AppTab.forRole(state.activeRole)
     val SETTINGS_ROUTE = "settings"
+    val FEATURED_PREFERENCES_ROUTE = "featured_preferences"
     val EDIT_PROFILE_ROUTE = "edit_profile"
     val FIRST_LAUNCH_ROUTE = "first_launch"
 
@@ -388,6 +415,7 @@ fun LambdaCampsiteApp(
                                     controller = profileController,
                                     onEditProfile = { navController.navigate(EDIT_PROFILE_ROUTE) },
                                     onSettings = { navController.navigate(SETTINGS_ROUTE) },
+                                    onFeaturedPreferences = { navController.navigate(FEATURED_PREFERENCES_ROUTE) },
                                     onBack = { navController.navigateToTab(tabs.first()) },
                                     photoUrl = photo.photoUrl,
                                 )
@@ -411,6 +439,8 @@ fun LambdaCampsiteApp(
                             AppTab.OWNER_CAMPSITES -> OwnerCampsitesList(navController)
                             AppTab.OWNER_LOTTERIES -> OwnerLotteriesList(navController)
                             AppTab.ADMIN_CAMPSITES -> AdminCampsitesList(navController)
+                            AppTab.ADMIN_PROFILES -> AdminProfilesList(navController)
+                            AppTab.ADMIN_IMAGES -> AdminImagesList()
                             AppTab.ADMIN_LOGS -> AdminLogsTab(
                                 adminName = state.profile?.name.orEmpty(),
                                 onOpenProfile = { navController.navigateToTab(AppTab.PROFILE) },
@@ -453,7 +483,8 @@ fun LambdaCampsiteApp(
                     val reservationsController: OwnerReservationsController = viewModel(
                         viewModelStoreOwner = homeEntry, factory = OwnerReservationsController.Factory)
                     OwnerReservationsScreen(reservationsController,
-                        onBack = { navController.popBackStack() }, initialTab = tab)
+                        onBack = { navController.popBackStack() }, initialTab = tab,
+                        onMessage = { id -> navController.navigate("owner/home/conversation/${Uri.encode(id)}") })
                 }
 
                 composable(ENTRANT_RESERVATION_DETAILS_ROUTE,
@@ -468,7 +499,56 @@ fun LambdaCampsiteApp(
                         viewModel(key = "reservation-site-$id", factory = CampsiteController.createFactory(id))
                     }
                     EntrantReservationDetailsScreen(reservationId, reservationsController,
-                        campsiteController, onBack = { navController.popBackStack() })
+                        campsiteController, onBack = { navController.popBackStack() },
+                        onMessage = { navController.navigate("entrant/reservations/conversation/${Uri.encode(reservationId)}") })
+                }
+
+                composable(OWNER_CONVERSATION_ROUTE,
+                    arguments = listOf(navArgument("reservationId") { type = NavType.StringType })) { entry ->
+                    val id = requireNotNull(entry.arguments?.getString("reservationId"))
+                    val parent = navController.getBackStackEntry(AppTab.OWNER_HOME.route)
+                    val reservationsController: OwnerReservationsController = viewModel(
+                        viewModelStoreOwner = parent, factory = OwnerReservationsController.Factory)
+                    val reservations by reservationsController.state.collectAsStateWithLifecycle()
+                    val reservation = reservations.reservations.firstOrNull { it.id == id }
+                    val viewerId = state.profile?.deviceId
+                    if (reservation != null && viewerId != null && viewerId == reservation.ownerId) {
+                        val chat: ConversationController = viewModel(factory = ConversationController.createFactory(id))
+                        ConversationScreen(reservation, viewerId,
+                            state.profile?.name?.takeIf { it.isNotBlank() }
+                                ?: stringResource(R.string.flow20_owner_fallback),
+                            chat, onBack = { navController.popBackStack() })
+                    } else {
+                        ConversationRouteState(reservations.isLoading || state.profile == null,
+                            reservations.loadFailed, reservationsController::onRetry,
+                            onBack = { navController.popBackStack() })
+                    }
+                }
+
+                composable(ENTRANT_CONVERSATION_ROUTE,
+                    arguments = listOf(navArgument("reservationId") { type = NavType.StringType })) { entry ->
+                    val id = requireNotNull(entry.arguments?.getString("reservationId"))
+                    val parent = navController.getBackStackEntry(AppTab.ENTRANT_RESERVATIONS.route)
+                    val reservationsController: EntrantReservationsController = viewModel(
+                        viewModelStoreOwner = parent, factory = EntrantReservationsController.Factory)
+                    val reservations by reservationsController.state.collectAsStateWithLifecycle()
+                    val reservation = reservations.reservation(id)
+                    val viewerId = state.profile?.deviceId
+                    if (reservation != null && viewerId != null && viewerId == reservation.guestId) {
+                        val campsiteController: CampsiteController = viewModel(
+                            key = "conversation-site-${reservation.campsiteId}",
+                            factory = CampsiteController.createFactory(reservation.campsiteId))
+                        val campsite by campsiteController.state.collectAsStateWithLifecycle()
+                        val ownerName = campsite.campsite?.ownerName?.takeIf { it.isNotBlank() }
+                            ?: reservation.campsiteName
+                        val chat: ConversationController = viewModel(factory = ConversationController.createFactory(id))
+                        ConversationScreen(reservation, viewerId, ownerName, chat,
+                            onBack = { navController.popBackStack() })
+                    } else {
+                        ConversationRouteState(reservations.isLoading || state.profile == null,
+                            reservations.loadFailed, reservationsController::onRetry,
+                            onBack = { navController.popBackStack() })
+                    }
                 }
 
                 composable(ENTRANT_SCAN_ROUTE) {
@@ -503,10 +583,14 @@ fun LambdaCampsiteApp(
                         key = "entrant-reviews-$campsiteId",
                         factory = CampsiteReviewController.createFactory(campsiteId),
                     )
+                    val ratingController: CampsiteRatingController = viewModel(
+                        key = "entrant-rating-$campsiteId",
+                        factory = CampsiteRatingController.createFactory(campsiteId),
+                    )
                     CampsiteScreen(campsiteController, lotteryController, onBack = { navController.popBackStack() },
                         onLotteryClick = { lotteryId -> navController.navigate(
                             "entrant/home/details/${Uri.encode(campsiteId)}/lottery/${Uri.encode(lotteryId)}") },
-                        reviewController = reviewController)
+                        reviewController = reviewController, ratingController = ratingController)
                 }
 
                 composable(ENTRANT_LOTTERY_ROUTE, arguments = listOf(
@@ -720,7 +804,12 @@ fun LambdaCampsiteApp(
                         onDeleteProfile = profileController::onDeleteProfile,
                         isDeleting = state.isDeleting,
                         deleteFailed = state.error == ProfileError.DELETE_FAILED,
+                        canDelete = state.profile?.let { !it.removed && !it.ownerBanned } ?: true,
                     )
+                }
+
+                composable(FEATURED_PREFERENCES_ROUTE) {
+                    FeaturedPreferencesScreen(profileController, onBack = { navController.popBackStack() })
                 }
 
                 composable(OWNER_LOTTERY_DETAILS_ROUTE) { entry ->
@@ -774,6 +863,16 @@ fun LambdaCampsiteApp(
                         factory = AdminCampsiteModerationController.createFactory(campsiteId),
                     )
                     AdminCampsiteModerationScreen(moderationController,
+                        onBack = { navController.popBackStack() })
+                }
+
+                composable(ADMIN_PROFILE_DETAILS_ROUTE) { entry ->
+                    val deviceId = entry.arguments?.getString("deviceId").orEmpty()
+                    val detailsController: AdminProfileDetailsController = viewModel(
+                        key = "admin_profile_details_${deviceId}",
+                        factory = AdminProfileDetailsController.createFactory(deviceId),
+                    )
+                    AdminProfileDetailsScreen(detailsController,
                         onBack = { navController.popBackStack() })
                 }
 
@@ -856,8 +955,8 @@ private fun OwnerCampsitesList(navController: NavHostController) {
 
 /**
  * The first screen of the admin campsites tab: every campsite, published or
- * not, leading to its ratings and reviews moderation (US 03.09.01, 03.10.01).
- * Flow 24 (#44) expands this tab with the full browse screens.
+ * not, with its name, owner and location, leading to its details and
+ * moderation (US 03.04.01, 03.09.01, 03.10.01).
  */
 @Composable
 private fun AdminCampsitesList(navController: NavHostController) {
@@ -869,6 +968,30 @@ private fun AdminCampsitesList(navController: NavHostController) {
             navController.navigate(adminModerationRoute(campsite.id))
         },
     )
+}
+
+/**
+ * The first screen of the admin profiles tab: every profile, with the
+ * person's name and roles, leading to their full details (US 03.05.01).
+ */
+@Composable
+private fun AdminProfilesList(navController: NavHostController) {
+    val listController: AdminProfileListController =
+        viewModel(factory = AdminProfileListController.Factory)
+    AdminProfileListScreen(
+        controller = listController,
+        onProfileClick = { profile ->
+            navController.navigate(adminProfileDetailsRoute(profile.deviceId))
+        },
+    )
+}
+
+/** The admin images tab: every uploaded image, with a remove action for each (US 03.06.01). */
+@Composable
+private fun AdminImagesList() {
+    val listController: AdminImageListController =
+        viewModel(factory = AdminImageListController.Factory)
+    AdminImageListScreen(controller = listController)
 }
 
 /**

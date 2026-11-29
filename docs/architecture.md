@@ -54,6 +54,10 @@ Issue #151 waiting-list follow-up: Sreeman Reddy · last updated 2026-11-03.
 > through OpenCode, helped update the Cloud Functions table and the rules
 > notes for the ratings and reviews moderation. Human review is pending.
 >
+> Flow 24 (#44, #45, #46): Raghav Sethi, 2026-11-29. GLM 5.3 Flash (Z.ai),
+> through OpenCode, helped update the images table row and the features table
+> for the admin browse screens. Human review is pending.
+>
 > Issue #194: DeepSeek V4.1 Flash Free (DeepSeek), through OpenCode, helped
 > document multi-owner lotteries: the ownerIds field, legacy fallback, query
 > merge, rules and UI changes, and the campsite ownerName copy. Human review
@@ -110,7 +114,7 @@ remains the team's original overview.
 
 | Group | Classes | What they cover | Stories |
 |---|---|---|---|
-| People and roles | Profile, Role, DeviceIdentity, AppPolicy | Who the user is, which roles they hold, the policy they agreed to | 01.07.03 to 01.11.01, 03.11.01 |
+| People and roles | Profile, CampsitePreferences, Role, DeviceIdentity, AppPolicy | Who the user is, which roles they hold, the policy they agreed to, and their featured campsite choices | 01.07.03 to 01.11.01, 03.11.01, Flow 29 |
 | Campsites | Campsite, Availability, Rating, Image, ImageOwner, QRCode, CampsiteSearch | Listings, photos, free nights, ratings, QR codes, search | 01.01.01 to 01.01.05, 01.12.01, 01.13.01, 02.01.01 to 02.03.01 |
 | Lotteries | Lottery, LotteryEntry, LotteryDraw | Registration window, waiting list, the automatic draw | 01.01.06 to 01.04.03, 02.04.01 to 02.05.01, 02.09.01 |
 | Bookings | Reservation, ConfirmationExport | Confirmed stays, cancelling and rejecting, confirmations by notification or CSV | 01.04.02 to 01.07.02, 02.06.01 to 02.08.01, 02.11.01 |
@@ -137,7 +141,7 @@ remains the team's original overview.
 | Reservations store CONFIRMED, CANCELLED or REJECTED. "Completed" is worked out from the check-out date. | Nothing has to run at midnight to change statuses. |
 | A lottery is saved as OPEN and stays OPEN until it's drawn or cancelled. UPCOMING is worked out from `registrationOpens`. | Nothing has to run when registration opens to change the status, and the draw only has to look for OPEN lotteries. |
 | A lottery covers at most five campsites. | The security rules check that each campsite's owner is listed in the lottery's owner list, that every listed owner is the lottery's creator or owns one of those campsites (so a stranger can't join the owner list to read the waiting list), that the signed-in user is one of those owners, and that each campsite gets its own read. Rules can't loop over a list, so each campsite gets its own check. A request can also read at most 10 documents. |
-| Messaging is two-way, with one Conversation per reservation, created when the chat opens. | 02.12.01 asks for owner messages and replies are wow factor 7. A new conversation can have zero messages, so `lastMessage` and `lastMessageAt` are nullable. |
+| Messaging is two-way, with one Conversation per reservation, created when the chat opens. | 02.12.01 and 01.14.01 let the owner and entrant reply to each other. A new conversation can have zero messages, so `lastMessage` and `lastMessageAt` are nullable. |
 | We use the Blaze plan but stay inside the free quotas. | Cloud Functions only run on Blaze, and Cloud Storage has needed Blaze since February 3, 2026. The free quotas still apply on Blaze, and our expected usage is far below them (see section 4). |
 | Controllers are Jetpack ViewModels, not the lecture's `TModel` and `TView` classes. | Android keeps a ViewModel when the phone rotates, and Compose redraws from its state by itself, so we don't write our own lists of views or code to remove them. Model, View and Controller still do the same jobs. |
 
@@ -151,7 +155,7 @@ The diagram shows every collection, the fields in each document, and which field
 
 | Firestore path | Holds | Why this shape |
 |---|---|---|
-| `profiles/{uid}` | Profile | The document ID is the Firebase Auth user ID, so the app finds a profile without a query. |
+| `profiles/{uid}` | Profile, including `campsitePreferences` | The document ID is the Firebase Auth user ID, so the app finds a profile without a query. Featured choices are a field on the profile, so profile deletion removes them too. |
 | `campsites/{campsiteId}` | Campsite, plus `ratingCount`, `ratingSum` and `ownerName` | `averageRating` is worked out from those two numbers. `ownerName` copies the listing owner's profile name, since profiles are private and other users can't read them (US 02.04.08); the rules only accept it blank or equal to the owner's profile name. |
 | `campsites/{campsiteId}/availability/calendar` | Availability | A separate document, so entrants can book nights without write access to the campsite itself. |
 | `campsites/{campsiteId}/ratings/{uid}` | Rating | The document ID is the rater, so rating again replaces the old rating (01.13.01). Only an admin deletes one (03.09.01). |
@@ -161,7 +165,7 @@ The diagram shows every collection, the fields in each document, and which field
 | `conversations/{reservationId}` | Conversation | The document ID is the reservation, which allows only one conversation per reservation. |
 | `conversations/{reservationId}/messages/{messageId}` | Message | Messages load in pages, newest first. The admins' message log reads every conversation's messages with one collection group query on `sentAt`. |
 | `notifications/{notificationId}` | Notification | Every type goes in one collection, which the admin log reads. |
-| `images/{imageId}` | Image | The photo file itself is in Storage at `images/{imageId}.jpg`. |
+| `images/{imageId}` | Image | The photo file itself is in Storage at `images/{imageId}.jpg`. The document holds only `ownerId`, so the admin's image browser (03.06.01) works out which campsite or profile an image belongs to by looking the ID up against the campsites' and profiles' `imageId`s. |
 | `config/policy` | AppPolicy | The policy text and its version number. |
 
 A few conventions keep the data consistent:
@@ -306,22 +310,31 @@ Automatic lottery results reuse the ownership-checked lottery/entry listeners. T
 |---|---|---|---|
 | SearchScreen | SearchController | CampsiteSearch | 01.01.01 to 01.01.04 |
 | QrScannerScreen | QrScanController | QRCode, CampsiteRepository | 01.12.01 |
-| CampsiteScreen | CampsiteController | CampsiteRepository | 01.01.05, 01.13.01, 02.01.01 to 02.03.01 |
+| CampsiteScreen | CampsiteController, CampsiteRatingController, CampsiteReviewController | CampsiteRepository, CampsiteRatingRepository, CampsiteReviewRepository, ReservationRepository | 01.01.05, 01.13.01, 01.13.02, 02.01.01 to 02.03.01 |
 | EntrantLotteryDetailsScreen | LotteryController (entrant only) | LotteryRepository | 01.01.06 to 01.02.02 |
 | EntrantReservationsScreen | EntrantReservationsController | ReservationRepository | 01.06.01, 01.06.02 |
-| EntrantReservationDetailsScreen | EntrantReservationsController, CampsiteController | ReservationRepository, CampsiteRepository | 01.06.01, 01.06.02, 01.07.01 |
+| EntrantReservationDetailsScreen | EntrantReservationsController, CampsiteController | ReservationRepository, CampsiteRepository | 01.06.01, 01.06.02, 01.07.01, 01.14.01 |
 | Owner lottery setup/edit screens (Flow 4, #121) | Owner configuration controller supplied by Flow 4 | LotteryRepository | 02.04.01 to 02.04.07, 02.10.01 |
 | OwnerWaitingListScreen | OwnerWaitingListController | LotteryRepository, ProfileRepository, WaitingListContactRepository | 02.09.01 |
 | ReservationsScreen | ReservationController | ReservationRepository | 01.04.01 to 01.07.02, 02.06.01 to 02.08.01, 02.11.01 |
 | OwnerHomeScreen | OwnerReservationsController | ReservationRepository | 02.06.01, 02.07.01 to 02.07.03 |
-| OwnerReservationsScreen | OwnerReservationsController | ReservationRepository | 02.07.01 to 02.07.03 |
+| OwnerReservationsScreen | OwnerReservationsController | ReservationRepository | 02.07.01 to 02.07.03, 02.12.01 |
 | OwnerBookedDatesScreen | OwnerBookedDatesController | CampsiteRepository, ReservationRepository | 02.06.01 |
 | ProfileScreen | ProfileController | ProfileRepository | 01.07.03 to 01.11.01, 03.11.01 |
 | InboxScreen | NotificationController | NotificationRepository | 01.03.01, 01.03.02, 02.10.02 |
-| ConversationScreen | ConversationController | ConversationRepository | 02.12.01 |
-| AdminScreen | AdminController | AdminModeration | 03.01.01 to 03.12.01 |
+| ConversationScreen | ConversationController | ConversationRepository | 01.14.01, 02.12.01 |
+| AdminCampsiteListScreen, AdminCampsiteModerationScreen | AdminCampsiteListController, AdminCampsiteModerationController | CampsiteRepository, CampsiteRatingRepository, CampsiteReviewRepository, ImageRepository | 03.04.01, 03.09.01, 03.10.01 |
+| AdminProfileListScreen, AdminProfileDetailsScreen | AdminProfileListController, AdminProfileDetailsController | ProfileRepository, ImageRepository | 03.05.01 |
+| AdminImageListScreen | AdminImageListController | ImageRepository, CampsiteRepository, ProfileRepository | 03.06.01 |
 
 `CampsiteSearch` and `AdminModeration` are services from the class diagram, and they call the repositories themselves.
+
+Both reservation details screens open the conversation for their reservation.
+`ConversationController` opens it through `ConversationRepository`, listens for new messages,
+and keeps earlier pages visible as replies arrive. If reconnecting skips a page, Load earlier
+starts at the new live page and fills the gap. A rejected local message leaves the chat, while
+its draft remains available to retry. Firestore rules limit the conversation to its
+owner and guest; the shared repository also marks incoming messages read while the chat is open.
 
 The entrant Home route owns the Scan QR code action. `QrScannerScreen` requests
 camera permission and presents a CameraX preview; `QrFrameDecoder` reads QR
@@ -516,3 +529,13 @@ Change `firestore.rules` or `storage.rules` in the same pull request as the feat
 ### When a story needs both
 
 Most stories touch both sides. Do the backend part first, so the frontend has a repository method to call. Then build the screen and controller on top of it, and ship both in one pull request.
+
+### Flow 23: one profile, several roles (#203, #49)
+
+The active role chooses navigation; it does not change Firebase Auth identity or remove stored roles. ProfileScreen delegates selection to ProfileController.onRoleSelected: held roles switch locally, only Owner can be acquired through the existing registration path, and Admin is assigned outside the client. Firestore owner acquisition uses an atomic array union on the roles field, so it cannot overwrite a simultaneous Admin grant or profile edit. Missing, removed or owner-banned profiles cannot acquire Owner. Owner bans apply even when a stale role list still contains Owner; a live ban or role revocation leaves that mode. Switching back to Admin retains the same moderation privileges. The real-navigation and Firebase regression tests exercise the same profile across owner, entrant and admin modes, and reject client admin escalation.
+
+AI use: GPT-6 through Codex assisted Lalith Valluru with this Flow 23 explanation and regression coverage.
+
+### Flow 29: featured campsites (#209)
+
+Entrant Home uses `FeaturedCampsitesController` to watch published campsites and their calendars. `FeaturedCampsites` excludes unpublished sites and those without a free night left in the current season, then ranks the rest by saved choices, prior reservations and lottery entries, ratings and rating count. With no choices or activity, ratings and rating count provide the initial order. The carousel opens the normal campsite details route. The profile's preferences screen saves only the `campsitePreferences` field; it can also clear or skip the choices. Firestore rules validate the preference map, and deleting the profile deletes the choices with it.

@@ -8,7 +8,9 @@
  * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
  * Addanki make the review removal test open the confirmation through
  * pendingRemoval, like the controller does, on November 28, 2026. Sashreek
- * Addanki reviewed it.
+ * Addanki reviewed it. It also helped Sashreek Addanki scroll the list to the
+ * review before checking it, now that the screen is taller (#44), on
+ * November 29, 2026.
  */
 package com.lambda.campsite.view.screens
 
@@ -18,6 +20,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.test.platform.app.InstrumentationRegistry
@@ -32,6 +35,9 @@ import com.lambda.campsite.view.theme.LambdaCampsiteTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onLast
 
 /** Verifies the moderation screen's rows, confirm dialog and retry (US 03.09.01, 03.10.01). */
 class AdminCampsiteModerationScreenTest {
@@ -58,12 +64,40 @@ class AdminCampsiteModerationScreenTest {
         } }
 
         compose.onNodeWithText("Moose Lake Campsite").assertIsDisplayed()
+        // The full details section (US 03.04.01) sits above the lists.
         compose.onNodeWithText(context.getString(R.string.admin_moderation_stars_format, 2))
-            .assertIsDisplayed()
-        compose.onNodeWithText("Rude note left at the site.").assertIsDisplayed()
+            .performScrollTo().assertIsDisplayed()
         compose.onAllNodesWithText(text(R.string.admin_moderation_remove))[0]
-            .performClick()
+            .performScrollTo().performClick()
         compose.runOnIdle { assertEquals(ModerationItemId(true, "entrant-1"), requested) }
+        // The review sits further down the list, which only draws what's on screen.
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Rude note left at the site."))
+        compose.onNodeWithText("Rude note left at the site.").assertIsDisplayed()
+    }
+
+    @Test fun theFullCampsiteDetailsShowAboveTheLists() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val full = Campsite("site-1", "owner-1", "Moose Lake Campsite", "Alberta",
+            description = "Lakeside pitches.", amenities = listOf("Fire pit", "Showers"),
+            maxOccupancy = 6, pricePerNight = 25.0, rules = "Quiet hours at ten.",
+            ratingCount = 2, ratingSum = 7, ownerName = "Avery Stone")
+        compose.setContent { LambdaCampsiteTheme {
+            AdminCampsiteModerationContent(
+                AdminCampsiteModerationUiState(campsite = full, isLoading = false),
+                onRetry = {}, onRemoveRequested = {}, onRemovalConfirmed = {},
+                onRemovalDismissed = {}, onRemovalRetry = {}, onBack = {})
+        } }
+
+        compose.onNodeWithText("Moose Lake Campsite").assertIsDisplayed()
+        compose.onNodeWithText("Avery Stone").assertIsDisplayed()
+        compose.onNodeWithText("Alberta").assertIsDisplayed()
+        compose.onNodeWithText("Lakeside pitches.").assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.admin_campsite_details_occupancy_format, 6))
+            .assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.price_per_night_format, 25.0))
+            .assertIsDisplayed()
+        compose.onNodeWithText("Quiet hours at ten.").assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.admin_campsite_published)).assertIsDisplayed()
     }
 
     @Test fun confirmingTheDialogAsksToRemoveAndReportsTheChoice() {
@@ -80,7 +114,8 @@ class AdminCampsiteModerationScreenTest {
                 onRemovalRetry = {}, onBack = {})
         } }
 
-        compose.onAllNodesWithText(text(R.string.admin_moderation_remove))[0].performClick()
+        compose.onAllNodesWithText(text(R.string.admin_moderation_remove))[0]
+            .performScrollTo().performClick()
         compose.onNodeWithText(text(R.string.admin_moderation_remove_rating_title))
             .assertIsDisplayed()
         compose.onNodeWithText(text(R.string.admin_moderation_confirm_remove)).performClick()
@@ -119,7 +154,11 @@ class AdminCampsiteModerationScreenTest {
                 onRemovalDismissed = {}, onRemovalRetry = {}, onBack = {})
         } }
 
-        compose.onAllNodesWithText(text(R.string.admin_moderation_remove))[1].performClick()
+        // The review is the last row; scroll to it, since the list only draws
+        // what's on screen, then use its Remove.
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Rude note left at the site."))
+        compose.onAllNodesWithText(text(R.string.admin_moderation_remove)).onLast()
+            .performScrollTo().performClick()
         compose.onNodeWithText(text(R.string.admin_moderation_remove_review_title))
             .assertIsDisplayed()
         compose.onNodeWithText(text(R.string.admin_moderation_confirm_remove)).performClick()

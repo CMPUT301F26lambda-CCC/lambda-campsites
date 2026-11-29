@@ -9,10 +9,6 @@
  * (Anthropic), through Claude Code, in November 2026, following the
  * pattern in FirestoreReservationRepository. Aarush Bhat reviewed and
  * committed it.
- *
- * Flow 26: Harmanjoth Kaur, November 2026. Claude Opus 5.5 (Anthropic), through
- * Claude Code, helped add allConversations and allMessages for the admin's
- * message log (US 03.12.01).
  */
 package com.lambda.campsite.model.repository
 
@@ -25,6 +21,7 @@ import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.QuerySnapshot
 import com.lambda.campsite.model.Conversation
+import com.lambda.campsite.model.ConversationMessage
 import com.lambda.campsite.model.Message
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -32,7 +29,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
-import com.lambda.campsite.model.LoggedMessage
 
 /**
  * Keeps conversations in Firestore at `conversations/{reservationId}`, and
@@ -70,26 +66,6 @@ class FirestoreConversationRepository(
                 )
                 .liveSnapshots()
                 .map { it.toConversations() }
-        }
-
-    override fun allConversations(): Flow<List<Conversation>> =
-        auth.signedInUserId().flatMapLatest {
-            conversations.liveSnapshots().map { it.toConversations() }
-        }
-
-    override fun allMessages(): Flow<List<LoggedMessage>> =
-        auth.signedInUserId().flatMapLatest {
-            firestore.collectionGroup(MESSAGES)
-                .orderBy(MessageFields.SENT_AT, Query.Direction.DESCENDING)
-                .liveSnapshots()
-                .map { snapshot ->
-                    snapshot.documents.mapNotNull { document ->
-                        // A message lives at conversations/{reservationId}/messages/{id}.
-                        val conversation = document.reference.parent.parent ?: return@mapNotNull null
-                        if (conversation.parent.id != COLLECTION) return@mapNotNull null
-                        LoggedMessage(conversation.id, MessageFields.fromMap(document.id, document.data.orEmpty()))
-                    }
-                }
         }
 
     override fun messages(reservationId: String): Flow<List<Message>> =
@@ -162,6 +138,23 @@ class FirestoreConversationRepository(
         batch.commit().await()
     }
 
+    override fun allConversations(): Flow<List<Conversation>> =
+        auth.signedInUserId().flatMapLatest {
+            conversations.liveSnapshots().map { it.toConversations() }
+        }
+
+    // The rules grant this its own match block, separate from the
+    // per-conversation owner/guest check, so Firestore's rules validator
+    // can prove this collection-group query safe for an admin without
+    // needing the other check's get() on the parent conversation.
+    override fun allMessages(): Flow<List<ConversationMessage>> =
+        auth.signedInUserId().flatMapLatest {
+            firestore.collectionGroup(MESSAGES)
+                .orderBy(MessageFields.SENT_AT, Query.Direction.DESCENDING)
+                .liveSnapshots()
+                .map { it.toConversationMessages() }
+        }
+
     /** Zeroes this device's own unread count, as the owner or the guest. */
     override suspend fun markRead(reservationId: String) {
         val uid = auth.signedInUserId().first()
@@ -184,6 +177,16 @@ class FirestoreConversationRepository(
     /** The messages in this snapshot, in the order Firestore sent them. */
     private fun QuerySnapshot.toMessages(): List<Message> =
         documents.map { MessageFields.fromMap(it.id, it.data.orEmpty()) }
+
+    /**
+     * The messages in this collection-group snapshot, each with the ID of
+     * the conversation it's in, taken from its document path.
+     */
+    private fun QuerySnapshot.toConversationMessages(): List<ConversationMessage> =
+        documents.map { doc ->
+            val reservationId = requireNotNull(doc.reference.parent.parent).id
+            ConversationMessage(reservationId, MessageFields.fromMap(doc.id, doc.data.orEmpty()))
+        }
 
     private companion object {
         const val COLLECTION = "conversations"

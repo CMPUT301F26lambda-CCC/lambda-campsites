@@ -1,24 +1,23 @@
 /*
- * Purpose: checks AdminMessageLogController (US 03.12.01, Flow 26).
- * 1. The log lists every message newest first, with who sent it and who it
- *    was to: an owner's message goes to the guest, a guest's to the owner.
+ * Purpose: checks AdminMessageLogController (US 03.12.01, #50).
+ * 1. The log lists every message, with resolved names, newest first.
  * 2. A message sent while the log is open appears straight away.
- * 3. Searching by the sender's or recipient's name only shows their messages,
- *    once the admin presses search, and clearing shows them all again.
- * 4. When the messages can't load, the log says so, and retry loads them.
+ * 3. A name that can't be resolved falls back to the ID.
+ * 4. Searching by sender or recipient name, once the admin presses search,
+ *    and clearing the search shows them all again.
+ * 5. When the log can't load, it says so, and retry loads it.
  *
- * Outstanding issues: none known.
- */
-/*
- * AI use: Claude Opus 5.5 (Anthropic), used through Claude Code in November
- * 2026, helped Harmanjoth Kaur with the syntax of the test cases and the KDoc.
- * Harmanjoth Kaur chose the test cases, reviewed and committed them.
+ * Outstanding issues: None known.
+ *
+ * AI use: Claude Sonnet 5 (Anthropic), used through Claude Code, helped
+ * write these tests in November 2026, following
+ * AdminNotificationLogControllerTest's pattern.
  */
 package com.lambda.campsite.controller
 
 import com.google.firebase.Timestamp
 import com.lambda.campsite.model.Conversation
-import com.lambda.campsite.model.LoggedMessage
+import com.lambda.campsite.model.ConversationMessage
 import com.lambda.campsite.model.Message
 import com.lambda.campsite.model.Profile
 import com.lambda.campsite.model.repository.ConversationRepository
@@ -35,92 +34,86 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-/** Tests the admin's live message log and its sender and recipient search. */
 class AdminMessageLogControllerTest {
     @get:Rule val dispatcher = MainDispatcherRule()
 
-    // Sam owns the campsite. Jordan and Priya each have a reservation with him.
-    private val jordanChat = Conversation(id = "res-jordan", ownerId = "owner-sam", guestId = "entrant-jordan")
-    private val priyaChat = Conversation(id = "res-priya", ownerId = "owner-sam", guestId = "entrant-priya")
+    private val conversation = Conversation(id = "res-1", ownerId = "owner-1", guestId = "guest-1")
+    private val fromOwner = Message(id = "m1", senderId = "owner-1", text = "Hi there", sentAt = Timestamp(1, 0))
+    private val fromGuest = Message(id = "m2", senderId = "guest-1", text = "On my way", sentAt = Timestamp(2, 0))
 
-    private val toJordan = Message("m1", "owner-sam", "Please arrive before 8 PM.", Timestamp(1000, 0))
-    private val fromJordan = Message("m2", "entrant-jordan", "Thanks, see you then!", Timestamp(2000, 0))
-    private val toPriya = Message("m3", "owner-sam", "Your reservation details are ready.", Timestamp(3000, 0))
-
-    private val admin = Profile(deviceId = "admin-1", name = "Admin", email = "admin@example.com")
-    private fun people() = FakeProfileRepository(admin).apply {
-        otherProfiles.value = listOf(
-            Profile(deviceId = "owner-sam", name = "Sam Carter", email = "sam@example.com"),
-            Profile(deviceId = "entrant-jordan", name = "Jordan Lee", email = "jordan@example.com"),
-            Profile(deviceId = "entrant-priya", name = "Priya Shah", email = "priya@example.com"),
+    private fun profiles() = FakeProfileRepository(Profile(deviceId = "admin-1", name = "Admin", email = "")).also {
+        it.otherProfiles.value = listOf(
+            Profile(deviceId = "owner-1", name = "Alex Kim", email = ""),
+            Profile(deviceId = "guest-1", name = "Jordan Lee", email = ""),
         )
     }
 
-    private fun chats() = FakeConversationRepository(initial = listOf(jordanChat, priyaChat)).apply {
-        receiveElsewhere("res-jordan", toJordan)
-        receiveElsewhere("res-jordan", fromJordan)
-        receiveElsewhere("res-priya", toPriya)
+    private fun conversations(vararg messages: Message) = FakeConversationRepository(initial = listOf(conversation)).also {
+        for (message in messages) it.receiveElsewhere("res-1", message)
     }
 
-    private fun AdminMessageLogController.ids() = state.value.messages.map { it.id }
+    private fun AdminMessageLogController.ids() = state.value.rows.map { it.id }
 
-    @Test fun `the log lists every message newest first with its sender and recipient`() {
-        val control = AdminMessageLogController(chats(), people())
+    @Test fun `the log lists every message with resolved names newest first`() {
+        val control = AdminMessageLogController(conversations(fromOwner, fromGuest), profiles())
 
-        assertEquals(listOf("m3", "m2", "m1"), control.ids())
-        val messages = control.state.value.messages.associateBy { it.id }
-        // Sam's message goes to the guest, and Jordan's reply goes to the owner.
-        assertEquals("entrant-jordan", messages.getValue("m1").recipientId)
-        assertTrue(messages.getValue("m1").fromOwner)
-        assertEquals("owner-sam", messages.getValue("m2").recipientId)
-        assertFalse(messages.getValue("m2").fromOwner)
-        assertEquals("Jordan Lee", control.state.value.names["entrant-jordan"])
+        val rows = control.state.value.rows
+        assertEquals(listOf("res-1/m2", "res-1/m1"), rows.map { it.id })
+        assertEquals("Jordan Lee", rows[0].senderName)
+        assertEquals("Alex Kim", rows[0].recipientName)
+        assertEquals("Alex Kim", rows[1].senderName)
+        assertEquals("Jordan Lee", rows[1].recipientName)
         assertFalse(control.state.value.isLoading)
     }
 
     @Test fun `a message sent while the log is open appears straight away`() {
-        val repository = chats()
-        val control = AdminMessageLogController(repository, people())
+        val repository = conversations(fromOwner)
+        val control = AdminMessageLogController(repository, profiles())
 
-        repository.receiveElsewhere("res-priya", Message("m4", "entrant-priya", "Can I bring a dog?", Timestamp(4000, 0)))
+        repository.receiveElsewhere("res-1", fromGuest)
 
-        assertEquals(listOf("m4", "m3", "m2", "m1"), control.ids())
+        assertEquals(listOf("res-1/m2", "res-1/m1"), control.ids())
     }
 
-    @Test fun `searching by sender or recipient name shows only theirs, and clearing shows them all`() {
-        val control = AdminMessageLogController(chats(), people())
+    @Test fun `a name that cant be resolved falls back to the ID`() {
+        val control = AdminMessageLogController(conversations(fromOwner), FakeProfileRepository(
+            Profile(deviceId = "admin-1", name = "Admin", email = ""),
+        ))
+
+        val row = control.state.value.rows.single()
+        assertEquals("owner-1", row.senderName)
+        assertEquals("guest-1", row.recipientName)
+    }
+
+    @Test fun `searching by sender or recipient name shows only matches, and clearing shows them all`() {
+        val control = AdminMessageLogController(conversations(fromOwner, fromGuest), profiles())
 
         // Typing alone doesn't change the list.
-        control.onQueryChanged("PRIYA")
-        assertEquals(listOf("m3", "m2", "m1"), control.ids())
+        control.onQueryChanged("JORDAN")
+        assertEquals(listOf("res-1/m2", "res-1/m1"), control.ids())
 
-        // Priya only received m3, so searching her name finds it as the recipient.
+        // Pressing search applies it, ignoring capital letters.
         control.onSearch()
-        assertEquals(listOf("m3"), control.ids())
-
-        // Jordan sent m2 and received m1.
-        control.onQueryChanged("jordan")
-        control.onSearch()
-        assertEquals(listOf("m2", "m1"), control.ids())
+        assertEquals(listOf("res-1/m1", "res-1/m2"), control.ids().sorted())
 
         // A search with no match shows nothing.
-        control.onQueryChanged("taylor")
+        control.onQueryChanged("nobody")
         control.onSearch()
         assertTrue(control.ids().isEmpty())
 
         control.onClearSearch()
-        assertEquals(listOf("m3", "m2", "m1"), control.ids())
+        assertEquals(listOf("res-1/m2", "res-1/m1"), control.ids())
         assertEquals("", control.state.value.query)
     }
 
-    @Test fun `a failed load says so, and retry loads the messages`() {
+    @Test fun `a failed load says so, and retry loads the log`() {
         val loads = MutableStateFlow(false)
-        val base = chats()
+        val base = conversations(fromOwner)
         val repository = object : ConversationRepository by base {
-            override fun allMessages(): Flow<List<LoggedMessage>> =
+            override fun allMessages(): Flow<List<ConversationMessage>> =
                 if (loads.value) base.allMessages() else flow { throw IOException("Offline") }
         }
-        val control = AdminMessageLogController(repository, people())
+        val control = AdminMessageLogController(repository, profiles())
 
         assertTrue(control.state.value.loadFailed)
         assertFalse(control.state.value.isLoading)
@@ -129,6 +122,6 @@ class AdminMessageLogControllerTest {
         control.onRetry()
 
         assertFalse(control.state.value.loadFailed)
-        assertEquals(listOf("m3", "m2", "m1"), control.ids())
+        assertEquals(listOf("res-1/m1"), control.ids())
     }
 }

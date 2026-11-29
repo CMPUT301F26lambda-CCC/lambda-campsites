@@ -1,6 +1,6 @@
 /*
  * Purpose: Checks the admin's campsite list in Compose: rows with their
- * published state, the empty state and the failure retry.
+ * owner, published state, the empty state and the failure retry.
  * Outstanding issues: None known.
  * AI use: GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav Sethi write
  * these Flow 27 UI tests, following OwnerCampsiteListScreen's tests; human
@@ -9,6 +9,8 @@
  * Addanki fix the published-state check and split the empty and failed
  * states into their own tests, on November 28, 2026. Sashreek Addanki
  * reviewed it.
+ * Flow 24 (#44): GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav Sethi
+ * add the owner-line and unknown-owner checks; human review is pending.
  */
 package com.lambda.campsite.view.screens
 
@@ -30,7 +32,8 @@ class AdminCampsiteListScreenTest {
     private fun text(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
     @Test fun rowsShowTheirPublishedStateAndOpenTheModerationScreen() {
-        val published = Campsite("site-1", "owner-1", "Moose Lake Campsite", "Alberta")
+        val published = Campsite("site-1", "owner-1", "Moose Lake Campsite", "Alberta",
+            ownerName = "Avery Stone")
         val unpublished = Campsite("site-2", "owner-2", "Hidden Pines", "Alberta",
             published = false)
         var opened: Campsite? = null
@@ -43,11 +46,23 @@ class AdminCampsiteListScreenTest {
         compose.onNodeWithText(text(R.string.admin_campsite_list_title)).assertIsDisplayed()
         compose.onNodeWithText("Moose Lake Campsite").assertIsDisplayed()
         compose.onNodeWithText("Hidden Pines").assertIsDisplayed()
-        // The row reads "Alberta · Unpublished", so match part of its text.
+        // Each row names its owner, its location and its published state
+        // (US 03.04.01); the subtitle joins them with separators.
+        compose.onNodeWithText("Avery Stone", substring = true).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.admin_campsite_unpublished), substring = true)
             .assertIsDisplayed()
         compose.onNodeWithText("Hidden Pines").performClick()
         compose.runOnIdle { assertEquals("site-2", opened?.id) }
+    }
+
+    @Test fun aRowWithoutAnOwnerNameSaysTheOwnerIsUnknown() {
+        compose.setContent { LambdaCampsiteTheme {
+            AdminCampsiteListContent(
+                listOf(Campsite("site-1", "owner-1", "Moose Lake Campsite", "Alberta")),
+                isLoading = false, loadFailed = false, onCampsiteClick = {}, onRetry = {})
+        } }
+        compose.onNodeWithText(text(R.string.admin_owner_unknown), substring = true)
+            .assertIsDisplayed()
     }
 
     @Test fun anEmptyListSaysSo() {

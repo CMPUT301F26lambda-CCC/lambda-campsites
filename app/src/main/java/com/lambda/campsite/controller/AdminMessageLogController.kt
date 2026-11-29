@@ -1,18 +1,14 @@
 /*
- * Purpose: the admin's message log (US 03.12.01, Flow 26). It listens to
- * every message owners and entrants have sent each other, newest first, so
- * the log stays current as new ones are sent. Each entry shows who sent it,
- * who it was to, what it said and when. The admin can search the log by the
- * sender's or recipient's name or ID: the search applies when they press the
- * search button, like the notification log.
+ * Purpose: the admin's message log (US 03.12.01, #50). It listens to every
+ * message across every conversation, newest first, resolves each one's
+ * sender and recipient to their profile name, and lets the admin search by
+ * either, applied on search like the notification log's recipient search.
  *
- * Outstanding issues: none known.
- */
-/*
- * AI use: Claude Opus 5.5 (Anthropic), used through Claude Code in November
- * 2026, helped Harmanjoth Kaur with the Kotlin code for combining messages,
- * conversations and names, and with the KDoc. Harmanjoth Kaur reviewed and
- * committed it.
+ * Outstanding issues: None known.
+ *
+ * AI use: Claude Sonnet 5 (Anthropic), used through Claude Code, helped
+ * write this file in November 2026, following AdminNotificationLogController's
+ * pattern.
  */
 package com.lambda.campsite.controller
 
@@ -23,8 +19,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.google.firebase.Timestamp
 import com.lambda.campsite.LambdaApplication
-import com.lambda.campsite.model.Conversation
-import com.lambda.campsite.model.LoggedMessage
 import com.lambda.campsite.model.repository.ConversationRepository
 import com.lambda.campsite.model.repository.ProfileRepository
 import kotlinx.coroutines.CancellationException
@@ -38,40 +32,35 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * One message in the admin's message log (US 03.12.01).
- * @property id the message's ID.
- * @property reservationId the reservation the conversation is about.
- * @property senderId who sent it.
- * @property recipientId who it was sent to, or `null` if its conversation
- *   can't be found.
- * @property fromOwner `true` when the campsite's owner sent it, `false` when
- *   the entrant did.
- * @property text what the message said.
- * @property sentAt when it was sent.
+ * One row in the admin's message log, with its sender's and recipient's
+ * resolved names (US 03.12.01).
+ *
+ * @property id the message's document ID, unique within its conversation.
+ * @property senderName the sender's profile name, or their user ID if it
+ *   couldn't be resolved.
+ * @property recipientName the other side's profile name, or their user ID.
+ * @property text what was sent.
+ * @property sentAt when the server received it.
  */
-data class AdminMessageLogEntry(
+data class AdminMessageLogRow(
     val id: String,
-    val reservationId: String,
-    val senderId: String,
-    val recipientId: String?,
-    val fromOwner: Boolean,
+    val senderName: String,
+    val recipientName: String,
     val text: String,
     val sentAt: Timestamp,
 )
 
 /**
  * What the admin's message log shows (US 03.12.01).
- * @property messages the messages that match [submittedQuery], newest first.
- * @property names each person's name by their ID, so the log shows names instead of IDs.
+ * @property rows the messages that match [submittedQuery], newest first.
  * @property query the text in the search box, which isn't applied until the
  *   admin presses search.
  * @property submittedQuery the search that's applied, or blank for every message.
- * @property isLoading `true` until the messages load for the first time.
- * @property loadFailed `true` when the messages couldn't load.
+ * @property isLoading `true` until the log loads for the first time.
+ * @property loadFailed `true` when the log couldn't load.
  */
 data class AdminMessageLogUiState(
-    val messages: List<AdminMessageLogEntry> = emptyList(),
-    val names: Map<String, String> = emptyMap(),
+    val rows: List<AdminMessageLogRow> = emptyList(),
     val query: String = "",
     val submittedQuery: String = "",
     val isLoading: Boolean = true,
@@ -79,25 +68,22 @@ data class AdminMessageLogUiState(
 )
 
 /**
- * Shows the admin every message owners and entrants sent each other, and
- * lets them search it by person (US 03.12.01).
+ * Shows the admin every message across every conversation, with each
+ * side's name instead of their ID, and lets them search it by sender or
+ * recipient (US 03.12.01).
  *
- * A message only stores who sent it, so its conversation gives the other
- * person: the owner's messages go to the guest, and the guest's to the
- * owner. The list is live, so a message sent while the admin has the log
- * open appears straight away. A message matches the search when the
- * sender's or recipient's name or ID contains the search text, ignoring
- * capital letters.
+ * The list is live, so a message sent while the log is open appears
+ * straight away. A message's recipient is worked out from its
+ * conversation: whichever of the owner or guest didn't send it.
  *
- * @param conversations where every conversation and message is loaded from.
- * @param profiles where everyone's names come from.
+ * @param conversationRepository where every conversation and message comes from.
+ * @param profileRepository where every profile's name comes from.
  */
 class AdminMessageLogController(
-    private val conversations: ConversationRepository,
-    private val profiles: ProfileRepository,
+    private val conversationRepository: ConversationRepository,
+    private val profileRepository: ProfileRepository,
 ) : ViewModel() {
-    private var all = emptyList<AdminMessageLogEntry>()
-    private var names = emptyMap<String, String>()
+    private var all = emptyList<AdminMessageLogRow>()
     private var listener: Job? = null
     private val mutableState = MutableStateFlow(AdminMessageLogUiState())
 
@@ -113,18 +99,18 @@ class AdminMessageLogController(
         mutableState.update { it.copy(query = query) }
     }
 
-    /** Applies the text in the search box, so only matching messages show. */
+    /** Applies the text in the search box, so only matching rows show. */
     fun onSearch() {
         val query = state.value.query.trim()
-        mutableState.update { it.copy(submittedQuery = query, messages = matching(query)) }
+        mutableState.update { it.copy(submittedQuery = query, rows = matching(query)) }
     }
 
-    /** Clears the search, so every message shows again. */
+    /** Clears the search, so every row shows again. */
     fun onClearSearch() {
-        mutableState.update { it.copy(query = "", submittedQuery = "", messages = all) }
+        mutableState.update { it.copy(query = "", submittedQuery = "", rows = all) }
     }
 
-    /** Starts listening again after the messages couldn't load. */
+    /** Starts listening again after the log couldn't load. */
     fun onRetry() = observe()
 
     private fun observe() {
@@ -132,53 +118,41 @@ class AdminMessageLogController(
         mutableState.update { it.copy(isLoading = true, loadFailed = false) }
         listener = viewModelScope.launch {
             combine(
-                conversations.allMessages(),
-                conversations.allConversations(),
-                // Without names the log still works, and shows IDs instead.
-                profiles.allProfiles().catch { emit(emptyList()) },
-            ) { messages, chats, people ->
-                entries(messages, chats.associateBy { it.id }) to people.associate { it.deviceId to it.name }
+                conversationRepository.allConversations(),
+                conversationRepository.allMessages(),
+                profileRepository.allProfiles(),
+            ) { conversations, messages, profiles ->
+                val conversationsById = conversations.associateBy { it.id }
+                val namesById = profiles.associateBy({ it.deviceId }, { it.name })
+                messages.mapNotNull { entry ->
+                    val conversation = conversationsById[entry.reservationId] ?: return@mapNotNull null
+                    val senderId = entry.message.senderId
+                    val recipientId =
+                        if (senderId == conversation.ownerId) conversation.guestId else conversation.ownerId
+                    AdminMessageLogRow(
+                        id = "${entry.reservationId}/${entry.message.id}",
+                        senderName = namesById[senderId]?.takeIf { it.isNotBlank() } ?: senderId,
+                        recipientName = namesById[recipientId]?.takeIf { it.isNotBlank() } ?: recipientId,
+                        text = entry.message.text,
+                        sentAt = entry.message.sentAt,
+                    )
+                }.sortedByDescending { it.sentAt }
             }
                 .catch { failure ->
                     if (failure is CancellationException) throw failure
                     mutableState.update { it.copy(isLoading = false, loadFailed = true) }
                 }
-                .collect { (loaded, loadedNames) ->
-                    all = loaded
-                    names = loadedNames
-                    mutableState.update {
-                        it.copy(
-                            messages = matching(it.submittedQuery),
-                            names = loadedNames,
-                            isLoading = false,
-                            loadFailed = false,
-                        )
-                    }
+                .collect { rows ->
+                    all = rows
+                    mutableState.update { it.copy(rows = matching(it.submittedQuery), isLoading = false, loadFailed = false) }
                 }
         }
     }
 
-    private fun entries(messages: List<LoggedMessage>, chats: Map<String, Conversation>): List<AdminMessageLogEntry> =
-        messages.map { logged ->
-            val chat = chats[logged.reservationId]
-            val fromOwner = logged.message.senderId == chat?.ownerId
-            AdminMessageLogEntry(
-                id = logged.message.id,
-                reservationId = logged.reservationId,
-                senderId = logged.message.senderId,
-                recipientId = chat?.let { if (fromOwner) it.guestId else it.ownerId },
-                fromOwner = fromOwner,
-                text = logged.message.text,
-                sentAt = logged.message.sentAt,
-            )
-        }
-
-    private fun matching(query: String): List<AdminMessageLogEntry> =
-        if (query.isBlank()) all else all.filter { entry ->
-            listOfNotNull(entry.senderId, entry.recipientId).any { id ->
-                id.contains(query, ignoreCase = true) ||
-                        names[id].orEmpty().contains(query, ignoreCase = true)
-            }
+    private fun matching(query: String): List<AdminMessageLogRow> =
+        if (query.isBlank()) all
+        else all.filter {
+            it.senderName.contains(query, ignoreCase = true) || it.recipientName.contains(query, ignoreCase = true)
         }
 
     companion object {

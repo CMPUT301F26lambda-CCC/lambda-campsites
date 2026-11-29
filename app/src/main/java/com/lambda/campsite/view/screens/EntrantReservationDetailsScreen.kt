@@ -1,5 +1,5 @@
 /*
- * Purpose: Shows entrant reservation details and cancellation actions for Flow 10.
+ * Purpose: Shows entrant reservation details, cancellation and messaging actions.
  * Outstanding issues: None known.
  * Feature owner: Sreeman Reddy, Flow 10 (#127), November 2026.
  * AI use: GPT-6 (OpenAI), through Codex, assisted me with this screen.
@@ -109,6 +109,7 @@ fun EntrantReservationDetailsScreen(
     controller: EntrantReservationsController,
     campsiteController: CampsiteController?,
     onBack: () -> Unit,
+    onMessage: () -> Unit = {},
 ) {
     val state by controller.state.collectAsStateWithLifecycle()
     val location = campsiteController?.state?.collectAsStateWithLifecycle()?.value?.campsite?.location
@@ -176,7 +177,7 @@ fun EntrantReservationDetailsScreen(
     }
     EntrantReservationDetailsContent(reservationId, state, location,
         controller::onCancelRequested, controller::onCancelDismissed, controller::onCancelConfirmed,
-        onBack, controller::onRetry, snackbar, onExport, exportInProgress)
+        onBack, controller::onRetry, snackbar, onExport, exportInProgress, onMessage)
 }
 
 /** Full-height Figma detail screen, with the shared navigation bar outside it. */
@@ -194,6 +195,7 @@ fun EntrantReservationDetailsContent(
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
     onExport: (() -> Unit)? = null,
     exportInProgress: Boolean = false,
+    onMessage: () -> Unit = {},
 ) {
     StatusBarIconStyle(darkIcons = false)
     val reservation = state.reservation(reservationId)
@@ -235,7 +237,8 @@ fun EntrantReservationDetailsContent(
                         contentAlignment = Alignment.Center) {
                         Text(stringResource(R.string.flow10_reservation_unavailable))
                     }
-                    else -> ReservationDetails(reservation, state, location, onCancelRequested, onExport, exportInProgress)
+                    else -> ReservationDetails(reservation, state, location, onCancelRequested, onExport,
+                        exportInProgress, onMessage)
                 }
             }
         }
@@ -249,7 +252,8 @@ fun EntrantReservationDetailsContent(
 /** Reservation facts and cancellation policy shown in the Figma detail card. */
 @Composable
 private fun ReservationDetails(reservation: Reservation, state: EntrantReservationsUiState,
-    location: String?, onCancelRequested: (String) -> Unit, onExport: (() -> Unit)?, exportInProgress: Boolean) {
+    location: String?, onCancelRequested: (String) -> Unit, onExport: (() -> Unit)?,
+    exportInProgress: Boolean, onMessage: () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 12.dp),
@@ -287,6 +291,10 @@ private fun ReservationDetails(reservation: Reservation, state: EntrantReservati
                         Text(stringResource(if (reservation.status == ReservationStatus.CANCELLED)
                             R.string.cancellation_csv_download else R.string.reservation_csv_download))
                     }
+                }
+                Button(onClick = onMessage, modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = ForestGreen)) {
+                    Text(stringResource(R.string.flow20_message_owner))
                 }
             }
             Spacer(Modifier.height(if (state.canCancel(reservation)) 104.dp else 24.dp))

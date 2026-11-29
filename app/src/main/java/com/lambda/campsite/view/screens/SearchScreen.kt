@@ -57,9 +57,11 @@ import com.lambda.campsite.model.MatchScore
 @Composable
 fun SearchScreen(controller: SearchController, onCampsiteClick: (String) -> Unit, profileName: String? = null,
                  onInbox: (() -> Unit)? = null, unreadCount: Int = 0,
-                 filterController: CampsiteFilterController = viewModel(factory = CampsiteFilterController.Factory)) {
+                 filterController: CampsiteFilterController = viewModel(factory = CampsiteFilterController.Factory),
+                 featuredController: FeaturedCampsitesController = viewModel(factory = FeaturedCampsitesController.Factory)) {
     val state by controller.state.collectAsStateWithLifecycle()
     val filters by filterController.state.collectAsStateWithLifecycle()
+    val featured by featuredController.state.collectAsStateWithLifecycle()
     // The filters work on whatever the entrant searched for (Flow 15).
     LaunchedEffect(state.results) { filterController.onSearchResultsChanged(state.results) }
     // Scored in the same frame the filters change, so the list never shows old scores (#71).
@@ -74,6 +76,7 @@ fun SearchScreen(controller: SearchController, onCampsiteClick: (String) -> Unit
         onSubmitSearch = controller::onSubmitSearch, onClearSearch = { controller.onSearch("") }, profileName = profileName,
         filters = filters, onApplyFilters = filterController::onApplyFilters, onClearFilters = filterController::onClearFilters,
         onInbox = onInbox, unreadCount = unreadCount, onRetryCalendars = filterController::onRetry,
+        featured = { FeaturedCampsiteCarousel(featured, onCampsiteClick, featuredController::onRetry) },
         status = { camp ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             val lottery: LotteryController = viewModel(key = "search-lottery-${camp.id}",
@@ -109,7 +112,8 @@ fun SearchContent(state: SearchUiState, onSearch: (String) -> Unit, onRetry: () 
                   status: @Composable (Campsite) -> Unit = {}, onInbox: (() -> Unit)? = null, unreadCount: Int = 0,
                   filters: CampsiteFilterUiState = CampsiteFilterUiState(),
                   onApplyFilters: (String, LocalDate?, LocalDate?, Int?) -> Unit = { _, _, _, _ -> },
-                  onClearFilters: () -> Unit = {}, onRetryCalendars: () -> Unit = onRetry) {
+                  onClearFilters: () -> Unit = {}, onRetryCalendars: () -> Unit = onRetry,
+                  featured: @Composable () -> Unit = {}) {
     val keyboard = LocalSoftwareKeyboardController.current
     var showFilters by rememberSaveable { mutableStateOf(false) }
     val submit = { onSubmitSearch(); keyboard?.hide(); Unit }
@@ -117,8 +121,9 @@ fun SearchContent(state: SearchUiState, onSearch: (String) -> Unit, onRetry: () 
     Scaffold(containerColor = ForestGreen, topBar = { EntrantSearchHeader(profileName, onInbox, unreadCount) }) { padding ->
         Surface(Modifier.fillMaxSize().padding(padding), color = Mint, contentColor = CampOnSurface,
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 24.dp),
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 112.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                item { featured() }
                 item {
                     Text(stringResource(R.string.entrant_campsite_find_title), color = ForestGreen,
                         style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })

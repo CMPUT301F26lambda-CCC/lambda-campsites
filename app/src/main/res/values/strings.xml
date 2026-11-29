@@ -24,12 +24,17 @@
   2026. Harmanjoth Kaur reviewed and committed them.
   Flow 27 (#195, #196): GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav
   Sethi write the admin moderation strings in November 2026; human review pending.
+  Flow 24 (#44, #45, #46): the same assistant helped write the admin browse
+  strings for campsites, profiles and images in November 2026; human review
+  pending.
 
   Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
   Addanki add the TalkBack stepper, selection, photo and label strings (#74,
   #76, #78, #80), on November 28, 2026. Sashreek Addanki reviewed them. It
   also helped Sashreek Addanki reword the campsite removal warning (#41), on
-  November 28, 2026.
+  November 28, 2026. It also helped Sashreek Addanki add the named image Remove
+  label (#46), and the note on why a removed or banned profile can't be
+  deleted (#217), on November 29, 2026.
 -->
 <!-- Follow-up #172: Lalith Valluru, 2026-11-04. OpenAI GPT-6 through Codex assisted with edit labels and plurals; human review pending. -->
 <resources>
@@ -403,6 +408,17 @@
     <string name="campsite_header_title">Campsite</string>
     <string name="campsite_price_rules_heading">Price and rules</string>
     <string name="campsite_ratings_heading">Ratings</string>
+    <string name="campsite_rating_prompt">Rate this campsite</string>
+    <string name="campsite_rating_yours">Your rating · tap a star to change it</string>
+    <string name="campsite_rating_completed_stay">You can rate this campsite after a completed stay.</string>
+    <string name="campsite_rating_load_failed">Could not load your rating. Check your connection and retry.</string>
+    <string name="campsite_rating_sheet_title">Rate %1$s</string>
+    <string name="campsite_rating_star_choice">%1$d out of 5 stars</string>
+    <string name="campsite_rating_selected">%1$d out of 5</string>
+    <string name="campsite_rating_change_hint">You can change your rating later. Only your latest rating counts.</string>
+    <string name="campsite_rating_save_failed">Could not save your rating. Check your connection and try again.</string>
+    <string name="campsite_rating_saved">Rating saved.</string>
+    <string name="campsite_rating_submit">Submit</string>
     <string name="campsite_no_active_badge">No active lottery</string>
     <string name="campsite_open_badge">Lottery open</string>
     <string name="campsite_status_loading">Checking lottery status…</string>
@@ -460,6 +476,7 @@
     <string name="settings_account">Account</string>
     <string name="settings_delete_profile">Delete profile</string>
     <string name="settings_delete_profile_desc">Permanently remove your profile from this phone</string>
+    <string name="settings_delete_profile_blocked">Not available while your profile is removed or your owner role is banned</string>
     <string name="delete_dialog_title">Delete your profile?</string>
     <string name="delete_dialog_message">This permanently deletes your name, contact details and profile picture, and removes you from any waiting lists you\'ve joined. This can\'t be undone.</string>
     <string name="delete_profile_failed">Could not delete your profile. Check your connection and try again.</string>
@@ -588,6 +605,73 @@
     <string name="admin_moderation_rating_removed">Rating removed.</string>
     <string name="admin_moderation_review_removed">Review removed.</string>
     <string name="admin_moderation_removing">Removing…</string>
+
+    <!-- Flow 24: the admin browses campsites, profiles and images (US 03.04.01, 03.05.01, 03.06.01) -->
+    <string name="admin_owner_unknown">Unknown owner</string>
+    <string name="admin_campsite_details_owner">Owner</string>
+    <string name="admin_campsite_details_location">Location</string>
+    <string name="admin_campsite_details_description">Description</string>
+    <string name="admin_campsite_details_none">None given.</string>
+    <string name="admin_campsite_details_occupancy">Max occupancy</string>
+    <string name="admin_campsite_details_occupancy_format">Up to %1$d guests</string>
+    <string name="admin_campsite_details_price">Price per night</string>
+    <string name="admin_campsite_details_no_price">No price given.</string>
+
+    <string name="admin_profile_list_title">All profiles</string>
+    <string name="admin_profile_list_empty">No profiles have been created.</string>
+    <string name="admin_profile_list_load_failed">Could not load profiles.</string>
+    <string name="admin_profile_details_title">Profile</string>
+    <string name="admin_profile_details_load_failed">Could not load this profile.</string>
+    <string name="admin_profile_details_no_such_profile">This profile is no longer in the app.</string>
+    <string name="admin_profile_details_email">Email</string>
+    <string name="admin_profile_details_phone">Phone</string>
+    <string name="admin_profile_details_no_phone">Not given.</string>
+    <string name="admin_profile_details_roles">Roles</string>
+    <string name="admin_profile_details_notifications">Notifications</string>
+    <string name="admin_profile_details_policy">App policy</string>
+    <string name="admin_profile_details_notifications_on">Notifications are on.</string>
+    <string name="admin_profile_details_notifications_off">Notifications are off.</string>
+    <string name="admin_profile_details_policy_format">Agreed to policy version %1$d.</string>
+    <string name="admin_profile_details_policy_none">Hasn\'t agreed to the app policy yet.</string>
+    <string name="admin_profile_details_status_active">Active</string>
+    <string name="admin_profile_details_status_removed">Removed</string>
+    <string name="admin_profile_details_owner_banned">Owner banned</string>
+
+    <string name="admin_image_list_title">All images</string>
+    <string name="admin_image_list_empty">No images have been uploaded.</string>
+    <string name="admin_image_list_load_failed">Could not load images.</string>
+    <string name="admin_image_campsite_format">Campsite · %1$s</string>
+    <string name="admin_image_profile_format">Profile · %1$s</string>
+    <string name="admin_image_unused">Not in use</string>
+    <string name="admin_image_uploaded_by_format">Uploaded by %1$s</string>
+    <string name="admin_image_uploader_unknown">Uploader unknown</string>
+    <string name="admin_image_thumbnail">Image preview</string>
+    <string name="admin_image_remove">Remove</string>
+    <string name="admin_image_remove_named">Remove image, %1$s</string>
+    <string name="admin_image_remove_title">Remove this image?</string>
+    <string name="admin_image_remove_body">Its file is deleted, and the campsite or profile using it falls back to its placeholder. This can\'t be undone.</string>
+    <string name="admin_image_confirm_remove">Remove it</string>
+    <string name="admin_image_keep">Keep it</string>
+    <string name="admin_image_removal_failed">Could not remove it. Check the connection and try again.</string>
+    <string name="admin_image_removed">Image removed.</string>
+    <string name="admin_image_removing">Removing&#8230;</string>
+
+    <!-- Flow 20: reservation conversations (US 01.14.01, 02.12.01) -->
+    <string name="flow20_message_guest">Message guest</string>
+    <string name="flow20_message_owner">Message campsite owner</string>
+    <string name="flow20_owner_context">%1$s · %2$s</string>
+    <string name="flow20_entrant_context">Message from %1$s</string>
+    <string name="flow20_private">Only the owner, entrant, and admins can view this conversation.</string>
+    <string name="flow20_load_failed">Could not load this conversation.</string>
+    <string name="flow20_older_messages">Earlier messages</string>
+    <string name="flow20_older_failed">Could not load earlier messages. Tap to retry.</string>
+    <string name="flow20_empty">No messages yet. Start the conversation below.</string>
+    <string name="flow20_send_failed">Not sent. Tap to retry.</string>
+    <string name="flow20_write_message">Write a message</string>
+    <string name="flow20_send">Send message</string>
+    <string name="flow20_owner_fallback">Campsite owner</string>
+    <string name="flow20_title">Conversation</string>
+    <string name="flow20_sending_time">Sending…</string>
     <string name="reservation_csv_download">Download reservation CSV</string>
     <string name="reservation_csv_saved">Reservation CSV saved.</string>
     <string name="reservation_csv_failed">Could not save the CSV. Tap Download again to retry.</string>
@@ -601,4 +685,30 @@
     <string name="map_location_pin">Campsite location pin</string>
     <string name="a11y_selected">Selected</string>
     <string name="a11y_not_selected">Not selected</string>
+    <string name="featured_title">Featured campsites</string>
+    <string name="featured_loading">Finding featured campsites…</string>
+    <string name="featured_load_failed">Featured campsites could not be loaded.</string>
+    <string name="featured_empty">No campsites with upcoming free nights are available yet.</string>
+    <string name="featured_retry">Try again</string>
+    <string name="featured_retry_photos">Retry photos</string>
+    <string name="featured_preferences_title">Campsite preferences</string>
+    <string name="featured_preferences_intro">Choose what you like. You can skip this and still see featured campsites.</string>
+    <string name="featured_locations">Preferred locations</string>
+    <string name="featured_locations_hint">Separate places with commas, for example Banff, Jasper</string>
+    <string name="featured_guests">Typical number of guests</string>
+    <string name="featured_min_price">Minimum price per night</string>
+    <string name="featured_max_price">Maximum price per night</string>
+    <string name="featured_amenities">Amenities and tags</string>
+    <string name="featured_amenities_hint">Separate choices with commas, for example showers, lakeside</string>
+    <string name="featured_invalid">Enter up to 5 locations, 10 amenities, 1–50 guests, and a valid price range.</string>
+    <string name="featured_save_failed">Could not save preferences. Check the connection and try again.</string>
+    <string name="featured_save">Save preferences</string>
+    <string name="featured_clear">Clear preferences</string>
+    <string name="featured_skip">Skip for now</string>
+    <string name="featured_lottery_open">Lottery open</string>
+    <string name="featured_price_unknown">Price not listed</string>
+    <string name="featured_rating_unknown">No ratings yet</string>
+    <string name="featured_rating_format">%1$.1f stars (%2$d)</string>
+    <string name="featured_photo">Photo of %1$s</string>
+    <string name="featured_card_details">View %1$s details</string>
 </resources>

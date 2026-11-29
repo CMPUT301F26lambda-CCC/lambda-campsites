@@ -1,3 +1,4 @@
+// Flow 23 (#203): GPT-6 through Codex assisted Lalith Valluru with role selection and restriction checks.
 /*
  * Purpose: the controller (an Android ViewModel) for the profile screen and
  * for which role the app is used as. It sits between the profile screens
@@ -34,6 +35,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.lambda.campsite.LambdaApplication
 import com.lambda.campsite.model.Profile
+import com.lambda.campsite.model.CampsitePreferences
 import com.lambda.campsite.model.Role
 import com.lambda.campsite.model.repository.ProfileRepository
 import com.lambda.campsite.model.repository.ProfileSignInException
@@ -70,12 +72,14 @@ enum class ProfileError {
  * @property activeRole the role the app is being used as, which picks the nav bar.
  * @property error why the last action failed, or `null` if it worked.
  * @property isDeleting whether the confirmed profile deletion is still running.
+ * @property isSavingPreferences whether a featured choice save is in progress.
  */
 data class ProfileUiState(
     val profile: Profile? = null,
     val activeRole: Role = Role.ENTRANT,
     val error: ProfileError? = null,
     val isDeleting: Boolean = false,
+    val isSavingPreferences: Boolean = false,
 )
 
 /**
@@ -114,7 +118,9 @@ class ProfileController(
                 .collect { profile ->
                     _state.update { current ->
                         // If the active role was taken away, for example by an admin, go back to entrant.
-                        val role = if (profile.hasRole(current.activeRole)) current.activeRole else Role.ENTRANT
+                        val role = if (profile.hasRole(current.activeRole) &&
+                            !(current.activeRole == Role.OWNER && profile.ownerBanned)
+                        ) current.activeRole else Role.ENTRANT
                         current.copy(
                             profile = profile,
                             activeRole = role,
@@ -128,11 +134,22 @@ class ProfileController(
     /** Switches the app to [role], for the "Use the app as" buttons (US 03.11.01). */
     fun onSwitchRole(role: Role) {
         val profile = _state.value.profile ?: return
+        if (role == Role.OWNER && profile.ownerBanned) {
+            _state.update { it.copy(error = ProfileError.OWNER_BANNED) }
+            return
+        }
         if (!profile.hasRole(role)) {
             _state.update { it.copy(error = ProfileError.ROLE_NOT_HELD) }
             return
         }
         _state.update { it.copy(activeRole = role, error = null) }
+    }
+
+    /** Selects a held role, or requests Owner without ever granting Admin (Flow 23, #203). */
+    fun onRoleSelected(role: Role) {
+        val profile = _state.value.profile ?: return
+        if (role == Role.OWNER && !profile.hasRole(Role.OWNER)) onBecomeOwner()
+        else onSwitchRole(role)
     }
 
     /**
@@ -147,7 +164,7 @@ class ProfileController(
         }
         viewModelScope.launch {
             try {
-                repository.save(profile.becomeOwner())
+                repository.addOwnerRole()
                 _state.update { it.copy(activeRole = Role.OWNER, error = null) }
             } catch (e: CancellationException) {
                 throw e
@@ -256,6 +273,27 @@ class ProfileController(
                 throw e
             } catch (e: Exception) {
                 _state.update { it.copy(error = ProfileError.SAVE_FAILED) }
+            }
+        }
+    }
+
+    /** Saves or clears the entrant's featured choices without replacing their other profile fields. */
+    fun onSaveCampsitePreferences(preferences: CampsitePreferences, onSaved: () -> Unit = {}) {
+        if (_state.value.profile == null || _state.value.isDeleting || _state.value.isSavingPreferences) return
+        if (!preferences.isValid()) {
+            _state.update { it.copy(error = ProfileError.SAVE_FAILED) }
+            return
+        }
+        _state.update { it.copy(isSavingPreferences = true, error = null) }
+        viewModelScope.launch {
+            try {
+                repository.saveCampsitePreferences(preferences)
+                _state.update { it.copy(isSavingPreferences = false, error = null) }
+                onSaved()
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (_: Exception) {
+                _state.update { it.copy(isSavingPreferences = false, error = ProfileError.SAVE_FAILED) }
             }
         }
     }

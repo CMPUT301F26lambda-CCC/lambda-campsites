@@ -10,17 +10,13 @@
  * AI use: Coded by Aarush Bhat with the assistance of Claude Sonnet 5
  * (Anthropic), through Claude Code, in November 2026, following the
  * pattern in ReservationRepository. Aarush Bhat reviewed and committed it.
- *
- * Flow 26: Harmanjoth Kaur, November 2026. Claude Opus 5.5 (Anthropic), through
- * Claude Code, helped add allConversations and allMessages for the admin's
- * message log (US 03.12.01).
  */
 package com.lambda.campsite.model.repository
 
 import com.lambda.campsite.model.Conversation
+import com.lambda.campsite.model.ConversationMessage
 import com.lambda.campsite.model.Message
 import kotlinx.coroutines.flow.Flow
-import com.lambda.campsite.model.LoggedMessage
 
 /**
  * Watches conversations and messages, and opens a conversation, sends a
@@ -38,19 +34,6 @@ interface ConversationRepository {
      * conversation nobody has opened yet isn't in this list.
      */
     fun myConversations(): Flow<List<Conversation>>
-
-    /**
-     * Every conversation in the app, sent again whenever one changes. Only an
-     * admin can read them all, for the message log (US 03.12.01).
-     */
-    fun allConversations(): Flow<List<Conversation>>
-
-    /**
-     * Every message in every conversation, newest first, sent again whenever
-     * one is sent. Only an admin can read them all, for the message log
-     * (US 03.12.01).
-     */
-    fun allMessages(): Flow<List<LoggedMessage>>
 
     /**
      * The newest page of messages in the conversation with this
@@ -92,4 +75,17 @@ interface ConversationRepository {
      * @throws Exception if the server can't be reached.
      */
     suspend fun markRead(reservationId: String)
+
+    /**
+     * Every conversation, anyone's, in no particular order, sent again
+     * whenever one changes (US 03.12.01). Only an admin can read it.
+     */
+    fun allConversations(): Flow<List<Conversation>>
+
+    /**
+     * Every message across every conversation, in no particular order, sent
+     * again whenever one arrives (US 03.12.01). Only an admin can read it;
+     * [messages] is what the chat screen uses for one conversation.
+     */
+    fun allMessages(): Flow<List<ConversationMessage>>
 }

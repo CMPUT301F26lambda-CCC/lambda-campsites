@@ -9,6 +9,11 @@
  * (Anthropic), through Claude Code, in November 2026, following
  * docs/architecture.md section 4 and the Message class in the team's class
  * diagram. Aarush Bhat reviewed and committed it.
+ *
+ * ConversationMessage was added by Aarush Bhat with the assistance of
+ * Claude Sonnet 5 (Anthropic), through Claude Code, in November 2026, for
+ * the admin message log (US 03.12.01, #50). Aarush Bhat reviewed and
+ * committed it.
  */
 package com.lambda.campsite.model
 
@@ -29,4 +34,20 @@ data class Message(
     val senderId: String,
     val text: String,
     val sentAt: Timestamp,
+)
+
+/**
+ * A [message] together with the ID of the [Conversation] it belongs to
+ * (US 03.12.01). The chat screen already knows which conversation it's
+ * showing, so [Message] alone doesn't carry this; the admin message log
+ * reads across every conversation at once and needs it to tell messages
+ * apart and look up their sender and recipient.
+ *
+ * @property reservationId the conversation's document ID, which is also
+ *   the reservation's ID.
+ * @property message the message itself.
+ */
+data class ConversationMessage(
+    val reservationId: String,
+    val message: Message,
 )

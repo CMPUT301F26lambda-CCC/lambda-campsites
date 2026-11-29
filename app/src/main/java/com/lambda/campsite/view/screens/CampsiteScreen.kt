@@ -1,7 +1,7 @@
 /*
  * Purpose: entrant campsite details matched to the approved Figma reading layout (#154).
  * Feature owner: Lalith Valluru. Last updated: 2026-11-03.
- * Outstanding issues: rating submission and owner-section consolidation remain separate work.
+ * Outstanding issues: owner-section consolidation remains separate work.
  * AI use: OpenAI GPT-6 (OpenAI), through Codex, assisted with Compose layout and shared sections;
  * human review pending.
  * Flow 17 (#192): GPT-6 (OpenAI), through Codex, assisted Sreeman Reddy with
@@ -52,15 +52,27 @@ import androidx.compose.ui.layout.ContentScale
  * @param onBack returns to the retained search.
  * @param onLotteryClick opens the selected active lottery.
  * @param reviewController loads and posts written reviews for this campsite.
+ * @param ratingController loads and saves this entrant's star rating.
  */
 @Composable
 fun CampsiteScreen(controller: CampsiteController, lotteryController: LotteryController, onBack: () -> Unit,
-    onLotteryClick: (String) -> Unit = {}, reviewController: CampsiteReviewController? = null) {
+    onLotteryClick: (String) -> Unit = {}, reviewController: CampsiteReviewController? = null,
+    ratingController: CampsiteRatingController? = null) {
     val state by controller.state.collectAsStateWithLifecycle()
     val reviewState = reviewController?.state?.collectAsStateWithLifecycle()?.value
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { reviewController?.onResume() }
+    val ratingState = ratingController?.state?.collectAsStateWithLifecycle()?.value
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        reviewController?.onResume()
+        ratingController?.onResume()
+    }
     CampsiteContent(state, controller::onRetry, onBack,
         lotteryStatus = { CampsiteLotteryBadge(lotteryController, showNoActiveHint = true) },
+        ratingSection = {
+            if (ratingController != null && ratingState != null) {
+                CampsiteRatingSection(ratingState, ratingController::onRateRequested,
+                    ratingController::onRetry)
+            }
+        },
         reviewSection = {
             if (reviewController != null && reviewState != null) {
                 CampsiteReviewsSection(reviewState, reviewController::onReviewRequested,
@@ -75,6 +87,11 @@ fun CampsiteScreen(controller: CampsiteController, lotteryController: LotteryCon
             reviewController::onDraftChanged, reviewController::onDismiss,
             reviewController::onSubmit)
     }
+    if (ratingController != null && ratingState != null && campsiteName != null) {
+        CampsiteRatingSheet(campsiteName, ratingState,
+            ratingController::onStarsSelected, ratingController::onDismiss,
+            ratingController::onSubmit)
+    }
 }
 
 /**
@@ -83,6 +100,7 @@ fun CampsiteScreen(controller: CampsiteController, lotteryController: LotteryCon
  * @param onRetry retries failed reads.
  * @param onBack returns to search.
  * @param lotteryStatus optional live status under the campsite title.
+ * @param ratingSection action to rate the campsite after a completed stay.
  * @param reviewSection written reviews after the rating summary.
  * @param lotterySection active-lottery navigation after the reading sections.
  */
@@ -90,6 +108,7 @@ fun CampsiteScreen(controller: CampsiteController, lotteryController: LotteryCon
 @Composable
 fun CampsiteContent(state: CampsiteUiState, onRetry: () -> Unit, onBack: () -> Unit,
     lotteryStatus: @Composable () -> Unit = {},
+    ratingSection: @Composable () -> Unit = {},
     reviewSection: @Composable () -> Unit = {}, lotterySection: @Composable () -> Unit) {
     StatusBarIconStyle(darkIcons = false)
     Scaffold(containerColor = ForestGreen, topBar = {
@@ -171,7 +190,10 @@ fun CampsiteContent(state: CampsiteUiState, onRetry: () -> Unit, onBack: () -> U
                             CampsiteDivider()
                             CampsiteReadingSection(stringResource(R.string.heading_location)) { CampsiteMapPlaceholder() }
                             CampsiteDivider()
-                            CampsiteReadingSection(stringResource(R.string.campsite_ratings_heading)) { CampsiteRating(camp.averageRating, camp.ratingCount) }
+                            CampsiteReadingSection(stringResource(R.string.campsite_ratings_heading)) {
+                                CampsiteRating(camp.averageRating, camp.ratingCount)
+                                ratingSection()
+                            }
                             reviewSection()
                             Column(Modifier.padding(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { lotterySection() }
                         }

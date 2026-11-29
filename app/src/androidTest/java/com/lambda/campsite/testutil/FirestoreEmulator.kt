@@ -49,7 +49,7 @@ object FirestoreEmulator {
     /**
      * Replaces the document at [path], like `profiles/abc`, with [fields],
      * skipping the security rules. Values can be strings, booleans, numbers,
-     * timestamps, lists of those, or `null`.
+     * timestamps, lists or maps of those, or `null`.
      */
     fun setIgnoringRules(path: String, fields: Map<String, Any?>) {
         val name = "projects/$projectId/databases/(default)/documents/$path"
@@ -97,6 +97,15 @@ object FirestoreEmulator {
         is List<*> -> JSONObject().put(
             "arrayValue",
             JSONObject().put("values", JSONArray().apply { value.forEach { put(encode(it)) } }),
+        )
+        is Map<*, *> -> JSONObject().put(
+            "mapValue",
+            JSONObject().put("fields", JSONObject().apply {
+                value.forEach { (key, item) ->
+                    require(key is String) { "Firestore field names must be strings." }
+                    put(key, encode(item))
+                }
+            }),
         )
         else -> throw IllegalArgumentException("Can't send a ${value::class.simpleName} to the emulator.")
     }
