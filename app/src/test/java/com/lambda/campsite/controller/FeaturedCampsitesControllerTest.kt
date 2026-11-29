@@ -4,7 +4,6 @@
  */
 package com.lambda.campsite.controller
 
-import android.graphics.Bitmap
 import com.lambda.campsite.model.Availability
 import com.lambda.campsite.model.Campsite
 import com.lambda.campsite.model.CampsitePreferences
@@ -54,8 +53,7 @@ class FeaturedCampsitesControllerTest {
         val campsites = FakeCampsiteRepository(initial = listOf(site),
             initialCalendars = mapOf(site.id to Availability(today, today.plusDays(2))))
         var attempts = 0
-        val images = object : ImageRepository {
-            override suspend fun upload(photo: Bitmap): String = error("Not used")
+        val images = object : ImageRepository by FakeImageRepository() {
             override suspend fun downloadUrl(imageId: String): String {
                 attempts++
                 if (attempts == 1) throw IOException("Offline")
