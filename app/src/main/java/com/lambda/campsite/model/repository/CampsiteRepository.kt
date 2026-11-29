@@ -85,4 +85,13 @@ interface CampsiteRepository {
      *   campsite belongs to someone else.
      */
     suspend fun setSeason(campsiteId: String, seasonStart: LocalDate, seasonEnd: LocalDate)
+
+    /**
+     * Deletes the campsite with this [id] (US 03.01.01). Only an admin can
+     * call this; `cleanUpCampsite` handles everything that depended on it.
+     *
+     * @throws Exception if the campsite can't be deleted, for example when
+     *   this device's profile isn't an admin.
+     */
+    suspend fun delete(id: String)
 }

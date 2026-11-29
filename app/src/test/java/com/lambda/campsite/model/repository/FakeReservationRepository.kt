@@ -74,6 +74,9 @@ class FakeReservationRepository(
     override fun campsiteReservations(campsiteId: String): Flow<List<Reservation>> =
         sorted { it.campsiteId == campsiteId }
 
+    override fun reservationsFor(campsiteId: String): Flow<List<Reservation>> =
+        sorted { it.campsiteId == campsiteId }
+
     override suspend fun book(
         lotteryId: String,
         campsiteId: String,

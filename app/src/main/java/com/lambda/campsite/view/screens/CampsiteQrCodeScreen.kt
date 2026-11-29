@@ -9,6 +9,10 @@
  *
  * The status bar icon styling was added in November 2026 with GLM 5.3 Flash
  * (Z.ai), through OpenCode, at Raghav Sethi's request.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki move the TalkBack labels into strings.xml (#74, #76), on November
+ * 28, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -109,7 +113,7 @@ fun CampsiteQrCodeScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -173,7 +177,7 @@ fun CampsiteQrCodeScreen(
                         if (state.qrBitmap != null) {
                             Image(
                                 bitmap = state.qrBitmap!!.asImageBitmap(),
-                                contentDescription = "QR code for $campsiteName",
+                                contentDescription = stringResource(R.string.owner_qr_preview, campsiteName),
                                 modifier = Modifier.fillMaxSize(),
                             )
                         } else if (state.isLoading) {

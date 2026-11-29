@@ -28,6 +28,7 @@ import com.lambda.campsite.model.LotteryStatus
 import com.lambda.campsite.model.Profile
 import com.lambda.campsite.model.Reservation
 import com.lambda.campsite.model.ReservationStatus
+import com.lambda.campsite.model.Role
 import com.lambda.campsite.model.repository.AvailabilityFields
 import com.lambda.campsite.model.repository.CampsiteFields
 import com.lambda.campsite.model.repository.LotteryEntryFields
@@ -90,6 +91,19 @@ class ReservationRulesTest {
         setUpReservation("mine", guestId = uid)
 
         val error = firestoreErrorFrom { reservations.document("mine").get(Source.SERVER).await() }
+
+        assertNull(error)
+    }
+
+    @Test
+    fun adminCanReadSomeoneElsesReservation() {
+        FirestoreEmulator.setIgnoringRules(
+            "profiles/$uid",
+            ProfileFields.toMap(Profile(deviceId = uid, name = "Jordan Lee", email = "", roles = setOf(Role.ENTRANT, Role.ADMIN))),
+        )
+        setUpReservation("theirs", guestId = "someone-else", ownerId = "another-owner")
+
+        val error = firestoreErrorFrom { reservations.document("theirs").get(Source.SERVER).await() }
 
         assertNull(error)
     }

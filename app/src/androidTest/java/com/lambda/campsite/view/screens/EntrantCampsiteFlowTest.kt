@@ -57,6 +57,7 @@ class EntrantCampsiteFlowTest {
         override suspend fun save(campsite: Campsite) = error("Read-only fixture")
         override fun availability(campsiteId: String) = flowOf(Availability(date, date.plusDays(30)))
         override suspend fun setSeason(campsiteId: String, seasonStart: LocalDate, seasonEnd: LocalDate) = error("Read-only fixture")
+        override suspend fun delete(id: String) = error("Read-only fixture")
     }
     private val lotteryRepository = object : LotteryRepository {
         override fun lottery(id: String) = lotteries.map { all -> all.firstOrNull { it.id == id } }

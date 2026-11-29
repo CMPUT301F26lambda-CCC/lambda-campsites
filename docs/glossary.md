@@ -10,6 +10,10 @@
 > campsite repository, and helped add the availability calendar and
 > LocalDate rows, and helped add the entry count and lottery status rows.
 > Sashreek reviewed and edited it.
+>
+> Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
+> Sashreek Addanki add the messages example to the collection group query
+> row, on November 28, 2026. Sashreek Addanki reviewed it.
 
 This page explains the technical words in our docs and code: the app's structure, Kotlin and Android, Firebase, and testing and tooling. Each section is in alphabetical order. Campsite words like entrant, lottery and waiting list are defined in the spec's glossary. The last section only covers meanings the team decided for itself.
 
@@ -96,7 +100,7 @@ Where a term has a longer explanation elsewhere, the entry points to it. "Archit
 | **Cloud Functions** | Code that runs on Google's servers instead of a phone. Ours are written in Python, in `functions/main.py`. We use them for work no phone should or can do, like the lottery draw and sending pushes. Architecture section 4. |
 | **Cloud Scheduler** | The Google service that starts a function on a timer. It runs `drawLotteries` every 5 minutes. |
 | **Collection** | A group of documents in Firestore, like `campsites` or `reservations`. |
-| **Collection group query** | A Firestore query across every subcollection with the same name, wherever it sits. We use one on `entries` to find every waiting list one person is on. |
+| **Collection group query** | A Firestore query across every subcollection with the same name, wherever it sits. We use one on `entries` to find every waiting list one person is on, and one on `messages` for the admins' message log. Each needs a field override in `firestore.indexes.json`. |
 | **Composite index** | An index Firestore needs for a query that filters or sorts on more than one field. Indexes are listed in `firestore.indexes.json`. Without the right index, the query fails with an error that links to the console. |
 | **Document** | One record in Firestore: a set of fields, like a single campsite or a single reservation. Every document has an ID, and the full path, like `campsites/abc123`, finds it. |
 | **Document ID** | The name of a document within its collection. Sometimes we choose it on purpose to enforce a rule. A rating's ID is the rater's user ID, so each person can only have one rating per campsite. |

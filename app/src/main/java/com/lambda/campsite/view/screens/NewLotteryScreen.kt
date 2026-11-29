@@ -21,6 +21,12 @@
 // Issue #194: DeepSeek V4.1 Flash Free (DeepSeek), through OpenCode, helped show
 // "Listed by" on other owners' campsites in the picker and review steps; human
 // review pending.
+//
+// Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+// Addanki make the steppers name their field and read out their value, name
+// the waiting-list switch, make each campsite card one checkbox, keep locked
+// date fields one stop, and announce errors (#75, #78, #80, #81), on
+// November 28, 2026. Sashreek Addanki reviewed it.
 package com.lambda.campsite.view.screens
 
 import androidx.compose.foundation.background
@@ -90,6 +96,11 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role as SemanticsRole
+import androidx.compose.ui.semantics.contentDescription
 
 /** How a date reads in the wizard, like "Oct 6, 2026". */
 private val WizardDate = DateTimeFormatter.ofPattern("MMM d, yyyy")
@@ -229,6 +240,7 @@ fun NewLotteryScreen(
                     text = stringResource(newLotteryErrorRes(error)),
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
             if (state.saveFailed) {
@@ -236,6 +248,7 @@ fun NewLotteryScreen(
                     text = stringResource(R.string.error_lottery_save_failed),
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
         }
@@ -322,13 +335,10 @@ private fun CampsitePickRow(
     OutlinedCard(
         modifier = Modifier
             .fillMaxWidth()
-            .then(
-                if (locked) {
-                    Modifier
-                } else {
-                    Modifier.clickable(onClick = onClick)
-                },
-            ),
+            // The whole card is one checkbox for TalkBack, with the
+            // campsite's name and whether it's picked (US 04.05.01).
+            .toggleable(value = selected, enabled = !locked, role = SemanticsRole.Checkbox,
+                onValueChange = { onClick() }),
         shape = RoundedCornerShape(8.dp),
     ) {
         Row(
@@ -336,14 +346,7 @@ private fun CampsitePickRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Checkbox(
-                checked = selected,
-                onCheckedChange = if (locked) {
-                    null
-                } else {
-                    { _ -> onClick() }
-                },
-            )
+            Checkbox(checked = selected, onCheckedChange = null)
             Column(Modifier.weight(1f)) {
                 Text(campsite.name, style = MaterialTheme.typography.bodyMedium)
                 Text(
@@ -456,7 +459,8 @@ private fun WizardDateField(label: String, value: LocalDate?, locked: Boolean, o
             .fillMaxWidth()
             .then(
                 if (locked) {
-                    Modifier
+                    // Still one TalkBack stop: the label, the date and the lock.
+                    Modifier.semantics(mergeDescendants = true) {}
                 } else {
                     Modifier.clickable(onClick = onClick)
                 },
@@ -502,6 +506,8 @@ private fun SettingsStep(controller: NewLotteryController, state: NewLotteryUiSt
     StepperCard(
         label = stringResource(R.string.new_lottery_number_of_winners),
         value = state.numberOfWinners,
+        decreaseLabel = stringResource(R.string.new_lottery_fewer_winners),
+        increaseLabel = stringResource(R.string.new_lottery_more_winners),
         onDecrease = { controller.onWinnersChange(state.numberOfWinners - 1) },
         onIncrease = { controller.onWinnersChange(state.numberOfWinners + 1) },
     )
@@ -516,7 +522,9 @@ private fun SettingsStep(controller: NewLotteryController, state: NewLotteryUiSt
                 style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier.weight(1f),
             )
-            Switch(checked = state.limitWaitingList, onCheckedChange = controller::onLimitWaitingListChange)
+            val limitLabel = stringResource(R.string.new_lottery_limit_waiting_list)
+            Switch(checked = state.limitWaitingList, onCheckedChange = controller::onLimitWaitingListChange,
+                modifier = Modifier.semantics { contentDescription = limitLabel })
         }
     }
 
@@ -524,6 +532,8 @@ private fun SettingsStep(controller: NewLotteryController, state: NewLotteryUiSt
         StepperCard(
             label = stringResource(R.string.new_lottery_waiting_list_capacity),
             value = state.capacity,
+            decreaseLabel = stringResource(R.string.new_lottery_lower_capacity),
+            increaseLabel = stringResource(R.string.new_lottery_raise_capacity),
             decreaseEnabled = state.capacity > state.joinedEntrants,
             onDecrease = { controller.onCapacityChange(state.capacity - 1) },
             onIncrease = { controller.onCapacityChange(state.capacity + 1) },
@@ -550,6 +560,8 @@ private fun SettingsStep(controller: NewLotteryController, state: NewLotteryUiSt
 private fun StepperCard(
     label: String,
     value: Int,
+    decreaseLabel: String,
+    increaseLabel: String,
     onDecrease: () -> Unit,
     onIncrease: () -> Unit,
     decreaseEnabled: Boolean = true,
@@ -562,13 +574,15 @@ private fun StepperCard(
             Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(Modifier.weight(1f)) {
+            // TalkBack reads the label and value as one stop, and reads the new
+            // value after each tap (US 04.07.01).
+            Column(Modifier.weight(1f).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
                 Text(label, style = MaterialTheme.typography.labelMedium)
                 Text(value.toString(), style = MaterialTheme.typography.titleMedium)
             }
             if (decreaseEnabled) {
                 FilledTonalIconButton(onClick = onDecrease) {
-                    Icon(Icons.Default.Remove, contentDescription = stringResource(R.string.action_decrease))
+                    Icon(Icons.Default.Remove, contentDescription = decreaseLabel)
                 }
             } else {
                 Icon(
@@ -579,7 +593,7 @@ private fun StepperCard(
             }
             Spacer(Modifier.width(4.dp))
             FilledTonalIconButton(onClick = onIncrease) {
-                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.action_increase))
+                Icon(Icons.Default.Add, contentDescription = increaseLabel)
             }
         }
     }
