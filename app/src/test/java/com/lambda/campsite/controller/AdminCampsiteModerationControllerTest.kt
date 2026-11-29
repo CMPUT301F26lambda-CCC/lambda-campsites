@@ -4,6 +4,11 @@
  * AI use: GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav Sethi write
  * these Flow 27 controller tests with the fakes, as in the testing guide;
  * human review is pending.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki add the tests for a failed warning load and for the confirmation
+ * staying open during removal (#41), on November 28, 2026. Sashreek Addanki
+ * reviewed them.
  */
 package com.lambda.campsite.controller
 
@@ -32,6 +37,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import com.lambda.campsite.model.repository.ReservationRepository
+import kotlinx.coroutines.CompletableDeferred
 
 /** Controller tests for US 03.09.01 and US 03.10.01 with fake repositories. */
 class AdminCampsiteModerationControllerTest {
@@ -52,7 +59,7 @@ class AdminCampsiteModerationControllerTest {
         ratings: FakeCampsiteRatingRepository = FakeCampsiteRatingRepository(),
         reviews: FakeCampsiteReviewRepository = FakeCampsiteReviewRepository(),
         lotteries: FakeLotteryRepository = FakeLotteryRepository(),
-        reservations: FakeReservationRepository = FakeReservationRepository(),
+        reservations: ReservationRepository = FakeReservationRepository(),
     ): AdminCampsiteModerationController {
         ratings.changeElsewhere("site-1", rating("entrant-1", 3, Timestamp(1, 0)))
         ratings.changeElsewhere("site-1", rating("entrant-2", 5, Timestamp(2, 0)))
@@ -232,6 +239,36 @@ class AdminCampsiteModerationControllerTest {
 
         assertFalse(control.state.value.confirmingCampsiteRemoval)
         assertFalse(control.state.value.campsiteRemoved)
+    }
+
+    @Test fun `a failed warning load still shows the ratings and reviews`() {
+        val offline = object : ReservationRepository by FakeReservationRepository() {
+            override fun reservationsFor(campsiteId: String): Flow<List<Reservation>> =
+                flow { throw IOException("Offline") }
+        }
+        val control = controller(reservations = offline)
+        assertFalse(control.state.value.loadFailed)
+        assertEquals(2, control.state.value.ratings.size)
+        assertEquals(2, control.state.value.reviews.size)
+        assertFalse(control.state.value.hasActiveReservation)
+    }
+
+    @Test fun `the confirmation stays open until the removal finishes`() {
+        val base = FakeCampsiteRepository(initial = listOf(campsite))
+        val gate = CompletableDeferred<Unit>()
+        val slow = object : CampsiteRepository by base {
+            override suspend fun delete(id: String) { gate.await(); base.delete(id) }
+        }
+        val control = controller(campsites = slow)
+        control.onRemoveCampsiteClicked()
+        control.onRemoveCampsiteConfirmed()
+
+        assertTrue(control.state.value.confirmingCampsiteRemoval)
+        assertTrue(control.state.value.removingCampsite)
+
+        gate.complete(Unit)
+        assertFalse(control.state.value.confirmingCampsiteRemoval)
+        assertTrue(control.state.value.campsiteRemoved)
     }
 
     @Test fun `a failed campsite removal is reported`() {

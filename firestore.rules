@@ -73,6 +73,11 @@
 // Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
 // Sashreek Addanki require a profile's photo to be its owner's own (#198), on
 // November 28, 2026. Sashreek Addanki reviewed it.
+//
+// Aarush Bhat added the admins' reservation read (#41) in November 2026.
+// Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+// Addanki update its comment, on November 28, 2026. Sashreek Addanki
+// reviewed it.
 rules_version = '2';
 
 service cloud.firestore {
@@ -771,11 +776,13 @@ service cloud.firestore {
       allow read: if signedIn() && resource.data.entrantId == request.auth.uid;
     }
 
-    // A lottery winner's booked stay (US 01.04.02). Only its guest and the
-    // campsite's owner can read it (US 01.06.01, 02.07.01). Reading one that
-    // doesn't exist is allowed, so the app can tell a missing reservation
-    // from an error. Rules don't filter queries, so a query has to ask for
-    // the user's own reservations as guest or as owner, or it's refused.
+    // A lottery winner's booked stay (US 01.04.02). Only its guest, the
+    // campsite's owner and admins can read it (US 01.06.01, 02.07.01). Admins
+    // read a campsite's reservations to warn before removing it (US 03.01.01).
+    // Reading one that doesn't exist is allowed, so the app can tell a missing
+    // reservation from an error. Rules don't filter queries, so a query has to
+    // ask for the user's own reservations as guest or as owner, or be an
+    // admin's, or it's refused.
     match /reservations/{reservationId} {
       allow read: if signedIn()
         && (resource == null

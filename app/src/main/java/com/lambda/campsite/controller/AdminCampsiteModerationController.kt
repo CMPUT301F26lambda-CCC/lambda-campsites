@@ -11,6 +11,11 @@
  * The campsite removal flow was added by Aarush Bhat with the assistance of
  * Claude Sonnet 5 (Anthropic), through Claude Code, in November 2026. Aarush
  * Bhat reviewed and committed it.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki load the removal warning apart from the ratings and reviews, and
+ * keep the confirmation open while the campsite is removed (#41), on
+ * November 28, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.controller
 
@@ -106,6 +111,7 @@ class AdminCampsiteModerationController(
     /** The current moderation state. The screen reads it with `collectAsStateWithLifecycle()`. */
     val state: StateFlow<AdminCampsiteModerationUiState> = mutableState.asStateFlow()
     private var listener: Job? = null
+    private var warningListener: Job? = null
 
     init { observe() }
 
@@ -154,7 +160,7 @@ class AdminCampsiteModerationController(
         onRemovalConfirmed()
     }
 
-    /** Starts the campsite, rating and review listeners again after a load failure. */
+    /** Starts the campsite, rating, review and warning listeners again after a load failure. */
     fun onRetry() = observe()
 
     /**
@@ -174,18 +180,26 @@ class AdminCampsiteModerationController(
         mutableState.update { it.copy(confirmingCampsiteRemoval = false) }
     }
 
-    /** Removes the campsite regardless of any active lottery or reservation (US 03.01.01). */
+    /**
+     * Removes the campsite regardless of any active lottery or reservation
+     * (US 03.01.01). The confirmation stays open, showing progress, until the
+     * delete finishes.
+     */
     fun onRemoveCampsiteConfirmed() {
         if (mutableState.value.removingCampsite) return
-        mutableState.update { it.copy(removingCampsite = true, confirmingCampsiteRemoval = false, campsiteRemovalFailed = false) }
+        mutableState.update { it.copy(removingCampsite = true, campsiteRemovalFailed = false) }
         viewModelScope.launch {
             try {
                 campsiteRepository.delete(campsiteId)
-                mutableState.update { it.copy(removingCampsite = false, campsiteRemoved = true) }
+                mutableState.update {
+                    it.copy(removingCampsite = false, confirmingCampsiteRemoval = false, campsiteRemoved = true)
+                }
             } catch (failure: CancellationException) {
                 throw failure
             } catch (_: Exception) {
-                mutableState.update { it.copy(removingCampsite = false, campsiteRemovalFailed = true) }
+                mutableState.update {
+                    it.copy(removingCampsite = false, confirmingCampsiteRemoval = false, campsiteRemovalFailed = true)
+                }
             }
         }
     }
@@ -198,38 +212,48 @@ class AdminCampsiteModerationController(
                 campsiteRepository.campsite(campsiteId),
                 ratingRepository.ratings(campsiteId),
                 reviewRepository.reviews(campsiteId),
-                lotteryRepository.lotteriesFor(campsiteId),
-                reservationRepository.reservationsFor(campsiteId),
-            ) { campsite, ratings, reviews, lotteries, reservations ->
-                val today = LocalDate.now()
-                ModerationLoad(campsite, ratings, reviews,
-                    hasActiveLottery = lotteries.any { it.status == LotteryStatus.OPEN },
-                    hasActiveReservation = reservations.any {
-                        it.status == ReservationStatus.CONFIRMED && today.isBefore(it.checkOut)
-                    })
+            ) { campsite, ratings, reviews ->
+                Triple(campsite, ratings, reviews)
             }
                 .catch {
                     if (it is CancellationException) throw it
                     mutableState.update { it.copy(isLoading = false, loadFailed = true) }
                 }
-                .collect { load ->
+                .collect { (campsite, ratings, reviews) ->
                     mutableState.update {
-                        it.copy(campsite = load.campsite, ratings = load.ratings, reviews = load.reviews,
-                            hasActiveLottery = load.hasActiveLottery, hasActiveReservation = load.hasActiveReservation,
+                        it.copy(campsite = campsite, ratings = ratings, reviews = reviews,
                             isLoading = false, loadFailed = false)
                     }
                 }
         }
+        observeWarning()
     }
 
-    /** One combined tick of the campsite, rating, review, lottery and reservation listeners. */
-    private data class ModerationLoad(
-        val campsite: Campsite?,
-        val ratings: List<Rating>,
-        val reviews: List<CampsiteReview>,
-        val hasActiveLottery: Boolean,
-        val hasActiveReservation: Boolean,
-    )
+    // The warning has its own listener, so if the lottery or reservation
+    // query fails, the ratings and reviews still load and the campsite can
+    // still be removed, just without the warning.
+    private fun observeWarning() {
+        warningListener?.cancel()
+        warningListener = viewModelScope.launch {
+            combine(
+                lotteryRepository.lotteriesFor(campsiteId),
+                reservationRepository.reservationsFor(campsiteId),
+            ) { lotteries, reservations ->
+                val today = LocalDate.now()
+                Pair(
+                    lotteries.any { it.status == LotteryStatus.OPEN },
+                    reservations.any { it.status == ReservationStatus.CONFIRMED && today.isBefore(it.checkOut) },
+                )
+            }
+                .catch {
+                    if (it is CancellationException) throw it
+                    emit(Pair(false, false))
+                }
+                .collect { (lottery, reservation) ->
+                    mutableState.update { it.copy(hasActiveLottery = lottery, hasActiveReservation = reservation) }
+                }
+        }
+    }
 
     companion object {
         /** Supplies the repositories for one moderation route. */

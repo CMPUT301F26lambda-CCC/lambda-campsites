@@ -11,6 +11,10 @@
  * The campsite removal action was added by Aarush Bhat with the assistance
  * of Claude Sonnet 5 (Anthropic), through Claude Code, in November 2026.
  * Aarush Bhat reviewed and committed it.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki disable Remove campsite while the removal runs (#41), on November
+ * 28, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -180,6 +184,7 @@ private fun ModerationLists(
                 CampsiteRating(camp.averageRating, camp.ratingCount)
                 Button(
                     onClick = onRemoveCampsiteClicked,
+                    enabled = !state.removingCampsite,
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                 ) {
                     Text(stringResource(R.string.admin_remove_campsite_button))

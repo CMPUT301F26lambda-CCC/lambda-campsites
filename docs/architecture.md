@@ -58,7 +58,9 @@ Issue #151 waiting-list follow-up: Sreeman Reddy · last updated 2026-11-03.
 >
 > Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
 > Addanki note the admins' message log query and its index (#50), on
-> November 28, 2026. Sashreek Addanki reviewed it.
+> November 28, 2026. Sashreek Addanki reviewed it. It also helped Sashreek
+> Addanki add the admins' reservation read to the rules list (#41), on
+> November 28, 2026.
 
 This page explains how the app is put together. It covers the class diagram and the reasons behind it, the backend on Firebase, and how the Android app splits into Model, View and Controller. Section 6 follows one entrant from tapping "Join" to holding a reservation, so you can see every layer working in one story. Section 7 is the practical part: where files live, what to name things, and how to add something to the frontend or the backend. If a term is new to you, like repository, Flow or transaction, `docs/glossary.md` explains it.
 
@@ -205,7 +207,7 @@ The app checks every rule before it calls Firestore, so users get a quick error 
 - Only a campsite's owner can edit the campsite or set its season. An entrant can change the availability calendar only in the same write that creates their own reservation.
 - Only an owner can run a lottery, and only for campsites whose owners are all listed in the lottery's owner list; every listed owner is the lottery's creator or owns one of those campsites. Every listed owner can edit it until it's drawn. Only Cloud Functions change its status.
 - Entrants can add or remove only their own entry, only while registration is open, and only in the same write that changes `entryCount` by one. The lottery's creator, or a listed owner whose campsite it covers, can read its waiting list.
-- Only admins can delete campsites and photos, ban or remove other people's profiles, take roles away, or read every profile, campsite and notification. An admin can't add a role, so nobody becomes an admin in the app. Users can delete their own profile.
+- Only admins can delete campsites and photos, ban or remove other people's profiles, take roles away, or read every profile, campsite, reservation and notification. An admin can't add a role, so nobody becomes an admin in the app. Users can delete their own profile.
 - Only the conversation's owner and entrant can read its messages, plus admins. Admins can also read every conversation's messages in one collection group query, for the message log (03.12.01).
 - A removed profile can't write anything.
 
