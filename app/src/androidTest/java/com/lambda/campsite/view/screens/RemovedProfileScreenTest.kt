@@ -5,8 +5,12 @@
 package com.lambda.campsite.view.screens
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.test.platform.app.InstrumentationRegistry
 import com.lambda.campsite.R
 import com.lambda.campsite.controller.ProfileController
@@ -27,8 +31,13 @@ class RemovedProfileScreenTest {
         val controller = ProfileController(ScreenFakeProfile(removed))
         compose.setContent { LambdaCampsiteTheme { LambdaCampsiteApp(controller) } }
 
-        compose.onNodeWithText(context.getString(R.string.removed_profile_title)).assertIsDisplayed()
-        compose.onNodeWithText(context.getString(R.string.removed_profile_message)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.removed_profile_title))
+            .assertIsDisplayed()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Heading, Unit))
+        compose.onNodeWithText(context.getString(R.string.removed_profile_message))
+            .assertIsDisplayed()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion,
+                LiveRegionMode.Polite))
         compose.onNodeWithText(context.getString(R.string.tab_reservations)).assertDoesNotExist()
     }
 }
