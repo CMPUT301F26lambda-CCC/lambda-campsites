@@ -2,14 +2,23 @@
 # Outstanding issues: Deployed FCM delivery is not exercised by emulator tests.
 # AI use: GPT-6 through Codex assisted Lalith Valluru with these tests.
 from types import SimpleNamespace
+from datetime import datetime, timedelta, timezone
 import pytest
 from google.api_core.exceptions import ServiceUnavailable
 import main
+from enable_confirmation_recovery import enable_confirmation_recovery
+
+START = datetime(2026, 11, 28, tzinfo=timezone.utc)
+
+
+@pytest.fixture(autouse=True)
+def enabled_recovery(db):
+    db.document('confirmationRecovery/config').set({'startedAt': START})
 
 
 def receipt():
     return {'guestId': 'guest', 'campsiteName': 'Pine Lake', 'checkIn': '2027-07-02',
-            'checkOut': '2027-07-04', 'status': 'CONFIRMED'}
+            'checkOut': '2027-07-04', 'status': 'CONFIRMED', 'createdAt': START + timedelta(seconds=1)}
 
 
 def test_confirmation_contains_booking_details_and_is_created_once(db):
@@ -160,3 +169,46 @@ def test_partially_processed_recovery_page_retries_without_skipping_or_duplicati
     monkeypatch.setattr(DocumentReference, 'create', original)
     main.recover_confirmation_notifications(db, page_size=2)
     assert len(list(db.collection('notifications').stream())) == 2
+
+
+@pytest.mark.parametrize('status', ['CONFIRMED', 'CANCELLED', 'REJECTED'])
+def test_rollout_excludes_historical_bookings_in_every_terminal_state(admin_db, status):
+    admin_db.document('reservations/old').set({**receipt(), 'status': status,
+        'createdAt': START - timedelta(microseconds=1)})
+    admin_db.document('reservations/new').set(receipt())
+    main.recover_reservation_confirmations.__wrapped__(None)
+    notices = list(admin_db.collection('notifications').stream())
+    assert len(notices) == 1
+    assert 'Reservation ID: new.' in notices[0].to_dict()['body']
+
+
+def test_rollout_boundary_is_inclusive_and_does_not_move_with_repeated_runs(db):
+    db.document('reservations/at-start').set({**receipt(), 'createdAt': START})
+    main.recover_confirmation_notifications(db)
+    main.recover_confirmation_notifications(db)
+    assert len(list(db.collection('notifications').stream())) == 1
+    assert db.document('confirmationRecovery/config').get().to_dict()['startedAt'] == START
+
+
+def test_recovery_does_not_invent_confirmations_without_a_rollout_boundary(db):
+    db.document('confirmationRecovery/config').delete()
+    db.document('reservations/booking').set(receipt())
+    with pytest.raises(ValueError, match='Initialize'):
+        main.recover_confirmation_notifications(db)
+    assert list(db.collection('notifications').stream()) == []
+
+
+def test_recovery_skips_legacy_records_without_a_booking_timestamp(db):
+    legacy = receipt()
+    del legacy['createdAt']
+    db.document('reservations/legacy').set(legacy)
+    main.recover_confirmation_notifications(db)
+    assert list(db.collection('notifications').stream()) == []
+
+
+def test_rollout_setup_uses_server_time_once_and_preserves_it_on_reruns(db):
+    db.document('confirmationRecovery/config').delete()
+    first = enable_confirmation_recovery(db)
+    assert isinstance(first, datetime)
+    assert enable_confirmation_recovery(db) == first
+    assert db.document('confirmationRecovery/config').get().to_dict()['startedAt'] == first

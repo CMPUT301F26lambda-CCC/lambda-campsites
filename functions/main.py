@@ -419,10 +419,17 @@ def recover_confirmation_notifications(db, page_size=200):
     Reservations are the durable source: client rules only create CONFIRMED bookings,
     retain their original receipt fields, and do not allow deleting them. A later
     cancellation/rejection must not hide an earlier booking whose trigger failed.
+    A fixed server-only rollout timestamp excludes all bookings predating the feature.
+    It must be initialized before deploying either confirmation function; never derive
+    it from the current run's clock, since that would lose bookings during an outage.
     Server-only cursor state bounds each scheduled run and cycles through all bookings.
     Advance it only after the entire page succeeds, so an outage retries the same page.
     The deterministic notice ID preserves existing notices, including their read state.
     """
+    config = db.document("confirmationRecovery/config").get().to_dict() or {}
+    started_at = config.get("startedAt")
+    if not isinstance(started_at, datetime):
+        raise ValueError("Initialize confirmationRecovery/config.startedAt before deploying confirmation functions")
     cursor_ref = db.document("confirmationRecovery/state")
     cursor = (cursor_ref.get().to_dict() or {}).get("lastReservationId")
     query = db.collection("reservations").order_by("__name__").limit(page_size)
@@ -431,6 +438,11 @@ def recover_confirmation_notifications(db, page_size=200):
     bookings = list(query.stream())
     for booking in bookings:
         data = booking.to_dict() or {}
+        created_at = data.get("createdAt")
+        # Legacy/malformed records without the server booking timestamp are
+        # deliberately not backfilled as fresh confirmations.
+        if not isinstance(created_at, datetime) or created_at < started_at:
+            continue
         if data.get("status") not in ("CONFIRMED", "CANCELLED", "REJECTED"):
             continue
         # These are terminal states of an originally confirmed booking; its
