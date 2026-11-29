@@ -115,6 +115,15 @@ class MessageRulesTest {
     }
 
     @Test
+    fun sendingThatAlsoChangesTheOwnerIsRefused() {
+        setUpConversation("mine", ownerId = uid, guestId = "guest-1")
+
+        assertPermissionDenied(
+            send("mine", senderId = uid, recipientField = ConversationFields.GUEST_UNREAD_COUNT, alsoChangeOwnerId = "someone-else"),
+        )
+    }
+
+    @Test
     fun aPreviewThatDoesntMatchTheMessagesTextIsRefused() {
         setUpConversation("mine", ownerId = uid, guestId = "guest-1")
 
@@ -194,6 +203,7 @@ class MessageRulesTest {
         bumpRecipientCount: Boolean = true,
         alsoBumpSenderCount: Boolean = false,
         extraField: Boolean = false,
+        alsoChangeOwnerId: String? = null,
     ): FirebaseFirestoreException? {
         val conversationRef = firestore.collection("conversations").document(conversationId)
         val messageRef = messages(conversationId).document()
@@ -220,6 +230,7 @@ class MessageRulesTest {
                     recipientField to (if (bumpRecipientCount) 1 else 0),
                 )
                 if (alsoBumpSenderCount) conversationUpdate[senderField] = 1
+                if (alsoChangeOwnerId != null) conversationUpdate[ConversationFields.OWNER_ID] = alsoChangeOwnerId
                 batch.update(conversationRef, conversationUpdate)
             }
             batch.commit().await()

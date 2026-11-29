@@ -329,7 +329,11 @@ service cloud.firestore {
       let sender = message.senderId;
       let recipientField = sender == before.ownerId ? 'guestUnreadCount' : 'ownerUnreadCount';
       let senderField = sender == before.ownerId ? 'ownerUnreadCount' : 'guestUnreadCount';
-      return after.lastMessageId is string
+      // Nothing else on the conversation, like ownerId or guestId, can ride
+      // along with a send.
+      return after.diff(before).affectedKeys()
+          .hasOnly(['lastMessage', 'lastMessageAt', 'lastMessageId', 'ownerUnreadCount', 'guestUnreadCount'])
+        && after.lastMessageId is string
         && !exists(messagePath) && existsAfter(messagePath)
         && message.text == after.lastMessage
         && message.sentAt == after.lastMessageAt
