@@ -67,6 +67,8 @@ Issue #151 waiting-list follow-up: Sreeman Reddy · last updated 2026-11-03.
 > Addanki note the admins' message log query and its index (#50), on
 > November 28, 2026. Sashreek Addanki reviewed it. It also helped Sashreek
 > Addanki add the admins' reservation read to the rules list (#41), on
+> November 28, 2026. It also helped Sashreek Addanki add draw_lottery_now to the
+> functions table, on November 29, 2026.
 > November 28, 2026. It also helped Sashreek Addanki describe the real maps in
 > the technology table, and add the nearby map to the features table, on
 > November 29, 2026.
@@ -182,6 +184,7 @@ A few conventions keep the data consistent:
 | Function | Runs when | What it does |
 |---|---|---|
 | `drawLotteries` | Every 5 minutes, on a schedule | Finds open lotteries whose registration has closed. For each one, a transaction picks the winners at random, marks everyone else NOT_SELECTED, sets the lottery to DRAWN and writes the WIN and LOSE notifications. The transaction checks the status first, so a lottery is never drawn twice. |
+| `draw_lottery_now` | Authenticated callable request | Lets an active owner of an open lottery close its registration now and draw it straight away, instead of waiting for the schedule (US 02.05.01). It checks the owner and the lottery, then runs the same draw as `drawLotteries` in one transaction. A registration still open closes at the time of the draw; one already closed keeps its closing time. |
 | `notify_confirmed_reservation` | A reservation document is created | For a confirmed booking, creates one `RESERVATION_CONFIRMED` inbox receipt containing the campsite, ISO stay dates, short number and full reservation ID (#201, #56). Uses the booking event snapshot and a deterministic notification ID; the shared notice writer retries transient errors. Existing `sendPush` respects the guest's push preference. |
 | `recover_reservation_confirmations` | Every five minutes | Recovers missing confirmation receipts only for reservations whose server `createdAt` is at or after the fixed `confirmationRecovery/config.startedAt` rollout boundary, including eligible bookings cancelled or rejected after their original trigger failed. Run `python functions/enable_confirmation_recovery.py --project PROJECT_ID` before deploying either confirmation function; it sets server time once and preserves it on reruns. Missing configuration fails closed instead of backfilling historical bookings. Processes at most 200 reservations per run using a server-only cursor in `confirmationRecovery/state`, and cycles back to the start after reaching the end. Failed pages retain their previous cursor; existing notices and their read flags are preserved. |
 | `sendPush` | A notification or message document is created | Reads the recipient's `pushToken` and `notificationsOn`. If notifications are on, it sends the push through FCM. The in-app copy exists either way, which is what 01.10.01 needs. |

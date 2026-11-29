@@ -6,6 +6,11 @@
  * Raghav Sethi reviewed, ran, and committed them.
  * Issue #194: DeepSeek V4.1 Flash Free (DeepSeek), through OpenCode, helped test
  * loading a co-owner's campsite by ID; human review pending.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki add the draw now tests (US 02.05.01), including a lottery drawn
+ * some other way while the confirmation is open, on November 29, 2026.
+ * Sashreek Addanki reviewed them.
  */
 package com.lambda.campsite.controller
 
@@ -22,6 +27,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import com.lambda.campsite.model.LotteryStatus
+import com.lambda.campsite.model.repository.LotteryDrawRepository
+import java.io.IOException
 
 /** Tests for [OwnerLotteryDetailsController]: one lottery's details for its owner (US 02.04.06). */
 class OwnerLotteryDetailsControllerTest {
@@ -44,7 +52,11 @@ class OwnerLotteryDetailsControllerTest {
     )
 
     /** Builds the controller over [lottery] with [entries] on its waiting list. */
-    private fun newController(entries: List<LotteryEntry> = emptyList(), lotteryToLoad: Lottery? = lottery) =
+    private fun newController(
+        entries: List<LotteryEntry> = emptyList(),
+        lotteryToLoad: Lottery? = lottery,
+        draw: LotteryDrawRepository? = null,
+    ) =
         OwnerLotteryDetailsController(
             lotteryId = lottery.id,
             lotteryRepository = FakeLotteryRepository(
@@ -53,6 +65,7 @@ class OwnerLotteryDetailsControllerTest {
                 initialEntries = entries,
             ),
             campsiteRepository = FakeCampsiteRepository(myUserId = "user-1", initial = listOf(aspen, cedar)),
+            drawRepository = draw,
         )
 
     @Test
@@ -135,6 +148,134 @@ class OwnerLotteryDetailsControllerTest {
 
         assertTrue(controller.state.value.campsites.isEmpty())
     }
+
+    @Test
+    fun `drawing now asks first, then draws on the server and closes the confirmation`() {
+        val drawn = mutableListOf<String>()
+        val controller = newController(draw = LotteryDrawRepository { drawn += it })
+
+        controller.onDrawNowRequested()
+        assertTrue(controller.state.value.confirmingDraw)
+        assertTrue(drawn.isEmpty())
+
+        controller.onDrawNowConfirmed()
+
+        assertEquals(listOf("l1"), drawn)
+        assertFalse(controller.state.value.confirmingDraw)
+        assertFalse(controller.state.value.isDrawing)
+        assertTrue(controller.state.value.drawnNow)
+    }
+
+    @Test
+    fun `a failed draw keeps the confirmation open and can be tried again`() {
+        var offline = true
+        var calls = 0
+        val controller = newController(draw = LotteryDrawRepository {
+            calls++
+            if (offline) throw IOException("Offline")
+        })
+        controller.onDrawNowRequested()
+
+        controller.onDrawNowConfirmed()
+
+        assertTrue(controller.state.value.confirmingDraw)
+        assertTrue(controller.state.value.drawFailed)
+        assertFalse(controller.state.value.isDrawing)
+
+        offline = false
+        controller.onDrawNowConfirmed()
+
+        assertEquals(2, calls)
+        assertFalse(controller.state.value.confirmingDraw)
+        assertFalse(controller.state.value.drawFailed)
+    }
+
+    @Test
+    fun `dismissing the confirmation draws nothing`() {
+        var calls = 0
+        val controller = newController(draw = LotteryDrawRepository { calls++ })
+        controller.onDrawNowRequested()
+
+        controller.onDrawNowDismissed()
+        controller.onDrawNowConfirmed()
+
+        assertFalse(controller.state.value.confirmingDraw)
+        assertEquals(0, calls)
+    }
+
+    @Test
+    fun `a drawn lottery can't be drawn now`() {
+        val controller = newController(
+            lotteryToLoad = lottery.copy(status = LotteryStatus.DRAWN),
+            draw = LotteryDrawRepository { error("Not called") },
+        )
+
+        controller.onDrawNowRequested()
+
+        assertFalse(controller.state.value.confirmingDraw)
+    }
+
+    @Test
+    fun `the confirmation closes when the lottery is drawn some other way`() {
+        val lotteries = FakeLotteryRepository(myUserId = "user-1", initial = listOf(lottery))
+        var calls = 0
+        val controller = OwnerLotteryDetailsController(
+            lotteryId = lottery.id,
+            lotteryRepository = lotteries,
+            campsiteRepository = FakeCampsiteRepository(myUserId = "user-1", initial = listOf(aspen, cedar)),
+            drawRepository = LotteryDrawRepository { calls++ },
+        )
+        controller.onDrawNowRequested()
+        assertTrue(controller.state.value.confirmingDraw)
+
+        // Like another owner drawing it, or the schedule.
+        lotteries.changeElsewhere(lottery.copy(status = LotteryStatus.DRAWN))
+
+        assertFalse(controller.state.value.confirmingDraw)
+        controller.onDrawNowConfirmed()
+        assertEquals(0, calls)
+        assertFalse(controller.state.value.drawFailed)
+    }
+
+    @Test
+    fun `a draw that fails because someone else drew first reports nothing`() {
+        val lotteries = FakeLotteryRepository(myUserId = "user-1", initial = listOf(lottery))
+        val controller = OwnerLotteryDetailsController(
+            lotteryId = lottery.id,
+            lotteryRepository = lotteries,
+            campsiteRepository = FakeCampsiteRepository(myUserId = "user-1", initial = listOf(aspen, cedar)),
+            // The server refuses because the lottery was drawn a moment ago.
+            drawRepository = LotteryDrawRepository {
+                lotteries.changeElsewhere(lottery.copy(status = LotteryStatus.DRAWN))
+                throw IOException("Already drawn")
+            },
+        )
+        controller.onDrawNowRequested()
+
+        controller.onDrawNowConfirmed()
+
+        assertFalse(controller.state.value.confirmingDraw)
+        assertFalse(controller.state.value.drawFailed)
+        assertFalse(controller.state.value.isDrawing)
+    }
+
+    @Test
+    fun `a new waiting-list entry doesn't close the draw confirmation`() {
+        val lotteries = FakeLotteryRepository(myUserId = "user-1", initial = listOf(lottery))
+        val controller = OwnerLotteryDetailsController(
+            lotteryId = lottery.id,
+            lotteryRepository = lotteries,
+            campsiteRepository = FakeCampsiteRepository(myUserId = "user-1", initial = listOf(aspen, cedar)),
+            drawRepository = LotteryDrawRepository { },
+        )
+        controller.onDrawNowRequested()
+
+        lotteries.changeEntryElsewhere(LotteryEntry(lottery.id, "entrant-9", timestamp(1_791_000_000_000)))
+
+        assertTrue(controller.state.value.confirmingDraw)
+        assertEquals(1, controller.state.value.waitingList.size)
+    }
+
 }
 
 /** The Firestore timestamp for this many milliseconds since the epoch. */

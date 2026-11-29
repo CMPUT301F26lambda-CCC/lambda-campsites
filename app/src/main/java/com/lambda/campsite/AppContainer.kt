@@ -39,6 +39,8 @@
 // Sethi add the rating repository binding. Human review is pending.
 //
 // Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+// Addanki add the lottery draw repository (US 02.05.01), on November 29,
+// 2026. Sashreek Addanki reviewed it.
 // Addanki add the place search repository for the real map (US 02.01.02), on
 // November 29, 2026. Sashreek Addanki reviewed it.
 // It also helped Sashreek Addanki add the device location repository for the
@@ -75,6 +77,8 @@ import com.lambda.campsite.model.repository.ProfileRepository
 import com.lambda.campsite.model.repository.ReservationRepository
 import com.lambda.campsite.model.repository.CallableWaitingListContactRepository
 import com.lambda.campsite.model.repository.WaitingListContactRepository
+import com.lambda.campsite.model.repository.CallableLotteryDrawRepository
+import com.lambda.campsite.model.repository.LotteryDrawRepository
 import com.lambda.campsite.model.repository.GeocoderPlaceSearchRepository
 import com.lambda.campsite.model.repository.PlaceSearchRepository
 import com.lambda.campsite.model.repository.DeviceLocationRepository
@@ -139,6 +143,9 @@ class AppContainer(private val context: Context) {
     val waitingListContactRepository: WaitingListContactRepository by lazy {
         CallableWaitingListContactRepository(functions)
     }
+
+    /** Closes a lottery's registration and draws it at its owner's request. */
+    val lotteryDrawRepository: LotteryDrawRepository by lazy { CallableLotteryDrawRepository(functions) }
 
     /**
      * Every reservation, stored in Firestore. Booking also updates the
