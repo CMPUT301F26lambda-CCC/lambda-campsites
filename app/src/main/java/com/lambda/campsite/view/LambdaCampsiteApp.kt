@@ -303,11 +303,7 @@ fun LambdaCampsiteApp(
 ) {
     val state by profileController.state.collectAsStateWithLifecycle()
     if (state.profile?.removed == true) {
-        RemovedProfileScreen(
-            isDeleting = state.isDeleting,
-            deleteFailed = state.error == com.lambda.campsite.controller.ProfileError.DELETE_FAILED,
-            onStartNewProfile = profileController::onDeleteProfile,
-        )
+        RemovedProfileScreen()
         return
     }
     val tabs = AppTab.forRole(state.activeRole)

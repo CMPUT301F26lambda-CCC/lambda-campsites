@@ -652,9 +652,7 @@
     <string name="admin_profile_confirm_remove">Remove</string>
     <string name="admin_profile_cancel">Cancel</string>
     <string name="removed_profile_title">Profile removed</string>
-    <string name="removed_profile_message">This profile was removed by an admin. You can start again with a new profile.</string>
-    <string name="removed_profile_retry">Could not start a new profile. Check your connection and try again.</string>
-    <string name="removed_profile_start_new">Start new profile</string>
+    <string name="removed_profile_message">This profile was removed by an admin. This account can no longer use the app.</string>
 
     <string name="admin_image_list_title">All images</string>
     <string name="admin_image_list_empty">No images have been uploaded.</string>
