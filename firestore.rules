@@ -8,8 +8,9 @@
 // hold, like who owns a campsite or which nights are free, is enforced here.
 //
 // Outstanding issues:
-// - Admins can't read messages yet. That rule goes in with the messaging
-//   rules (#112, PR #186), which add the messages collection.
+// - Admins read conversations and messages one conversation at a time. A log
+//   of every message (US 03.12.01) still needs a collection group rule on
+//   messages, which comes with that story.
 // - Cancelling and rejecting are allowed until the end of check-in day in
 //   UTC, a few hours past what the app allows, because the rules don't
 //   know the phone's time zone. The app stops them at local midnight.
@@ -58,7 +59,9 @@
 // Sashreek Addanki add the admin rules: isAdmin(), reading every profile,
 // campsite and notification, deleting campsites and images, banning and
 // removing profiles, and deleting your own profile (#113), on November 27,
-// 2026. Sashreek Addanki reviewed them.
+// 2026. Sashreek Addanki reviewed them. It also helped Sashreek Addanki let
+// admins read conversations and their messages, on November 29, 2026.
+// Sashreek Addanki reviewed it.
 // Flow 17 (#192): GPT-6 (OpenAI), through Codex, assisted Sreeman Reddy with
 // the campsite review read/write rules. Human review is pending.
 // Flow 27 (#195, #196): GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav
@@ -449,7 +452,8 @@ service cloud.firestore {
       allow read: if signedIn()
         && (resource == null
             || resource.data.ownerId == request.auth.uid
-            || resource.data.guestId == request.auth.uid);
+            || resource.data.guestId == request.auth.uid
+            || isAdmin());
 
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(conversationFields())
@@ -475,7 +479,8 @@ service cloud.firestore {
     match /conversations/{reservationId}/messages/{messageId} {
       allow read: if signedIn()
         && (get(/databases/$(database)/documents/conversations/$(reservationId)).data.ownerId == request.auth.uid
-            || get(/databases/$(database)/documents/conversations/$(reservationId)).data.guestId == request.auth.uid);
+            || get(/databases/$(database)/documents/conversations/$(reservationId)).data.guestId == request.auth.uid
+            || isAdmin());
 
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['senderId', 'text', 'sentAt'])

@@ -10,7 +10,9 @@
  * AI use: Claude Opus 5.5 (Anthropic), used through Claude Code, helped write
  * this file on November 27, 2026, following the admin rules in
  * firestore.rules. It helped with the test cases, the Kotlin code and KDoc.
- * Sashreek Addanki reviewed it.
+ * Sashreek Addanki reviewed it. It also helped Sashreek Addanki add the
+ * conversation and message read tests, on November 29, 2026. Sashreek
+ * Addanki reviewed them.
  */
 package com.lambda.campsite.rules
 
@@ -109,6 +111,30 @@ class AdminRulesTest {
         val error = firestoreErrorFrom { db.collection("notifications").get(Source.SERVER).await() }
 
         assertNull(error)
+    }
+
+    @Test
+    fun adminCanReadAConversationAndItsMessages() {
+        makeMeAdmin()
+        seedConversation()
+
+        val conversation = firestoreErrorFrom { db.document("conversations/stay-1").get(Source.SERVER).await() }
+        val messages = firestoreErrorFrom {
+            db.collection("conversations/stay-1/messages").get(Source.SERVER).await()
+        }
+
+        assertNull(conversation)
+        assertNull(messages)
+    }
+
+    @Test
+    fun entrantCantReadSomeoneElsesConversation() {
+        makeMeEntrant()
+        seedConversation()
+
+        val error = firestoreErrorFrom { db.document("conversations/stay-1").get(Source.SERVER).await() }
+
+        assertPermissionDenied(error)
     }
 
     // Removing campsites and photos
@@ -239,6 +265,18 @@ class AdminRulesTest {
     private fun makeMeAdmin(removed: Boolean = false) {
         FirestoreEmulator.setIgnoringRules("profiles/$uid", mapOf(
             "name" to "Ada Admin", "roles" to listOf("ENTRANT", "ADMIN"), "removed" to removed,
+        ))
+    }
+
+    /** A conversation between the other user and a guest, with one message in it. */
+    private fun seedConversation() {
+        FirestoreEmulator.setIgnoringRules("conversations/stay-1", mapOf(
+            "ownerId" to "other", "guestId" to "guest-1", "lastMessage" to "Hello",
+            "lastMessageAt" to Timestamp(1_000, 0), "lastMessageId" to "m1",
+            "ownerUnreadCount" to 1, "guestUnreadCount" to 0,
+        ))
+        FirestoreEmulator.setIgnoringRules("conversations/stay-1/messages/m1", mapOf(
+            "senderId" to "guest-1", "text" to "Hello", "sentAt" to Timestamp(1_000, 0),
         ))
     }
 
