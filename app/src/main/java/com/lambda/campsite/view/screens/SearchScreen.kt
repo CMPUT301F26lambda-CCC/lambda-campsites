@@ -16,6 +16,10 @@
  */
 // Follow-up #174: Lalith Valluru, 2026-11-04. OpenAI GPT-6 through Codex assisted
 // with filtered-empty actions and partial availability notices; human review pending.
+//
+// Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+// Addanki pass the Nearby chip's callback to the filter chips (WOW factor:
+// map view), on November 29, 2026. Sashreek Addanki reviewed it.
 package com.lambda.campsite.view.screens
 
 import androidx.compose.foundation.Image
@@ -56,7 +60,7 @@ import com.lambda.campsite.model.MatchScore
 /** Entrant Home, with its real profile greeting and lifecycle-owned live lottery badges. */
 @Composable
 fun SearchScreen(controller: SearchController, onCampsiteClick: (String) -> Unit, profileName: String? = null,
-                 onInbox: (() -> Unit)? = null, unreadCount: Int = 0,
+                 onInbox: (() -> Unit)? = null, unreadCount: Int = 0, onNearbyClick: (() -> Unit)? = null,
                  filterController: CampsiteFilterController = viewModel(factory = CampsiteFilterController.Factory),
                  featuredController: FeaturedCampsitesController = viewModel(factory = FeaturedCampsitesController.Factory)) {
     val state by controller.state.collectAsStateWithLifecycle()
@@ -76,6 +80,7 @@ fun SearchScreen(controller: SearchController, onCampsiteClick: (String) -> Unit
         onSubmitSearch = controller::onSubmitSearch, onClearSearch = { controller.onSearch("") }, profileName = profileName,
         filters = filters, onApplyFilters = filterController::onApplyFilters, onClearFilters = filterController::onClearFilters,
         onInbox = onInbox, unreadCount = unreadCount, onRetryCalendars = filterController::onRetry,
+        onNearbyClick = onNearbyClick,
         featured = { FeaturedCampsiteCarousel(featured, onCampsiteClick, featuredController::onRetry) },
         status = { camp ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -113,7 +118,7 @@ fun SearchContent(state: SearchUiState, onSearch: (String) -> Unit, onRetry: () 
                   filters: CampsiteFilterUiState = CampsiteFilterUiState(),
                   onApplyFilters: (String, LocalDate?, LocalDate?, Int?) -> Unit = { _, _, _, _ -> },
                   onClearFilters: () -> Unit = {}, onRetryCalendars: () -> Unit = onRetry,
-                  featured: @Composable () -> Unit = {}) {
+                  featured: @Composable () -> Unit = {}, onNearbyClick: (() -> Unit)? = null) {
     val keyboard = LocalSoftwareKeyboardController.current
     var showFilters by rememberSaveable { mutableStateOf(false) }
     val submit = { onSubmitSearch(); keyboard?.hide(); Unit }
@@ -150,7 +155,8 @@ fun SearchContent(state: SearchUiState, onSearch: (String) -> Unit, onRetry: () 
                 item {
                     CampsiteFilterChips(
                         filters.location, filters.checkIn, filters.checkOut, filters.guests,
-                        onClick = { keyboard?.hide(); showFilters = true })
+                        onClick = { keyboard?.hide(); showFilters = true },
+                        onNearbyClick = onNearbyClick?.let { open -> { keyboard?.hide(); open() } })
                 }
                 if (filters.failedCalendarCount > 0) item {
                     Text(stringResource(R.string.flow15_availability_partial),

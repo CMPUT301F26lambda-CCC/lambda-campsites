@@ -5,8 +5,9 @@
  *
  * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
  * Addanki announce the form's errors and the guest count for TalkBack, and
- * move focus to the first field with an error after Save (#80, #81), on
- * November 28, 2026. Sashreek Addanki reviewed it.
+ * move focus to the first field with an error after Save (#80, #81), and
+ * show the picked location on a real map (US 02.01.02), on November 28,
+ * 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -81,6 +82,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import com.lambda.campsite.view.components.CampsiteMap
+import androidx.compose.ui.draw.clip
 
 /** Actions shared by the Figma register and edit form fields (US 02.01). */
 internal data class OwnerFormActions(
@@ -255,7 +258,9 @@ internal fun OwnerCampsiteFormFields(
         contentAlignment = Alignment.Center,
     ) {
         if (form.latitude != null && form.longitude != null) {
-            MapPreviewMini(form.latitude, form.longitude, Modifier.fillMaxWidth().height(128.dp))
+            CampsiteMap(form.latitude, form.longitude,
+                form.locationPinName ?: form.name.ifBlank { form.location },
+                Modifier.fillMaxWidth().height(128.dp).clip(RoundedCornerShape(12.dp)))
         } else {
             Text(form.locationPinName ?: form.location.ifBlank { stringResource(R.string.no_map_pin_set) })
         }

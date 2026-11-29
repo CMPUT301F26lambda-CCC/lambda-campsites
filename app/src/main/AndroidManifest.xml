@@ -21,6 +21,10 @@
   reviewed it.
   GPT-6 (OpenAI), through Codex, assisted me with the Flow 16 camera
   permission and optional camera feature declarations. Human review is pending.
+
+  Claude Opus 5.5 (Anthropic), used through Claude Code, also helped Sashreek
+  Addanki add the location permissions for the nearby map, on November 29,
+  2026. Sashreek Addanki reviewed them.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
@@ -29,6 +33,13 @@
          a push (US 01.10.01). MainActivity asks for it at startup. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- The nearby map (WOW factor: map view) shows campsites around the
+         phone. It asks only when that map opens, and works without it by
+         letting the entrant search for a town. Coarse is enough for a
+         radius of 10 km or more; fine is asked for too, as Android 12 and
+         later require, and the entrant can still pick approximate. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application

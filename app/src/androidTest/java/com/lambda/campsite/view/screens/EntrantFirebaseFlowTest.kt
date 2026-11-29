@@ -6,6 +6,10 @@
  * Layout follow-up (#154): Lalith Valluru, 2026-11-03. OpenAI GPT-6 (OpenAI),
  * through Codex, assisted with Figma layout/status/navigation-color integration
  * or its regression checks. Follow-up human review remains pending.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki scroll to the location section's text now that the placeholder map
+ * is gone (US 01.01.05), on November 29, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -119,7 +123,7 @@ class EntrantFirebaseFlowTest {
         compose.onNodeWithText(text(R.string.entrant_campsite_view_details)).performClick()
         awaitText(lottery.name)
         capture("campsite-top")
-        compose.onNodeWithContentDescription(text(R.string.campsite_map_placeholder_description)).performScrollTo()
+        compose.onNodeWithText(text(R.string.entrant_no_map_location)).performScrollTo()
         capture("campsite-map")
         compose.onNodeWithText(text(R.string.entrant_campsite_join_active)).performScrollTo().performClick()
         awaitText(text(R.string.entrant_lottery_deadline_label))
