@@ -24,6 +24,9 @@
   2026. Harmanjoth Kaur reviewed and committed them.
   Flow 27 (#195, #196): GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav
   Sethi write the admin moderation strings in November 2026; human review pending.
+  Flow 24 (#44, #45, #46): the same assistant helped write the admin browse
+  strings for campsites, profiles and images in November 2026; human review
+  pending.
 -->
 <!-- Follow-up #172: Lalith Valluru, 2026-11-04. OpenAI GPT-6 through Codex assisted with edit labels and plurals; human review pending. -->
 <resources>
@@ -576,5 +579,54 @@
     <string name="admin_moderation_removal_failed">Could not remove it. Check the connection and try again.</string>
     <string name="admin_moderation_rating_removed">Rating removed.</string>
     <string name="admin_moderation_review_removed">Review removed.</string>
-    <string name="admin_moderation_removing">Removing…</string>
+    <string name="admin_moderation_removing">Removing&#8230;</string>
+
+    <!-- Flow 24: the admin browses campsites, profiles and images (US 03.04.01, 03.05.01, 03.06.01) -->
+    <string name="admin_owner_unknown">Unknown owner</string>
+    <string name="admin_campsite_details_owner">Owner</string>
+    <string name="admin_campsite_details_location">Location</string>
+    <string name="admin_campsite_details_description">Description</string>
+    <string name="admin_campsite_details_none">None given.</string>
+    <string name="admin_campsite_details_occupancy">Max occupancy</string>
+    <string name="admin_campsite_details_occupancy_format">Up to %1$d guests</string>
+    <string name="admin_campsite_details_price">Price per night</string>
+    <string name="admin_campsite_details_no_price">No price given.</string>
+
+    <string name="admin_profile_list_title">All profiles</string>
+    <string name="admin_profile_list_empty">No profiles have been created.</string>
+    <string name="admin_profile_list_load_failed">Could not load profiles.</string>
+    <string name="admin_profile_details_title">Profile</string>
+    <string name="admin_profile_details_load_failed">Could not load this profile.</string>
+    <string name="admin_profile_details_no_such_profile">This profile is no longer in the app.</string>
+    <string name="admin_profile_details_email">Email</string>
+    <string name="admin_profile_details_phone">Phone</string>
+    <string name="admin_profile_details_no_phone">Not given.</string>
+    <string name="admin_profile_details_roles">Roles</string>
+    <string name="admin_profile_details_notifications">Notifications</string>
+    <string name="admin_profile_details_policy">App policy</string>
+    <string name="admin_profile_details_notifications_on">Notifications are on.</string>
+    <string name="admin_profile_details_notifications_off">Notifications are off.</string>
+    <string name="admin_profile_details_policy_format">Agreed to policy version %1$d.</string>
+    <string name="admin_profile_details_policy_none">Hasn\'t agreed to the app policy yet.</string>
+    <string name="admin_profile_details_status_active">Active</string>
+    <string name="admin_profile_details_status_removed">Removed</string>
+    <string name="admin_profile_details_owner_banned">Owner banned</string>
+
+    <string name="admin_image_list_title">All images</string>
+    <string name="admin_image_list_empty">No images have been uploaded.</string>
+    <string name="admin_image_list_load_failed">Could not load images.</string>
+    <string name="admin_image_campsite_format">Campsite · %1$s</string>
+    <string name="admin_image_profile_format">Profile · %1$s</string>
+    <string name="admin_image_unused">Not in use</string>
+    <string name="admin_image_uploaded_by_format">Uploaded by %1$s</string>
+    <string name="admin_image_uploader_unknown">Uploader unknown</string>
+    <string name="admin_image_thumbnail">Image preview</string>
+    <string name="admin_image_remove">Remove</string>
+    <string name="admin_image_remove_title">Remove this image?</string>
+    <string name="admin_image_remove_body">Its file is deleted, and the campsite or profile using it falls back to its placeholder. This can\'t be undone.</string>
+    <string name="admin_image_confirm_remove">Remove it</string>
+    <string name="admin_image_keep">Keep it</string>
+    <string name="admin_image_removal_failed">Could not remove it. Check the connection and try again.</string>
+    <string name="admin_image_removed">Image removed.</string>
+    <string name="admin_image_removing">Removing&#8230;</string>
 </resources>
