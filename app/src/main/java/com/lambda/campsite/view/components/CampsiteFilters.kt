@@ -31,7 +31,8 @@
 //
 // Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
 // Addanki read out the guest count as it changes and widen the sheet's drag
-// handle touch target (#74, #80), on November 28, 2026. Sashreek Addanki
+// handle touch target (#74, #80), and add the Nearby chip that opens the
+// nearby map (WOW factor: map view), on November 28, 2026. Sashreek Addanki
 // reviewed it.
 package com.lambda.campsite.view.components
 
@@ -104,6 +105,9 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material.icons.filled.Map
 
 /**
 * The most guests the + button goes up to. It's set to 50 for now, which is
@@ -122,6 +126,8 @@ private const val MAX_GUESTS = 50
  * @param checkOut the applied check-out day, or `null` for any dates.
  * @param guests the applied number of guests, or `null` for any group size.
  * @param onClick called when the entrant taps a chip.
+ * @param onNearbyClick opens the nearby map from a Nearby chip before the
+ *   filters, or `null` for no Nearby chip (WOW factor: map view).
  */
 @Composable
 fun CampsiteFilterChips(
@@ -131,6 +137,7 @@ fun CampsiteFilterChips(
     guests: Int?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onNearbyClick: (() -> Unit)? = null,
 ) {
     val shortDate = remember { DateTimeFormatter.ofPattern("MMM d") }
     val locationLabel = stringResource(R.string.flow15_location)
@@ -140,6 +147,7 @@ fun CampsiteFilterChips(
         modifier = modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        if (onNearbyClick != null) NearbyChip(onNearbyClick)
         FilterDropDownChip(
             text = location.ifBlank { locationLabel },
             name = locationLabel,
@@ -166,6 +174,25 @@ fun CampsiteFilterChips(
         )
     }
 }
+/** The chip that opens the nearby map. It's a button, not a filter, so it has no drop-down arrow. */
+@Composable
+private fun NearbyChip(onClick: () -> Unit) {
+    val description = stringResource(R.string.nearby_chip_description)
+    AssistChip(
+        onClick = onClick,
+        label = { Text(stringResource(R.string.nearby_chip)) },
+        leadingIcon = { Icon(Icons.Default.Map, null, Modifier.size(18.dp)) },
+        shape = RoundedCornerShape(8.dp),
+        colors = AssistChipDefaults.assistChipColors(
+            containerColor = CampPositive,
+            labelColor = DeepGreen,
+            leadingIconContentColor = DeepGreen,
+        ),
+        border = AssistChipDefaults.assistChipBorder(enabled = true, borderColor = ForestGreen),
+        modifier = Modifier.semantics { contentDescription = description },
+    )
+}
+
 // Draws one filter chip. All three chips (Location, Dates and Guests) look and
 // behave the same, with only the text and selected state changing, so this
 // function will be reused 3 times(Code Reusability

@@ -35,7 +35,8 @@
   November 28, 2026. It also helped Sashreek Addanki add the named image Remove
   label (#46), and the note on why a removed or banned profile can't be
   deleted (#217), on November 29, 2026. It also helped add the real map strings and remove the
-  drawn map's (US 02.01.02), on November 29, 2026.
+  drawn map's (US 02.01.02), on November 29, 2026. It also helped add the nearby map strings
+  (WOW factor: map view), on November 29, 2026.
 -->
 <!-- Follow-up #172: Lalith Valluru, 2026-11-04. OpenAI GPT-6 through Codex assisted with edit labels and plurals; human review pending. -->
 <resources>
@@ -141,6 +142,29 @@
     <string name="map_searching">Searching…</string>
     <string name="map_no_results">No places found. Try a town or a full address.</string>
     <string name="campsite_map_description">Map showing %1$s, at %2$s</string>
+    <string name="nearby_chip">Nearby</string>
+    <string name="nearby_chip_description">Open the map of campsites near you</string>
+    <string name="nearby_title">Campsites near you</string>
+    <string name="nearby_search_placeholder">Search a town or address</string>
+    <string name="nearby_use_my_location">Use my location</string>
+    <string name="nearby_radius_label">Within</string>
+    <string name="nearby_radius_km">%1$d km</string>
+    <string name="nearby_you_are_here">You\'re here</string>
+    <string name="nearby_map_description">Map of the campsites near you. The list below has the same campsites.</string>
+    <string name="nearby_distance_and_place">%1$s away · %2$s</string>
+    <string name="nearby_view_details">View details</string>
+    <string name="nearby_load_failed">Couldn\'t load campsites. Check your connection and try again.</string>
+    <string name="nearby_locating">Finding your location…</string>
+    <string name="nearby_location_unavailable">Your location isn\'t available. Search for a town or address to see campsites near it.</string>
+    <string name="nearby_none">No campsites within %1$d km. Try a bigger radius.</string>
+    <plurals name="nearby_count_here">
+        <item quantity="one">%1$d campsite within %2$d km of you</item>
+        <item quantity="other">%1$d campsites within %2$d km of you</item>
+    </plurals>
+    <plurals name="nearby_count_place">
+        <item quantity="one">%1$d campsite within %2$d km of %3$s</item>
+        <item quantity="other">%1$d campsites within %2$d km of %3$s</item>
+    </plurals>
     <string name="entrant_no_map_location">The owner hasn\'t pinned this campsite on a map yet.</string>
     <string name="pin_location_heading">Pin location</string>
     <string name="use_this_location_button">Use this location</string>
