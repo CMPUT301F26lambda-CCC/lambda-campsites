@@ -419,6 +419,7 @@ private fun errorMessage(error: ProfileError): String = stringResource(
         ProfileError.OWNER_BANNED -> R.string.error_owner_banned
         ProfileError.SAVE_FAILED -> R.string.error_save_failed
         ProfileError.LOAD_FAILED -> R.string.error_load_failed
+        ProfileError.DELETE_FAILED -> R.string.delete_profile_failed
     },
 )
 /**

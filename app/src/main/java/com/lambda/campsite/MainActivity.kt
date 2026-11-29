@@ -2,7 +2,8 @@
  * Purpose: the app's only activity, the entry point Android starts. Inside
  * the brand theme it draws FirstLaunchScreen until the user has agreed to
  * the app policy, then LambdaCampsiteApp. It also asks for the notification
- * permission and hands the current push token to ProfileController.
+ * permission and hands the current push token to ProfileController when the
+ * profile UID changes.
  *
  * Outstanding issues:
  * - While the profile loads it draws nothing, and if loading fails the
@@ -100,11 +101,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        // Only on a fresh start. After a rotation the user has already
-        // answered the prompt, and the token hasn't changed.
+        // Only ask on a fresh start. After rotation the user has already
+        // answered the permission prompt.
         if (savedInstanceState == null) {
             askForNotificationPermission()
-            savePushToken()
         }
         setContent {
 
@@ -112,6 +112,11 @@ class MainActivity : ComponentActivity() {
 
                     val state by profileController.state.collectAsStateWithLifecycle()
                     val profile = state.profile
+                    // Recheck the device token for each new anonymous user.
+                    // Also retry if a whole-profile save leaves the token empty.
+                    LaunchedEffect(profile?.deviceId, profile?.pushToken == null) {
+                        if (profile != null) savePushToken(profile.deviceId)
+                    }
                     when {
                         profile == null && state.error == ProfileError.LOAD_FAILED -> ProfileLoadError()
                         profile == null -> ProfileLoading()
@@ -144,18 +149,19 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Hands this device's current FCM token to [profileController], which
-     * saves it if the profile doesn't have it yet (US 01.10.01). If Firebase
-     * can't give a token right now, for example offline, the next start
-     * tries again.
+     * Hands this device's current FCM token to [profileController] for the
+     * requested profile UID (US 01.10.01). A delayed result for an old UID
+     * is ignored after profile deletion.
      */
     @Suppress("DEPRECATION")
-    private fun savePushToken() {
+    private fun savePushToken(uid: String) {
         // getToken() is deprecated in favour of the Firebase Installation ID,
         // but sendPush sends to the FCM token, the same one FcmTokenService
         // saves from onNewToken. Both stay on the token until Firebase ships
         // a token-based replacement.
-        Firebase.messaging.token.addOnSuccessListener(profileController::onPushTokenAvailable)
+        Firebase.messaging.token.addOnSuccessListener { token ->
+            profileController.onPushTokenAvailable(token, uid)
+        }
     }
 }
 /** It shows a progress spinner while the profile is loading. */

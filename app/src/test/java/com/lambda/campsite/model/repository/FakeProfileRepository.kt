@@ -44,8 +44,28 @@ class FakeProfileRepository(initial: Profile) : ProfileRepository {
     /** Every token passed to [savePushToken], in order. */
     val savedPushTokens = mutableListOf<String>()
 
+    /** Number of profile deletions requested by the controller. */
+    var deleteCalls = 0
+        private set
+
+    /** Simulates a deletion that must finish when the app opens again. */
+    var pendingDeletion = false
+
+    /** Number of startup recovery checks made by the controller. */
+    var resumeCalls = 0
+        private set
+
+    /** When true, deletion fails without changing the stored profile. */
+    var failDeletes = false
+
+    /** When true, deletion works but starting the next anonymous user fails. */
+    var failNewSignIn = false
+
     /** When `true`, [save] and [savePushToken] throw as if the phone were offline. */
     var failSaves = false
+
+    /** When true, only saving the push token fails. */
+    var failPushTokenSaves = false
 
     /** When `true`, [currentProfile] and [allProfiles] fail as if Firestore refused to send them. */
     var failLoads = false
@@ -70,9 +90,24 @@ class FakeProfileRepository(initial: Profile) : ProfileRepository {
     }
 
     override suspend fun savePushToken(token: String) {
-        if (failSaves) throw IOException("Offline")
+        if (failSaves || failPushTokenSaves) throw IOException("Offline")
         savedPushTokens += token
         stored.value = stored.value.copy(pushToken = token)
+    }
+
+    override suspend fun resumePendingDeletion() {
+        resumeCalls++
+        if (pendingDeletion) {
+            pendingDeletion = false
+            stored.value = Profile(deviceId = "new-user", name = "", email = "")
+        }
+    }
+
+    override suspend fun deleteCurrentProfile() {
+        deleteCalls++
+        if (failDeletes) throw IOException("Offline")
+        if (failNewSignIn) throw ProfileSignInException(IOException("Sign-in failed"))
+        stored.value = Profile(deviceId = "new-user", name = "", email = "")
     }
 
     /** Changes the stored profile without a save, like an admin editing it elsewhere. */

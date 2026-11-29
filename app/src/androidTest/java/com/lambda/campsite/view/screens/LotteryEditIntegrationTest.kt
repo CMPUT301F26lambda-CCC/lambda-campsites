@@ -42,7 +42,8 @@ class LotteryEditIntegrationTest {
             Profile(uid, "Demo Owner", "owner@example.com", roles = setOf(Role.ENTRANT, role), policyVersionAgreed = 1)))
         FirestoreEmulator.setIgnoringRules("campsites/edit-demo", CampsiteFields.toMap(
             Campsite("edit-demo", uid, "Snackbar Demo", "Alberta", rules = "Demo rules")))
-        val profile = ProfileController(FirestoreProfileRepository(Firebase.auth, Firebase.firestore))
+        val profile = ProfileController(FirestoreProfileRepository(Firebase.auth, Firebase.firestore,
+            InstrumentationRegistry.getInstrumentation().targetContext))
         compose.setContent { LambdaCampsiteTheme { LambdaCampsiteApp(profile) } }
         compose.waitUntil(15_000) { profile.state.value.profile != null }
         compose.runOnIdle { profile.onSwitchRole(role) }
