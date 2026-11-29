@@ -65,17 +65,34 @@
 *
 * Flow 26: Harmanjoth Kaur, November 2026. Claude Opus 5.5 (Anthropic), through
 * Claude Code, helped connect the admin Logs tab (US 03.08.01, 03.12.01).
+*
+* Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+* Addanki give the admin app bar the brand header's green, logo and name,
+* and add the owner's Messages route (US 02.12.01), on November 29, 2026.
+* Sashreek Addanki reviewed it.
 */
 package com.lambda.campsite.view
 
 import android.net.Uri
+import com.lambda.campsite.controller.OwnerMessagesController
+import com.lambda.campsite.view.screens.OwnerMessagesScreen
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.draw.clip
+import com.lambda.campsite.view.theme.CampBrandName
+import com.lambda.campsite.view.theme.ForestGreen
 import com.lambda.campsite.controller.WaitingListMessagesController
 import com.lambda.campsite.view.screens.ComposeWaitingListMessage
 import com.lambda.campsite.view.screens.SentWaitingListMessages
 import android.os.Bundle
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -208,6 +225,7 @@ private const val OWNER_BOOKED_DATES_ROUTE = "owner/campsites/booked/{campsiteId
 private const val OWNER_HOME_BOOKED_DATES_ROUTE = "owner/home/booked"
 private const val OWNER_RESERVATIONS_ROUTE = "owner/home/reservations/{tab}"
 private const val OWNER_CONVERSATION_ROUTE = "owner/home/conversation/{reservationId}"
+private const val OWNER_MESSAGES_ROUTE = "owner/home/messages"
 
 /** The owner lotteries tab's screens: the wizard, a lottery's details and its results (US 02.04, 02.05). */
 private const val OWNER_LOTTERY_NEW_ROUTE = "owner/lotteries/new"
@@ -340,8 +358,16 @@ fun LambdaCampsiteApp(
             topBar = {
                 if (state.activeRole == Role.ADMIN && currentRoute in AppTab.forRole(Role.ADMIN).map { it.route } &&
                     currentRoute != AppTab.ADMIN_LOGS.route) {
+                    // Same green, logo and name as the entrant and owner headers.
                     TopAppBar(
-                        title = { Text(stringResource(R.string.app_name)) },
+                        title = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Image(painterResource(R.drawable.camp_logo), contentDescription = null,
+                                    modifier = Modifier.size(36.dp).clip(CircleShape))
+                                Spacer(Modifier.width(10.dp))
+                                Text(stringResource(R.string.app_name), style = CampBrandName)
+                            }
+                        },
                         actions = {
                             IconButton(onClick = { navController.navigateToTab(AppTab.PROFILE) }) {
                                 Icon(
@@ -350,6 +376,8 @@ fun LambdaCampsiteApp(
                                 )
                             }
                         },
+                        colors = TopAppBarDefaults.topAppBarColors(containerColor = ForestGreen,
+                            titleContentColor = Color.White, actionIconContentColor = Color.White),
                     )
                 }
             },
@@ -446,9 +474,13 @@ fun LambdaCampsiteApp(
                             AppTab.OWNER_HOME -> {
                                 val reservationsController: OwnerReservationsController =
                                     viewModel(factory = OwnerReservationsController.Factory)
+                                val messagesController: OwnerMessagesController =
+                                    viewModel(factory = OwnerMessagesController.Factory)
                                 OwnerHomeScreen(reservationsController, state.profile?.name.orEmpty(),
                                     onReservations = { tab -> navController.navigate("owner/home/reservations/${tab.name.lowercase()}") },
-                                    onBookedDates = { navController.navigate(OWNER_HOME_BOOKED_DATES_ROUTE) })
+                                    onBookedDates = { navController.navigate(OWNER_HOME_BOOKED_DATES_ROUTE) },
+                                    messages = messagesController,
+                                    onMessages = { navController.navigate(OWNER_MESSAGES_ROUTE) })
                             }
                             AppTab.OWNER_CAMPSITES -> OwnerCampsitesList(navController)
                             AppTab.OWNER_LOTTERIES -> OwnerLotteriesList(navController)
@@ -515,6 +547,15 @@ fun LambdaCampsiteApp(
                     EntrantReservationDetailsScreen(reservationId, reservationsController,
                         campsiteController, onBack = { navController.popBackStack() },
                         onMessage = { navController.navigate("entrant/reservations/conversation/${Uri.encode(reservationId)}") })
+                }
+
+                composable(OWNER_MESSAGES_ROUTE) {
+                    // Shares Owner Home's controller, so the badge and the list agree.
+                    val home = navController.getBackStackEntry(AppTab.OWNER_HOME.route)
+                    val messages: OwnerMessagesController = viewModel(
+                        viewModelStoreOwner = home, factory = OwnerMessagesController.Factory)
+                    OwnerMessagesScreen(messages, onBack = { navController.popBackStack() },
+                        onOpenChat = { id -> navController.navigate("owner/home/conversation/${Uri.encode(id)}") })
                 }
 
                 composable(OWNER_CONVERSATION_ROUTE,

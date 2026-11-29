@@ -8,9 +8,16 @@
  *
  * AI Use: Claude Opus 5.5 (Anthropic), November 2026, helped Harmanjoth Kaur with how to shrink
  * large photos before upload. It also assisted with Kotlin syntax and refining KDoc comments.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki size the initials to the avatar and show a person icon when there's
+ * no name, on November 29, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.components
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.Icon
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -62,11 +69,18 @@ fun ProfileAvatar(
         contentAlignment = Alignment.Center,
     ) {
         // The initials sit underneath, so they show while the photo loads or if it fails.
-        Text(
-            text = initials(name),
-            style = MaterialTheme.typography.headlineLarge,
-            color = DeepGreen,
-        )
+        // Without a name there are no initials, so a person icon stands in.
+        if (name.isBlank()) {
+            Icon(Icons.Filled.Person, contentDescription = null, tint = DeepGreen,
+                modifier = Modifier.size(size * 0.55f))
+        } else {
+            Text(
+                text = initials(name),
+                style = if (size < 64.dp) MaterialTheme.typography.titleMedium
+                    else MaterialTheme.typography.headlineLarge,
+                color = DeepGreen,
+            )
+        }
         if (photoUrl != null) {
             AsyncImage(
                 model = photoUrl,

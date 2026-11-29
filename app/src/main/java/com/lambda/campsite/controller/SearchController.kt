@@ -50,12 +50,13 @@ data class SearchUiState(
  * @param repository existing campsite data source; no new Firestore query is made per keystroke.
  * @param images looks up photo download URLs, or `null` to show the placeholder.
  */
-class SearchController(repository: CampsiteRepository, private val images: ImageRepository? = null) : ViewModel() {
+class SearchController(repository: CampsiteRepository, images: ImageRepository? = null) : ViewModel() {
     private val search = CampsiteSearch(repository)
     private var sites = emptyList<Campsite>()
     private var listener: Job? = null
-    // Image IDs whose URL was asked for, so a live update doesn't ask again.
-    private val requestedPhotos = mutableSetOf<String>()
+    private val photos = PhotoUrlLoader(viewModelScope, images) { imageId, url ->
+        mutableState.update { it.copy(photoUrls = it.photoUrls + (imageId to url)) }
+    }
     private val mutableState = MutableStateFlow(SearchUiState())
     /** State collected by SearchScreen. */
     val state: StateFlow<SearchUiState> = mutableState.asStateFlow()
@@ -71,25 +72,7 @@ class SearchController(repository: CampsiteRepository, private val images: Image
             }.collect { loaded ->
                 sites = loaded
                 mutableState.update { it.copy(results = matching(it.submittedQuery), isLoading = false, loadFailed = false) }
-                loadPhotoUrls(loaded)
-            }
-        }
-    }
-
-    private fun loadPhotoUrls(campsites: List<Campsite>) {
-        val repository = images ?: return
-        campsites.mapNotNull { it.imageId }.filter { requestedPhotos.add(it) }.forEach { imageId ->
-            viewModelScope.launch {
-                val url = try {
-                    repository.downloadUrl(imageId)
-                } catch (failure: CancellationException) {
-                    throw failure
-                } catch (_: Exception) {
-                    null
-                }
-                // Without a URL the card keeps its placeholder. A later update asks again.
-                if (url == null) requestedPhotos.remove(imageId)
-                else mutableState.update { it.copy(photoUrls = it.photoUrls + (imageId to url)) }
+                photos.load(loaded)
             }
         }
     }
