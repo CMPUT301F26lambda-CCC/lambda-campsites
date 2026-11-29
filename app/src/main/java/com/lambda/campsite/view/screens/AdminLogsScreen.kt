@@ -1,12 +1,15 @@
 /*
- * Purpose: the admin's Logs tab (US 03.08.01, Flow 26). It has its own header
- * ("Logs", an Admin badge and the admin's
- * initials, which open their profile), a Notifications / Messages toggle, a
- * search by recipient, and the live list of every notification, newest
- * first. Each entry shows what it's about, when it was sent, the recipient
- * and the message.
- *
- * Outstanding issues: the Messages side waits for US 03.12.01 in this same PR.
+ * Purpose: the admin's Logs tab (US 03.08.01, 03.12.01, Flow 26). It has its
+ * own header ("Logs", an Admin badge and the admin's initials, which open
+ * their profile) and a Notifications / Messages toggle.
+ * - Notifications: a search by recipient and the live list of every
+ *   notification, newest first. Each entry shows what it's about, when it
+ *   was sent, the recipient and the message.
+ * - Messages: a search by sender or recipient and the live list of every
+ *   message owners and entrants sent each other, newest first. Each entry
+ *   shows when it was sent, who sent it to whom, and the message. It uses
+ *   AdminMessageLogController.
+ * Outstanding issues: none known.
  */
 /*
  * AI use: Claude Opus 5.5 (Anthropic), used through Claude Code in November
@@ -17,7 +20,6 @@ package com.lambda.campsite.view.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +46,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
@@ -89,6 +92,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.firebase.Timestamp
 import com.lambda.campsite.R
+import com.lambda.campsite.controller.AdminMessageLogController
+import com.lambda.campsite.controller.AdminMessageLogRow
+import com.lambda.campsite.controller.AdminMessageLogUiState
 import com.lambda.campsite.controller.AdminNotificationLogController
 import com.lambda.campsite.controller.AdminNotificationLogUiState
 import com.lambda.campsite.model.Notification
@@ -114,19 +120,23 @@ import java.util.Locale
 enum class AdminLogKind { NOTIFICATIONS, MESSAGES }
 
 /**
- * The admin's Logs tab, connected to [controller] (US 03.08.01).
+ * The admin's Logs tab, connected to [controller] and [messageController]
+ * (US 03.08.01, 03.12.01).
  *
  * @param adminName the admin's name, for the initials in the header.
  * @param onOpenProfile called when the admin taps their initials.
  * @param controller the notification log. Created with its Factory by default.
+ * @param messageController the message log. Created with its Factory by default.
  */
 @Composable
 fun AdminLogsTab(
     adminName: String,
     onOpenProfile: () -> Unit,
     controller: AdminNotificationLogController = viewModel(factory = AdminNotificationLogController.Factory),
+    messageController: AdminMessageLogController = viewModel(factory = AdminMessageLogController.Factory),
 ) {
     val state by controller.state.collectAsStateWithLifecycle()
+    val messages by messageController.state.collectAsStateWithLifecycle()
     AdminLogsContent(
         adminName = adminName,
         state = state,
@@ -135,12 +145,18 @@ fun AdminLogsTab(
         onSearch = controller::onSearch,
         onClearSearch = controller::onClearSearch,
         onRetry = controller::onRetry,
+        messages = messages,
+        onMessageQueryChanged = messageController::onQueryChanged,
+        onMessageSearch = messageController::onSearch,
+        onClearMessageSearch = messageController::onClearSearch,
+        onRetryMessages = messageController::onRetry,
     )
 }
 
 /**
- * The Logs tab's layout, from the Figma mockup (US 03.08.01). It only shows
- * [state] and reports taps, so it can be tested without a controller.
+ * The Logs tab's layout, from the Figma mockup (US 03.08.01, 03.12.01). It
+ * only shows [state] and [messages] and reports taps, so it can be tested
+ * without a controller.
  *
  * @param adminName the admin's name, for the initials in the header.
  * @param state the notifications to show and the search.
@@ -149,6 +165,11 @@ fun AdminLogsTab(
  * @param onSearch called when the admin presses search.
  * @param onClearSearch called when the admin clears the search.
  * @param onRetry called when the admin retries after a failed load.
+ * @param messages the messages to show and their search (US 03.12.01).
+ * @param onMessageQueryChanged called as the admin types in the message search box.
+ * @param onMessageSearch called when the admin presses search on the message log.
+ * @param onClearMessageSearch called when the admin clears the message search.
+ * @param onRetryMessages called when the admin retries after the messages failed to load.
  */
 @Composable
 fun AdminLogsContent(
@@ -159,11 +180,20 @@ fun AdminLogsContent(
     onSearch: () -> Unit,
     onClearSearch: () -> Unit,
     onRetry: () -> Unit,
+    messages: AdminMessageLogUiState = AdminMessageLogUiState(),
+    onMessageQueryChanged: (String) -> Unit = {},
+    onMessageSearch: () -> Unit = {},
+    onClearMessageSearch: () -> Unit = {},
+    onRetryMessages: () -> Unit = {},
 ) {
     var kind by rememberSaveable { mutableStateOf(AdminLogKind.NOTIFICATIONS) }
     val keyboard = LocalSoftwareKeyboardController.current
     val submit: () -> Unit = {
         onSearch()
+        keyboard?.hide()
+    }
+    val submitMessages: () -> Unit = {
+        onMessageSearch()
         keyboard?.hide()
     }
     StatusBarIconStyle(darkIcons = false)
@@ -182,11 +212,62 @@ fun AdminLogsContent(
                 item { AdminLogToggle(kind, onSelected = { kind = it }) }
                 if (kind == AdminLogKind.MESSAGES) {
                     item {
-                        Text(
-                            text = stringResource(R.string.admin_logs_messages_coming),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = CampSecondaryText,
+                        AdminLogSearch(
+                            messages.query, onMessageQueryChanged, onSubmit = submitMessages,
+                            onClear = onClearMessageSearch, label = R.string.admin_logs_message_search_label,
                         )
+                    }
+                    when {
+                        messages.isLoading -> item {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                CircularProgressIndicator(color = ForestGreen, modifier = Modifier.size(24.dp))
+                                Text(stringResource(R.string.admin_logs_messages_loading))
+                            }
+                        }
+                        messages.loadFailed -> item {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    text = stringResource(R.string.admin_logs_messages_load_failed),
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                )
+                                Button(onClick = onRetryMessages) { Text(stringResource(R.string.admin_logs_retry)) }
+                            }
+                        }
+                        messages.rows.isEmpty() && messages.submittedQuery.isNotBlank() -> item {
+                            AdminLogNoMatch(
+                                title = stringResource(R.string.admin_logs_messages_no_match_title),
+                                body = stringResource(R.string.admin_logs_messages_no_match_body, messages.submittedQuery),
+                                onClearSearch = onClearMessageSearch,
+                            )
+                        }
+                        messages.rows.isEmpty() -> item {
+                            Text(stringResource(R.string.admin_logs_messages_empty), color = CampSecondaryText)
+                        }
+                        else -> {
+                            item {
+                                Text(
+                                    text = pluralStringResource(
+                                        R.plurals.admin_logs_message_count,
+                                        messages.rows.size,
+                                        messages.rows.size,
+                                    ),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = CampSecondaryText,
+                                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                )
+                            }
+                            items(messages.rows, key = { it.id }) { AdminMessageRow(it) }
+                            item {
+                                Text(
+                                    text = stringResource(R.string.admin_logs_messages_live),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = CampSecondaryText,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
                     }
                 } else {
                     item { AdminLogSearch(state.query, onQueryChanged, onSubmit = submit, onClear = onClearSearch) }
@@ -208,7 +289,11 @@ fun AdminLogsContent(
                             }
                         }
                         state.notifications.isEmpty() && state.submittedQuery.isNotBlank() -> item {
-                            AdminLogNoMatch(state.submittedQuery, onClearSearch)
+                            AdminLogNoMatch(
+                                title = stringResource(R.string.admin_logs_no_match_title),
+                                body = stringResource(R.string.admin_logs_no_match_body, state.submittedQuery),
+                                onClearSearch = onClearSearch,
+                            )
                         }
                         state.notifications.isEmpty() -> item {
                             Text(stringResource(R.string.admin_logs_empty), color = CampSecondaryText)
@@ -227,6 +312,7 @@ fun AdminLogsContent(
                                 )
                             }
                             items(state.notifications, key = { it.id }) {
+                                // A deleted profile, or one with no name yet, shows its ID.
                                 val name = state.names[it.recipientId]?.takeIf { name -> name.isNotBlank() } ?: it.recipientId
                                 AdminNotificationRow(it, name)
                             }
@@ -313,11 +399,17 @@ private fun AdminLogToggle(selected: AdminLogKind, onSelected: (AdminLogKind) ->
 }
 
 @Composable
-private fun AdminLogSearch(query: String, onQueryChanged: (String) -> Unit, onSubmit: () -> Unit, onClear: () -> Unit) {
+private fun AdminLogSearch(
+    query: String,
+    onQueryChanged: (String) -> Unit,
+    onSubmit: () -> Unit,
+    onClear: () -> Unit,
+    label: Int = R.string.admin_logs_search_label,
+) {
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChanged,
-        label = { Text(stringResource(R.string.admin_logs_search_label)) },
+        label = { Text(stringResource(label)) },
         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = CampSecondaryText) },
         trailingIcon = {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -368,7 +460,6 @@ private fun AdminNotificationRow(notification: Notification, recipientName: Stri
                 style = MaterialTheme.typography.labelSmall,
                 color = CampSecondaryText,
             )
-
             Text(recipientName, style = MaterialTheme.typography.titleMedium, color = CampOnSurface)
             Text(notification.body, style = MaterialTheme.typography.bodyMedium, color = CampSecondaryText)
         }
@@ -376,7 +467,39 @@ private fun AdminNotificationRow(notification: Notification, recipientName: Stri
 }
 
 @Composable
-private fun AdminLogNoMatch(query: String, onClearSearch: () -> Unit) {
+private fun AdminMessageRow(row: AdminMessageLogRow) {
+    // Read as one item by TalkBack: type and time, sender and recipient, then the message.
+    Row(
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Surface(shape = CircleShape, color = CampSurfaceContainer, modifier = Modifier.size(40.dp)) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Email, contentDescription = null, tint = DeepGreen, modifier = Modifier.size(20.dp))
+            }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = stringResource(
+                    R.string.admin_logs_type_and_time,
+                    stringResource(R.string.admin_logs_type_message),
+                    sentAtText(row.sentAt),
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = CampSecondaryText,
+            )
+            Text(
+                text = stringResource(R.string.admin_logs_sender_to_recipient, row.senderName, row.recipientName),
+                style = MaterialTheme.typography.titleMedium,
+                color = CampOnSurface,
+            )
+            Text(row.text, style = MaterialTheme.typography.bodyMedium, color = CampSecondaryText)
+        }
+    }
+}
+
+@Composable
+private fun AdminLogNoMatch(title: String, body: String, onClearSearch: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -388,12 +511,12 @@ private fun AdminLogNoMatch(query: String, onClearSearch: () -> Unit) {
             }
         }
         Text(
-            text = stringResource(R.string.admin_logs_no_match_title),
+            text = title,
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
         Text(
-            text = stringResource(R.string.admin_logs_no_match_body, query),
+            text = body,
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
         )
