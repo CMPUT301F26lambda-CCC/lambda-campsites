@@ -95,6 +95,23 @@ class CampsiteRatingControllerTest {
         assertEquals(1, ratingCount(ratings))
     }
 
+    @Test fun `rating needs one to five selected stars`() {
+        val ratings = FakeCampsiteRatingRepository()
+        val control = controller(listOf(stay()), ratings)
+        control.onRateRequested()
+        control.onSubmit()
+        assertEquals(0, ratingCount(ratings))
+        assertTrue(control.state.value.sheetOpen)
+
+        control.onStarsSelected(6)
+        assertEquals(0, control.state.value.selectedStars)
+        control.onStarsSelected(1)
+        control.onStarsSelected(0)
+        assertEquals(1, control.state.value.selectedStars)
+        control.onSubmit()
+        assertEquals(1, control.state.value.myRating?.stars)
+    }
+
     @Test fun `returning after checkout refreshes eligibility`() {
         var today = checkout.minusDays(1)
         val control = controller(listOf(stay()), FakeCampsiteRatingRepository()) { today }
