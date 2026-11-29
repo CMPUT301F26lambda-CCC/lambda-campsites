@@ -8,7 +8,8 @@
  * loading a co-owner's campsite by ID; human review pending.
  *
  * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
- * Addanki add the draw now tests (US 02.05.01), on November 29, 2026.
+ * Addanki add the draw now tests (US 02.05.01), including a lottery drawn
+ * some other way while the confirmation is open, on November 29, 2026.
  * Sashreek Addanki reviewed them.
  */
 package com.lambda.campsite.controller
@@ -212,6 +213,50 @@ class OwnerLotteryDetailsControllerTest {
         controller.onDrawNowRequested()
 
         assertFalse(controller.state.value.confirmingDraw)
+    }
+
+    @Test
+    fun `the confirmation closes when the lottery is drawn some other way`() {
+        val lotteries = FakeLotteryRepository(myUserId = "user-1", initial = listOf(lottery))
+        var calls = 0
+        val controller = OwnerLotteryDetailsController(
+            lotteryId = lottery.id,
+            lotteryRepository = lotteries,
+            campsiteRepository = FakeCampsiteRepository(myUserId = "user-1", initial = listOf(aspen, cedar)),
+            drawRepository = LotteryDrawRepository { calls++ },
+        )
+        controller.onDrawNowRequested()
+        assertTrue(controller.state.value.confirmingDraw)
+
+        // Like another owner drawing it, or the schedule.
+        lotteries.changeElsewhere(lottery.copy(status = LotteryStatus.DRAWN))
+
+        assertFalse(controller.state.value.confirmingDraw)
+        controller.onDrawNowConfirmed()
+        assertEquals(0, calls)
+        assertFalse(controller.state.value.drawFailed)
+    }
+
+    @Test
+    fun `a draw that fails because someone else drew first reports nothing`() {
+        val lotteries = FakeLotteryRepository(myUserId = "user-1", initial = listOf(lottery))
+        val controller = OwnerLotteryDetailsController(
+            lotteryId = lottery.id,
+            lotteryRepository = lotteries,
+            campsiteRepository = FakeCampsiteRepository(myUserId = "user-1", initial = listOf(aspen, cedar)),
+            // The server refuses because the lottery was drawn a moment ago.
+            drawRepository = LotteryDrawRepository {
+                lotteries.changeElsewhere(lottery.copy(status = LotteryStatus.DRAWN))
+                throw IOException("Already drawn")
+            },
+        )
+        controller.onDrawNowRequested()
+
+        controller.onDrawNowConfirmed()
+
+        assertFalse(controller.state.value.confirmingDraw)
+        assertFalse(controller.state.value.drawFailed)
+        assertFalse(controller.state.value.isDrawing)
     }
 
     @Test

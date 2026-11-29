@@ -8,9 +8,10 @@
  * lottery's campsites by ID so a co-owner sees every covered campsite; human review pending.
  *
  * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
- * Addanki add closing registration and drawing now, and keep the screen's
- * own state when the listeners send new data, on November 29, 2026.
- * Sashreek Addanki reviewed it.
+ * Addanki add closing registration and drawing now, keep the screen's own
+ * state when the listeners send new data, and close the confirmation once
+ * the lottery is drawn some other way, on November 29, 2026. Sashreek
+ * Addanki reviewed it.
  */
 package com.lambda.campsite.controller
 
@@ -125,14 +126,19 @@ class OwnerLotteryDetailsController(
                 _state.update { it.copy(isLoading = false, error = LotteryDetailsError.LOAD_FAILED) }
             }.collect { (lottery, campsites, waitingList) ->
                 // Only the loaded data changes, so a new waiting-list entry
-                // doesn't close the draw confirmation.
+                // doesn't close the draw confirmation. A lottery that's no
+                // longer open, like one another owner or the schedule just
+                // drew, does: drawing it now would only fail.
                 _state.update {
+                    val stillOpen = lottery?.status == LotteryStatus.OPEN
                     it.copy(
                         lottery = lottery,
                         campsites = campsites,
                         waitingList = waitingList,
                         isLoading = false,
                         error = if (lottery == null) LotteryDetailsError.LOTTERY_NOT_FOUND else null,
+                        confirmingDraw = it.confirmingDraw && stillOpen,
+                        drawFailed = it.drawFailed && stillOpen,
                     )
                 }
             }
@@ -169,7 +175,7 @@ class OwnerLotteryDetailsController(
     fun onDrawNowConfirmed() {
         val repository = drawRepository ?: return
         val current = _state.value
-        if (!current.confirmingDraw || current.isDrawing) return
+        if (!current.confirmingDraw || current.isDrawing || current.lottery?.status != LotteryStatus.OPEN) return
         _state.update { it.copy(isDrawing = true, drawFailed = false) }
         viewModelScope.launch {
             try {
@@ -178,7 +184,9 @@ class OwnerLotteryDetailsController(
             } catch (failure: CancellationException) {
                 throw failure
             } catch (_: Exception) {
-                _state.update { it.copy(isDrawing = false, drawFailed = true) }
+                // If the lottery was drawn some other way meanwhile, the
+                // confirmation has already closed and there's nothing to report.
+                _state.update { it.copy(isDrawing = false, drawFailed = it.lottery?.status == LotteryStatus.OPEN) }
             }
         }
     }
