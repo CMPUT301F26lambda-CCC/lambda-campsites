@@ -123,6 +123,8 @@ class ScreenFakeProfile(
         // test fakes for how a real fake would store it.
     }
 
+    override suspend fun resumePendingDeletion() = Unit
+
     override suspend fun deleteCurrentProfile() {
         stored.value = Profile(deviceId = "new-user", name = "", email = "")
     }

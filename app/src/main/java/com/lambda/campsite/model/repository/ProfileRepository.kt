@@ -54,6 +54,9 @@ interface ProfileRepository {
      */
     suspend fun savePushToken(token: String)
 
+    /** Completes a deletion left pending by a previous app process before loading a profile. */
+    suspend fun resumePendingDeletion()
+
     /**
      * Deletes this user's profile and starts a new anonymous session
      * (US 01.08.01). The cleanup function removes linked data after the

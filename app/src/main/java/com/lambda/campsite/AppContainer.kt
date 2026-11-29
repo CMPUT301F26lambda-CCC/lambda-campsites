@@ -39,6 +39,7 @@
 // Sethi add the rating repository binding. Human review is pending.
 package com.lambda.campsite
 
+import android.content.Context
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
@@ -79,8 +80,10 @@ import com.lambda.campsite.model.repository.WaitingListContactRepository
  * Add each new repository here as a `by lazy` property. A repository can start
  * as an in-memory version with sample data and move to its Firestore version
  * later. That move is a change to this file, and nothing else in the app.
+ *
+ * @param context provides private storage for an interrupted profile deletion.
  */
-class AppContainer {
+class AppContainer(private val context: Context) {
 
     /**
      * Firebase Auth. Each install signs in anonymously, and its user ID is the
@@ -98,7 +101,7 @@ class AppContainer {
     val functions: FirebaseFunctions by lazy { Firebase.functions }
 
     /** This device's profile, stored in Firestore. */
-    val profileRepository: ProfileRepository by lazy { FirestoreProfileRepository(auth, firestore) }
+    val profileRepository: ProfileRepository by lazy { FirestoreProfileRepository(auth, firestore, context) }
 
     /** Every campsite, stored in Firestore. */
     val campsiteRepository: CampsiteRepository by lazy { FirestoreCampsiteRepository(auth, firestore) }

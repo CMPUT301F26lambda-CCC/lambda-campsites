@@ -3,9 +3,7 @@
  * (US 01.09.01, 01.10.01): creating, saving and reading back a profile,
  * and saving the push token on its own.
  *
- * Outstanding issues:
- * - Nothing tests the offline behaviour, because the tests can't cut the
- *   emulator off partway through.
+ * Outstanding issues: None known for profile-deletion recovery.
  *
  * AI use: Claude Opus 5.5 (Anthropic), used through Claude Code, helped write
  * these tests in October 2026. It helped with the test cases, the coroutines
@@ -20,6 +18,7 @@
 package com.lambda.campsite.model.repository
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -30,10 +29,16 @@ import com.lambda.campsite.model.Role
 import com.lambda.campsite.testutil.FirestoreEmulator
 import com.lambda.campsite.testutil.firestoreErrorFrom
 import com.lambda.campsite.testutil.signInAsNewUser
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertFalse
@@ -53,12 +58,15 @@ import org.junit.runner.RunWith
 class FirestoreProfileRepositoryTest {
 
     private val firestore = Firebase.firestore
-    private val repository = FirestoreProfileRepository(Firebase.auth, firestore)
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val repository = FirestoreProfileRepository(Firebase.auth, firestore, context)
     private lateinit var uid: String
 
     @Before
     fun setUp() {
         FirestoreEmulator.clear()
+        context.getSharedPreferences("profile_deletion", android.content.Context.MODE_PRIVATE)
+            .edit().clear().commit()
         uid = runBlocking { signInAsNewUser() }
     }
 
@@ -135,6 +143,38 @@ class FirestoreProfileRepositoryTest {
         assertNotEquals(oldUid, newProfile.deviceId)
         assertEquals("", newProfile.name)
         assertEquals(null, newProfile.policyVersionAgreed)
+        assertFalse(FirestoreEmulator.existsIgnoringRules("profiles/$oldUid"))
+    }
+
+    @Test
+    fun interruptedOfflineDeletionResumesWithoutRecreatingTheOldProfile() {
+        val oldUid = uid
+        firstProfile { true }
+        val preferences = context.getSharedPreferences("profile_deletion", android.content.Context.MODE_PRIVATE)
+
+        runBlocking {
+            firestore.disableNetwork().await()
+            try {
+                // Simulate a process ending while Firestore has queued the delete.
+                val interrupted = launch(Dispatchers.Default) { repository.deleteCurrentProfile() }
+                withTimeout(TIMEOUT_MS) {
+                    while (preferences.getString("pending_uid", null) != oldUid) delay(10)
+                }
+                interrupted.cancelAndJoin()
+
+                val reopened = FirestoreProfileRepository(Firebase.auth, firestore, context)
+                val firstVisibleProfile = async(Dispatchers.Default) { reopened.currentProfile().first() }
+                val recovery = async(Dispatchers.Default) { reopened.resumePendingDeletion() }
+                firestore.enableNetwork().await()
+                withTimeout(TIMEOUT_MS) { recovery.await() }
+                val newProfile = withTimeout(TIMEOUT_MS) { firstVisibleProfile.await() }
+
+                assertNotEquals(oldUid, newProfile.deviceId)
+                assertNull(preferences.getString("pending_uid", null))
+            } finally {
+                firestore.enableNetwork().await()
+            }
+        }
         assertFalse(FirestoreEmulator.existsIgnoringRules("profiles/$oldUid"))
     }
 

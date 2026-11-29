@@ -1,6 +1,6 @@
 /*
- * Purpose: the signed-in user's ID as a Flow. Every Firestore repository waits
- * on it before reading or writing.
+ * Purpose: Firebase Auth user IDs as Flows. Repositories can wait for a
+ * signed-in user or observe sign-out while switching profiles.
  *
  * Outstanding issues: None known.
  *
@@ -17,6 +17,13 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 
+/** The user ID from Auth, including `null` while no user is signed in. */
+fun FirebaseAuth.userIdChanges(): Flow<String?> = callbackFlow {
+    val listener = FirebaseAuth.AuthStateListener { trySend(it.currentUser?.uid) }
+    addAuthStateListener(listener)
+    awaitClose { removeAuthStateListener(listener) }
+}.distinctUntilChanged()
+
 /**
  * The signed-in user's ID, sent again if a different user signs in. Sends
  * nothing while nobody is signed in.
@@ -26,8 +33,4 @@ import kotlinx.coroutines.flow.filterNotNull
  * until it finishes the security rules refuse reads, and writes stay queued
  * and are never sent.
  */
-fun FirebaseAuth.signedInUserId(): Flow<String> = callbackFlow {
-    val listener = FirebaseAuth.AuthStateListener { trySend(it.currentUser?.uid) }
-    addAuthStateListener(listener)
-    awaitClose { removeAuthStateListener(listener) }
-}.filterNotNull().distinctUntilChanged()
+fun FirebaseAuth.signedInUserId(): Flow<String> = userIdChanges().filterNotNull()

@@ -43,6 +43,13 @@ class FakeProfileRepository(initial: Profile) : ProfileRepository {
     var deleteCalls = 0
         private set
 
+    /** Simulates a deletion that must finish when the app opens again. */
+    var pendingDeletion = false
+
+    /** Number of startup recovery checks made by the controller. */
+    var resumeCalls = 0
+        private set
+
     /** When true, deletion fails without changing the stored profile. */
     var failDeletes = false
 
@@ -51,6 +58,9 @@ class FakeProfileRepository(initial: Profile) : ProfileRepository {
 
     /** When `true`, [save] and [savePushToken] throw as if the phone were offline. */
     var failSaves = false
+
+    /** When true, only saving the push token fails. */
+    var failPushTokenSaves = false
 
     /** When `true`, [currentProfile] fails as if Firestore refused to send the profile. */
     var failLoads = false
@@ -67,9 +77,17 @@ class FakeProfileRepository(initial: Profile) : ProfileRepository {
     }
 
     override suspend fun savePushToken(token: String) {
-        if (failSaves) throw IOException("Offline")
+        if (failSaves || failPushTokenSaves) throw IOException("Offline")
         savedPushTokens += token
         stored.value = stored.value.copy(pushToken = token)
+    }
+
+    override suspend fun resumePendingDeletion() {
+        resumeCalls++
+        if (pendingDeletion) {
+            pendingDeletion = false
+            stored.value = Profile(deviceId = "new-user", name = "", email = "")
+        }
     }
 
     override suspend fun deleteCurrentProfile() {

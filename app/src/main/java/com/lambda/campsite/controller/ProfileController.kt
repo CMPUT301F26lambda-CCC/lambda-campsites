@@ -42,7 +42,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -94,12 +93,21 @@ class ProfileController(
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ProfileUiState())
+    private var tokenForProfile: Pair<String, String>? = null
 
     /** The current state. Screens read it with `collectAsStateWithLifecycle()`. */
     val state: StateFlow<ProfileUiState> = _state.asStateFlow()
 
     init {
         viewModelScope.launch {
+            try {
+                repository.resumePendingDeletion()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(error = ProfileError.LOAD_FAILED) }
+                return@launch
+            }
             repository.currentProfile()
                 // Without this, a loading error would crash the app.
                 .catch { _state.update { it.copy(error = ProfileError.LOAD_FAILED) } }
@@ -155,14 +163,18 @@ class ProfileController(
      * starts, so a token `FcmTokenService` couldn't save, or one the first
      * launch's profile create wiped, is put back.
      *
-     * A failed save shows no error, since the user didn't ask for it. The
-     * next start tries again.
+     * MainActivity calls this whenever the profile UID changes. A failed save
+     * shows no error, since the user didn't ask for it; the next app start
+     * or a missing-token profile update tries again.
      */
-    fun onPushTokenAvailable(token: String) {
+    fun onPushTokenAvailable(token: String, expectedUid: String? = null) {
+        val profile = _state.value.profile ?: return
+        if (_state.value.isDeleting || (expectedUid != null && expectedUid != profile.deviceId)) return
+        tokenForProfile = profile.deviceId to token
+        if (profile.pushToken == token) return
         viewModelScope.launch {
             try {
-                val profile = repository.currentProfile().first()
-                if (profile.pushToken != token) repository.savePushToken(token)
+                repository.savePushToken(token)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -186,7 +198,12 @@ class ProfileController(
                 repository.save(
                     profile.copy(
                         name = name.trim(),
-                        policyVersionAgreed = 1
+                        policyVersionAgreed = 1,
+                        // A token update can still be in flight while the
+                        // user finishes onboarding. Keep that token in the
+                        // whole-document profile save.
+                        pushToken = profile.pushToken ?: tokenForProfile
+                            ?.takeIf { it.first == profile.deviceId }?.second,
                     )
                 )
                 _state.update { it.copy(error = null) }
