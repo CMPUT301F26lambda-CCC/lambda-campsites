@@ -67,6 +67,10 @@
 // Flow 27 (#195, #196): GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav
 // Sethi add isAdmin(), the admins' campsite read, the campsite rating rules
 // and the admins' review removal, in November 2026. Human review is pending.
+//
+// Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
+// Sashreek Addanki require a profile's photo to be its owner's own (#198), on
+// November 29, 2026. Sashreek Addanki reviewed it.
 rules_version = '2';
 
 service cloud.firestore {
@@ -498,11 +502,13 @@ service cloud.firestore {
     match /profiles/{uid} {
       allow read: if isSelf(uid) || isAdmin();
 
-      // A new profile can't start as an admin, banned or removed.
+      // A new profile can't start as an admin, banned or removed, and its
+      // photo, if any, has to be one its owner uploaded (US 01.08.02).
       allow create: if isSelf(uid)
         && !('ADMIN' in newRoles())
         && request.resource.data.get('ownerBanned', false) == false
-        && request.resource.data.get('removed', false) == false;
+        && request.resource.data.get('removed', false) == false
+        && ownPhotoOrNone(request.resource.data);
 
       // Only admins, through adminModeratesProfile, and Cloud Functions,
       // which skip these rules, set ownerBanned and removed. A removed
@@ -510,8 +516,12 @@ service cloud.firestore {
       // can't become an owner again (US 03.07.01). The two fields are
       // compared by value, with a missing one counting as false, so a profile
       // that doesn't have them yet can still be saved with them set to false.
+      // A new photo has to be one the owner uploaded (US 01.08.02), so nobody
+      // can show someone else's photo as theirs.
       allow update: if (isSelf(uid)
         && resource.data.get('removed', false) == false
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['imageId'])
+            || ownPhotoOrNone(request.resource.data))
         && request.resource.data.get('ownerBanned', false) == resource.data.get('ownerBanned', false)
         && request.resource.data.get('removed', false) == resource.data.get('removed', false)
         && (!('ADMIN' in newRoles()) || 'ADMIN' in oldRoles())
