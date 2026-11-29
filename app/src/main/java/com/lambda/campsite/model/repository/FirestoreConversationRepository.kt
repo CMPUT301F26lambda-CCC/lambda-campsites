@@ -25,10 +25,8 @@ import com.lambda.campsite.model.ConversationMessage
 import com.lambda.campsite.model.Message
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 
@@ -145,23 +143,16 @@ class FirestoreConversationRepository(
             conversations.liveSnapshots().map { it.toConversations() }
         }
 
-    // A collection-group query across every conversation's messages would
-    // be simpler, but Firestore's rules validator refuses a collection-
-    // group list once any rule for that path needs a per-document get()
-    // (the owner/guest check does, to read the parent conversation), even
-    // with isAdmin() split into its own statement. Querying each
-    // conversation's own messages subcollection instead keeps every
-    // query's path concrete, which the rules can validate.
+    // The rules grant this its own match block, separate from the
+    // per-conversation owner/guest check, so Firestore's rules validator
+    // can prove this collection-group query safe for an admin without
+    // needing the other check's get() on the parent conversation.
     override fun allMessages(): Flow<List<ConversationMessage>> =
         auth.signedInUserId().flatMapLatest {
-            allConversations().flatMapLatest { convs ->
-                if (convs.isEmpty()) flowOf(emptyList())
-                else combine(convs.map { conv ->
-                    messagesOf(conv.id).liveSnapshots().map { snapshot ->
-                        snapshot.toMessages().map { message -> ConversationMessage(conv.id, message) }
-                    }
-                }) { lists -> lists.toList().flatten() }
-            }
+            firestore.collectionGroup(MESSAGES)
+                .orderBy(MessageFields.SENT_AT, Query.Direction.DESCENDING)
+                .liveSnapshots()
+                .map { it.toConversationMessages() }
         }
 
     /** Zeroes this device's own unread count, as the owner or the guest. */
@@ -186,6 +177,16 @@ class FirestoreConversationRepository(
     /** The messages in this snapshot, in the order Firestore sent them. */
     private fun QuerySnapshot.toMessages(): List<Message> =
         documents.map { MessageFields.fromMap(it.id, it.data.orEmpty()) }
+
+    /**
+     * The messages in this collection-group snapshot, each with the ID of
+     * the conversation it's in, taken from its document path.
+     */
+    private fun QuerySnapshot.toConversationMessages(): List<ConversationMessage> =
+        documents.map { doc ->
+            val reservationId = requireNotNull(doc.reference.parent.parent).id
+            ConversationMessage(reservationId, MessageFields.fromMap(doc.id, doc.data.orEmpty()))
+        }
 
     private companion object {
         const val COLLECTION = "conversations"
