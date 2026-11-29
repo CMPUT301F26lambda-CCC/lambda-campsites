@@ -10,7 +10,6 @@
     <string name="admin_logs_title">Logs</string>
     <string name="admin_logs_notifications">Notifications</string>
     <string name="admin_logs_messages">Messages</string>
-    <string name="admin_logs_messages_coming">The message log will show here once owners and entrants can message each other.</string>
     <string name="admin_logs_search_label">Search by recipient</string>
     <string name="admin_logs_search_action">Search</string>
     <string name="admin_logs_clear_search_text">Clear search text</string>
@@ -35,4 +34,21 @@
     <string name="admin_logs_type_rejected">Reservation rejected</string>
     <string name="admin_logs_type_removed">Campsite removed</string>
     <string name="admin_logs_type_waiting_list">Waiting-list message</string>
+
+    <!-- The message log (US 03.12.01). -->
+    <string name="admin_logs_message_search_label">Search by sender or recipient</string>
+    <string name="admin_logs_messages_loading">Loading messages…</string>
+    <string name="admin_logs_messages_load_failed">Couldn\'t load the messages. Check your connection and try again.</string>
+    <string name="admin_logs_messages_empty">No messages have been sent yet.</string>
+    <string name="admin_logs_messages_no_match_title">No matching messages</string>
+    <string name="admin_logs_messages_no_match_body">Nothing matches “%1$s”. Try another sender or recipient.</string>
+    <string name="admin_logs_messages_live">New messages appear as they are sent.</string>
+    <string name="admin_logs_type_owner_message">Owner message</string>
+    <string name="admin_logs_type_entrant_message">Entrant message</string>
+    <string name="admin_logs_sender_to_recipient">%1$s → %2$s</string>
+    <string name="admin_logs_unknown_person">Unknown</string>
+    <plurals name="admin_logs_message_count">
+        <item quantity="one">%d message · newest first</item>
+        <item quantity="other">%d messages · newest first</item>
+    </plurals>
 </resources>
