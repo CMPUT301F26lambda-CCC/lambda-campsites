@@ -103,4 +103,20 @@ class CampsiteRatingControllerTest {
         control.onResume()
         assertEquals("stay-1", control.state.value.eligibleReservationId)
     }
+
+    @Test fun `losing the completed stay closes the rating sheet`() {
+        val ratings = FakeCampsiteRatingRepository()
+        val reservations = FakeReservationRepository(myUserId = "entrant-1",
+            initial = listOf(stay()))
+        val control = CampsiteRatingController("site-1", ratings, reservations) { checkout }
+        control.onRateRequested(4)
+        assertTrue(control.state.value.sheetOpen)
+
+        reservations.changeElsewhere(stay(status = ReservationStatus.CANCELLED))
+
+        assertNull(control.state.value.eligibleReservationId)
+        assertFalse(control.state.value.sheetOpen)
+        control.onSubmit()
+        assertEquals(0, ratingCount(ratings))
+    }
 }

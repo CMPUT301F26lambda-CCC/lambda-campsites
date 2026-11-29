@@ -55,7 +55,9 @@ class CampsiteRatingController(
 
     /** Rechecks completed-stay eligibility after returning to the app. */
     fun onResume() {
-        mutableState.update { it.copy(eligibleReservationId = completedStay()?.id) }
+        val reservationId = completedStay()?.id
+        mutableState.update { it.copy(eligibleReservationId = reservationId,
+            sheetOpen = it.sheetOpen && reservationId != null) }
     }
 
     /** Opens the rating sheet with the existing stars or the star tapped. */
@@ -117,8 +119,10 @@ class CampsiteRatingController(
                 }
                 .collect { (rating, stays) ->
                     reservations = stays
+                    val reservationId = completedStay()?.id
                     mutableState.update { it.copy(myRating = rating,
-                        eligibleReservationId = completedStay()?.id,
+                        eligibleReservationId = reservationId,
+                        sheetOpen = it.sheetOpen && reservationId != null,
                         isLoading = false, loadFailed = false) }
                 }
         }
