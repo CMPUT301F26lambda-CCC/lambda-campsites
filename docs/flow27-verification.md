@@ -2,6 +2,10 @@
 
 > AI use: GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav Sethi write
 > this verification summary; human review is pending.
+>
+> Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+> Addanki update the #113 notes after #113 merged, on November 28, 2026.
+> Sashreek Addanki reviewed it.
 
 Last updated: November 28, 2026.
 
@@ -24,8 +28,8 @@ The story author and issue assignments remain unchanged.
 ## Backend slices this flow had to add
 
 Flow 27 depends on ratings storage (#111), the #113 admin rules and Flow 24's
-admin campsite details, none of which were merged, so this branch adds the
-smallest working slice of each:
+admin campsite details. When it started none of them were merged, so this
+branch added the smallest working slice of each:
 
 - `Rating`, `CampsiteRatingRepository` (+ Firestore version, `RatingFields`)
   and the ratings security rules: an entrant with a completed stay rates 1 to
@@ -33,11 +37,9 @@ smallest working slice of each:
   stays with US 01.13.01 (#26).
 - `updateRatingStats` in `functions/main.py`, which #111 lists as its third
   task and this flow extends to handle deletions.
-- `isAdmin()` in `firestore.rules`, admins' campsite read (including
-  unpublished) and the admins' review delete. It follows the same shape as
-  the in-progress `feat/113-admin-cleanup` branch, so both should merge
-  cleanly. The rest of #113 (browsing profiles and images, removing campsites
-  and profiles) stays with that branch.
+- The admins' review delete. `isAdmin()` and the admins' campsite read
+  (including unpublished) now come from #113 (PR #215), which merged first,
+  along with the rest of the admin access and the clean-up functions.
 - A minimal admin campsites tab (list of every campsite) and the
   `AdminCampsiteModerationScreen`, which Flow 24 (#44) can expand into the
   full browse screens.

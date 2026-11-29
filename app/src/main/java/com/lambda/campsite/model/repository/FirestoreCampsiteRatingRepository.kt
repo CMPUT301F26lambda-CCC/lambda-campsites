@@ -1,10 +1,13 @@
 /*
  * Purpose: Reads, posts and removes star ratings in Firestore for Flow 27.
- * Outstanding issues: Admin campsite cleanup (#113) must also remove the
- * ratings subcollection when a campsite is deleted.
+ * Outstanding issues: None known. clean_up_campsite (#113) deletes the ratings
+ * subcollection when a campsite is deleted.
  * AI use: GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav Sethi write
  * this Firestore rating repository, following the review repository; human
  * review is pending.
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki update the outstanding issues after #113 merged, on November 28,
+ * 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.model.repository
 

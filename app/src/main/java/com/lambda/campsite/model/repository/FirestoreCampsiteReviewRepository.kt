@@ -1,11 +1,14 @@
 /*
  * Purpose: Reads, posts and removes written reviews in Firestore for Flow 17.
- * Outstanding issues: Admin campsite cleanup (#113) must also remove the
- * reviews subcollection when a campsite is deleted.
+ * Outstanding issues: None known. clean_up_campsite (#113) deletes the reviews
+ * subcollection when a campsite is deleted.
  * AI use: GPT-6 (OpenAI), through Codex, assisted Sreeman Reddy with the
  * Firestore listener and review write. Human review is pending.
  * Flow 27 (#196): GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav Sethi
  * add the admin's review removal write; human review is pending.
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki update the outstanding issues after #113 merged, on November 28,
+ * 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.model.repository
 
