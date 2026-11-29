@@ -31,6 +31,11 @@
  *
  * Flow 24 (#44): GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav Sethi
  * add the single-profile listener for US 03.05.01; human review is pending.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki clear the pending deletion when the rules refuse a removed or
+ * banned profile's delete (#217), on November 29, 2026. Sashreek Addanki
+ * reviewed it.
  */
 package com.lambda.campsite.model.repository
 
@@ -53,6 +58,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.tasks.await
+import com.google.firebase.firestore.FirebaseFirestoreException
 
 /**
  * Keeps this device's profile in Firestore at `profiles/{uid}`, where `uid` is
@@ -211,7 +217,13 @@ class FirestoreProfileRepository(
         val pendingUid = pendingDeletionId ?: return
         val currentUid = auth.currentUser?.uid ?: auth.signedInUserId().first()
         if (currentUid == pendingUid) {
-            finishDeletion(pendingUid)
+            try {
+                finishDeletion(pendingUid)
+            } catch (error: FirebaseFirestoreException) {
+                // A removed or banned profile can't be deleted (#217). The
+                // marker is cleared by now, so the profile loads as usual.
+                if (error.code != FirebaseFirestoreException.Code.PERMISSION_DENIED) throw error
+            }
         } else {
             // The old delete was acknowledged before sign-out. A new sign-in
             // completed after the app was interrupted, so the marker is stale.
@@ -233,7 +245,15 @@ class FirestoreProfileRepository(
     private suspend fun finishDeletion(uid: String) {
         // Repeating a delete is safe if the first attempt was queued offline
         // or succeeded just before the app was interrupted.
-        profiles.document(uid).delete().await()
+        try {
+            profiles.document(uid).delete().await()
+        } catch (error: FirebaseFirestoreException) {
+            // The rules refuse it once the profile is removed or its owner
+            // role is banned (#217). The profile stays, so it isn't being
+            // deleted any more, or every launch would retry and fail.
+            if (error.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) clearPendingDeletion()
+            throw error
+        }
         auth.signOut()
         try {
             auth.signInAnonymously().await()

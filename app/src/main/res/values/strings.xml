@@ -33,7 +33,8 @@
   #76, #78, #80), on November 28, 2026. Sashreek Addanki reviewed them. It
   also helped Sashreek Addanki reword the campsite removal warning (#41), on
   November 28, 2026. It also helped Sashreek Addanki add the named image Remove
-  label (#46), on November 29, 2026.
+  label (#46), and the note on why a removed or banned profile can't be
+  deleted (#217), on November 29, 2026.
 -->
 <!-- Follow-up #172: Lalith Valluru, 2026-11-04. OpenAI GPT-6 through Codex assisted with edit labels and plurals; human review pending. -->
 <resources>
@@ -475,6 +476,7 @@
     <string name="settings_account">Account</string>
     <string name="settings_delete_profile">Delete profile</string>
     <string name="settings_delete_profile_desc">Permanently remove your profile from this phone</string>
+    <string name="settings_delete_profile_blocked">Not available while your profile is removed or your owner role is banned</string>
     <string name="delete_dialog_title">Delete your profile?</string>
     <string name="delete_dialog_message">This permanently deletes your name, contact details and profile picture, and removes you from any waiting lists you\'ve joined. This can\'t be undone.</string>
     <string name="delete_profile_failed">Could not delete your profile. Check your connection and try again.</string>

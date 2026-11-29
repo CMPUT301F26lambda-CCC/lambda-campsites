@@ -289,6 +289,31 @@ class AdminRulesTest {
         assertPermissionDenied(error)
     }
 
+    @Test
+    fun removedUserCantDeleteTheirProfile() {
+        // Otherwise they could delete it and recreate it fresh, clearing the
+        // removal the same way userCantMarkTheirProfileRemoved shows they
+        // can't clear it by writing to it directly.
+        FirestoreEmulator.setIgnoringRules("profiles/$uid", mapOf(
+            "name" to "Eve Entrant", "roles" to listOf("ENTRANT"), "removed" to true,
+        ))
+
+        val error = firestoreErrorFrom { db.document("profiles/$uid").delete().await() }
+
+        assertPermissionDenied(error)
+    }
+
+    @Test
+    fun bannedOwnerCantDeleteTheirProfile() {
+        FirestoreEmulator.setIgnoringRules("profiles/$uid", mapOf(
+            "name" to "Olive Owner", "roles" to listOf("ENTRANT"), "ownerBanned" to true,
+        ))
+
+        val error = firestoreErrorFrom { db.document("profiles/$uid").delete().await() }
+
+        assertPermissionDenied(error)
+    }
+
     /** Makes the signed-in user an admin, or a removed admin when [removed] is `true`. */
     private fun makeMeAdmin(removed: Boolean = false) {
         FirestoreEmulator.setIgnoringRules("profiles/$uid", mapOf(

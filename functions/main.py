@@ -646,13 +646,53 @@ def clean_up_deleted_campsite(db, campsite_id, campsite, today):
     `campsite` is the deleted document's data and `today` is a yyyy-MM-dd
     date. Returns the IDs of everyone it notified.
     """
-    name = campsite.get("name") or "A campsite"
     campsite_ref = db.collection("campsites").document(campsite_id)
     for subcollection in campsite_ref.collections():
         db.recursive_delete(subcollection)
     if campsite.get("imageId"):
         db.collection("images").document(campsite["imageId"]).delete()
 
+    notices = _campsite_removal_notices(db, campsite_id, campsite, today)
+
+    for lottery_snapshot in db.collection("lotteries").where(
+            filter=FieldFilter("campsiteIds", "array_contains", campsite_id)).stream():
+        _drop_campsite_from_lottery(db.transaction(), db, lottery_snapshot.reference, campsite_id)
+
+    for reservation in db.collection("reservations").where(
+            filter=FieldFilter("campsiteId", "==", campsite_id)).stream():
+        data = reservation.to_dict() or {}
+        if data.get("status") != "CONFIRMED" or data.get("checkOut", "") <= today:
+            continue
+        reservation.reference.update({"status": "CANCELLED", "cancelledAt": firestore.SERVER_TIMESTAMP})
+
+    for recipient_id, body in notices.items():
+        _create_notice_once(db, sha256(f"campsite-removed/{campsite_id}/{recipient_id}".encode()).hexdigest(), {
+            "recipientId": recipient_id,
+            "type": "CAMPSITE_REMOVED",
+            "title": "Campsite removed",
+            "body": body,
+            "sentAt": firestore.SERVER_TIMESTAMP,
+            "read": False,
+        })
+    return sorted(notices)
+
+
+def _campsite_removal_notices(db, campsite_id, campsite, today):
+    """The durable record of who to notify that a campsite was removed, and why.
+
+    Computed from the lottery and reservation state before clean-up changes
+    it, then persisted under the campsite's own ID. A run resumed after an
+    earlier one's notifications failed reads the persisted record instead of
+    recomputing it, since by then the lottery and reservation data that
+    would normally answer "who was affected" has already been changed by
+    that earlier run's own clean-up.
+    """
+    record_ref = db.document(f"campsiteRemovals/{campsite_id}")
+    existing = record_ref.get().to_dict()
+    if existing is not None:
+        return existing.get("notices", {})
+
+    name = campsite.get("name") or "A campsite"
     # One notice per person. A guest's reservation beats a lottery, which
     # beats being the owner, so each person gets the reason that matters most.
     notices = {}
@@ -663,8 +703,8 @@ def clean_up_deleted_campsite(db, campsite_id, campsite, today):
     lotteries = db.collection("lotteries").where(
         filter=FieldFilter("campsiteIds", "array_contains", campsite_id)).stream()
     for lottery_snapshot in lotteries:
-        lottery = _drop_campsite_from_lottery(db.transaction(), db, lottery_snapshot.reference, campsite_id)
-        if lottery is None:
+        lottery = lottery_snapshot.to_dict() or {}
+        if lottery.get("status") not in ("OPEN", "DRAWN"):
             continue
         lottery_name = lottery.get("name") or "a lottery"
         if len(lottery.get("campsiteIds", [])) <= 1:
@@ -681,21 +721,12 @@ def clean_up_deleted_campsite(db, campsite_id, campsite, today):
         data = reservation.to_dict() or {}
         if data.get("status") != "CONFIRMED" or data.get("checkOut", "") <= today:
             continue
-        reservation.reference.update({"status": "CANCELLED", "cancelledAt": firestore.SERVER_TIMESTAMP})
         if data.get("guestId"):
             notices[data["guestId"]] = (f"{name} was removed by an admin, so your reservation from "
                                         f"{data.get('checkIn')} to {data.get('checkOut')} was cancelled.")
 
-    for recipient_id, body in notices.items():
-        _create_notice_once(db, sha256(f"campsite-removed/{campsite_id}/{recipient_id}".encode()).hexdigest(), {
-            "recipientId": recipient_id,
-            "type": "CAMPSITE_REMOVED",
-            "title": "Campsite removed",
-            "body": body,
-            "sentAt": firestore.SERVER_TIMESTAMP,
-            "read": False,
-        })
-    return sorted(notices)
+    record_ref.set({"notices": notices})
+    return notices
 
 
 @firestore.transactional
@@ -790,13 +821,8 @@ def clean_up_profile_data(db, uid, profile, today, reason):
             data = reservation.to_dict() or {}
             if data.get("status") != "CONFIRMED" or data.get("checkOut", "") <= today:
                 continue
-            batch = db.batch()
-            batch.update(reservation.reference, {"status": "CANCELLED", "cancelledAt": firestore.SERVER_TIMESTAMP})
-            nights = _nights(data.get("checkIn"), data.get("checkOut"))
             calendar_ref = db.document(f"campsites/{data.get('campsiteId')}/availability/calendar")
-            if nights and calendar_ref.get().exists:
-                batch.update(calendar_ref, {"bookedNights": firestore.ArrayRemove(nights)})
-            batch.commit()
+            _cancel_reservation_if_confirmed(db.transaction(), reservation.reference, calendar_ref, today)
 
         if profile.get("imageId"):
             db.collection("images").document(profile["imageId"]).delete()
@@ -811,6 +837,25 @@ def clean_up_profile_data(db, uid, profile, today, reason):
             })
         except NotFound:
             pass  # Deleted since it was removed, so there's nothing left to clear.
+
+
+@firestore.transactional
+def _cancel_reservation_if_confirmed(transaction, reservation_ref, calendar_ref, today):
+    """Cancels one reservation and frees its nights, rechecking its status first.
+
+    Reads and writes inside the same transaction, so a cancellation racing a
+    fresh booking on the same nights can't release nights the new booking
+    now holds: if the reservation isn't CONFIRMED by the time this commits,
+    it's left alone.
+    """
+    reservation = reservation_ref.get(transaction=transaction).to_dict()
+    if reservation is None or reservation.get("status") != "CONFIRMED" or reservation.get("checkOut", "") <= today:
+        return
+    nights = _nights(reservation.get("checkIn"), reservation.get("checkOut"))
+    calendar = calendar_ref.get(transaction=transaction) if nights else None
+    transaction.update(reservation_ref, {"status": "CANCELLED", "cancelledAt": firestore.SERVER_TIMESTAMP})
+    if calendar is not None and calendar.exists:
+        transaction.update(calendar_ref, {"bookedNights": firestore.ArrayRemove(nights)})
 
 
 @firestore.transactional

@@ -15,6 +15,10 @@
 * AI use: Claude Sonnet 5.5 (Anthropic), used through the Claude chat app,
 * helped with the test cases, the Kotlin syntax and reviewing Kdoc on November 2026.
 * Harmanjoth Kaur reviewed and ran them.
+*
+* Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+* Addanki add the test that a removed or banned profile can't open the delete
+* dialog (#217), on November 29, 2026. Sashreek Addanki reviewed it.
 */
 package com.lambda.campsite.view.screens
 
@@ -72,6 +76,7 @@ class SettingScreenTest {
         onDeleteCalled: () -> Unit = {},
         isDeleting: Boolean = false,
         deleteFailed: Boolean = false,
+        canDelete: Boolean = true,
     ) {
         val navController = rememberNavController()
         NavHost(navController = navController, startDestination = "settings") {
@@ -83,6 +88,7 @@ class SettingScreenTest {
                     onBack = {},
                     isDeleting = isDeleting,
                     deleteFailed = deleteFailed,
+                    canDelete = canDelete,
                     onDeleteProfile = {
                         onDeleteCalled()
                         navController.navigate("first_launch") {
@@ -168,6 +174,16 @@ class SettingScreenTest {
 
         composeRule.onNodeWithText(str(R.string.delete_dialog_title)).assertIsDisplayed()
         composeRule.onNodeWithText(str(R.string.cancel)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun aRemovedOrBannedProfileCantOpenTheDeleteDialog() {
+        composeRule.setContent { SettingsFlowHost(canDelete = false) }
+
+        composeRule.onNodeWithText(str(R.string.settings_delete_profile_blocked)).assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.settings_delete_profile)).performClick()
+
+        composeRule.onNodeWithText(str(R.string.delete)).assertDoesNotExist()
     }
 
     @Test
