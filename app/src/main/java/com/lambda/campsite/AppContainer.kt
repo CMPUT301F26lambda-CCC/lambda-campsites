@@ -41,6 +41,8 @@
 // Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
 // Addanki add the place search repository for the real map (US 02.01.02), on
 // November 29, 2026. Sashreek Addanki reviewed it.
+// It also helped Sashreek Addanki add the device location repository for the
+// nearby map, on November 29, 2026.
 package com.lambda.campsite
 
 import android.content.Context
@@ -75,6 +77,8 @@ import com.lambda.campsite.model.repository.CallableWaitingListContactRepository
 import com.lambda.campsite.model.repository.WaitingListContactRepository
 import com.lambda.campsite.model.repository.GeocoderPlaceSearchRepository
 import com.lambda.campsite.model.repository.PlaceSearchRepository
+import com.lambda.campsite.model.repository.DeviceLocationRepository
+import com.lambda.campsite.model.repository.FusedDeviceLocationRepository
 
 /**
  * Builds the app's repositories once and hands them to the controllers.
@@ -124,6 +128,9 @@ class AppContainer(private val context: Context) {
 
     /** Every lottery and waiting list, stored in Firestore. */
     val lotteryRepository: LotteryRepository by lazy { FirestoreLotteryRepository(auth, firestore) }
+
+    /** Finds the phone's location for the nearby map. */
+    val deviceLocationRepository: DeviceLocationRepository by lazy { FusedDeviceLocationRepository(context) }
 
     /** Finds addresses and places for the campsite map picker, through Android's Geocoder. */
     val placeSearchRepository: PlaceSearchRepository by lazy { GeocoderPlaceSearchRepository(context) }

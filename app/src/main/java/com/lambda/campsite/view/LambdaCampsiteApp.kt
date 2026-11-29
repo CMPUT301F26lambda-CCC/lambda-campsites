@@ -58,6 +58,10 @@
 * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
 * Addanki tell Settings when the profile can't be deleted (#217), on November
 * 29, 2026. Sashreek Addanki reviewed it.
+*
+* Claude Opus 5.5 (Anthropic), used through Claude Code, also helped Sashreek
+* Addanki add the nearby map's route (WOW factor: map view), on November 29,
+* 2026. Sashreek Addanki reviewed it.
 */
 package com.lambda.campsite.view
 
@@ -177,9 +181,12 @@ import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.IconButton
 import com.lambda.campsite.controller.ProfilePhotoController
+import com.lambda.campsite.controller.NearbyMapController
+import com.lambda.campsite.view.screens.NearbyMapScreen
 
 /** Entrant pushed routes retain Home selection and the selected campsite's parent state. */
 private const val ENTRANT_DETAILS_ROUTE = "entrant/home/details/{campsiteId}"
+private const val ENTRANT_NEARBY_ROUTE = "entrant/home/nearby"
 private const val WINNER_BOOKING_ROUTE = "entrant/reservations/book/{lotteryId}"
 private const val ENTRANT_INBOX_ROUTE = "entrant/home/inbox"
 private const val WINNER_OFFERS_ROUTE = "entrant/reservations/wins"
@@ -403,6 +410,7 @@ fun LambdaCampsiteApp(
                                 val notices by notifications.state.collectAsStateWithLifecycle()
                                 SearchScreen(searchController, profileName = state.profile?.name,
                                     onInbox = { navController.navigate(ENTRANT_INBOX_ROUTE) { launchSingleTop = true } },
+                                    onNearbyClick = { navController.navigate(ENTRANT_NEARBY_ROUTE) { launchSingleTop = true } },
                                     unreadCount = notices.unreadCount, onCampsiteClick = { campsiteId ->
                                     navController.navigate("entrant/home/details/${Uri.encode(campsiteId)}")
                                 })
@@ -561,6 +569,15 @@ fun LambdaCampsiteApp(
                     val bookedDatesController: OwnerBookedDatesController = viewModel(
                         factory = OwnerBookedDatesController.createFactory())
                     OwnerBookedDatesScreen(bookedDatesController, onBack = { navController.popBackStack() })
+                }
+
+                // The nearby map (WOW factor: map view). A campsite opens its usual details.
+                composable(ENTRANT_NEARBY_ROUTE) {
+                    val nearbyController: NearbyMapController = viewModel(factory = NearbyMapController.Factory)
+                    NearbyMapScreen(nearbyController, onBack = { navController.popBackStack() },
+                        onCampsiteClick = { campsiteId ->
+                            navController.navigate("entrant/home/details/${Uri.encode(campsiteId)}")
+                        })
                 }
 
                 composable(
