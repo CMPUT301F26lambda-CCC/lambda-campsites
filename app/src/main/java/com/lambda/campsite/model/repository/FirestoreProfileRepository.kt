@@ -28,6 +28,9 @@
  * Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
  * Sashreek Addanki add allProfiles for the admin screens, on November 28,
  * 2026. Sashreek Addanki reviewed it.
+ *
+ * Flow 24 (#44): GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav Sethi
+ * add the single-profile listener for US 03.05.01; human review is pending.
  */
 package com.lambda.campsite.model.repository
 
@@ -36,7 +39,9 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.MetadataChanges
+import com.google.firebase.firestore.QuerySnapshot
 import com.lambda.campsite.model.Profile
+import com.lambda.campsite.model.CampsitePreferences
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -46,6 +51,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.tasks.await
 
 /**
@@ -149,6 +155,31 @@ class FirestoreProfileRepository(
         // update refuses missing profiles; rules still enforce owner bans and removal.
         profiles.document(uid).update(ProfileFields.ROLES, FieldValue.arrayUnion("OWNER")).await()
     }
+
+    /** Saves featured choices without replacing other profile fields. */
+    override suspend fun saveCampsitePreferences(preferences: CampsitePreferences) {
+        require(preferences.isValid()) { "Invalid campsite preferences." }
+        val uid = auth.signedInUserId().first()
+        check(pendingDeletionId != uid) { "This profile is being deleted." }
+        profiles.document(uid).update(ProfileFields.CAMPSITE_PREFERENCES,
+            ProfileFields.preferencesToMap(preferences)).await()
+    }
+
+    /**
+     * Offline, it sends the copy saved on the phone. A profile the phone has
+     * never loaded sends nothing until the phone is back online.
+     */
+    override fun profile(deviceId: String): Flow<Profile?> =
+        auth.signedInUserId().flatMapLatest {
+            profiles.document(deviceId).liveSnapshots(MetadataChanges.INCLUDE).transform { snapshot ->
+                when {
+                    snapshot.exists() -> emit(ProfileFields.fromMap(deviceId, snapshot.data.orEmpty()))
+                    // The phone's copy can be empty just because it hasn't loaded
+                    // yet, so only report "no such profile" when the server says so.
+                    !snapshot.metadata.isFromCache -> emit(null)
+                }
+            }
+        }.distinctUntilChanged()
 
     /**
      * Saves [token] in the `pushToken` field of `profiles/{uid}`, changing

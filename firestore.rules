@@ -102,6 +102,26 @@ service cloud.firestore {
       return resource.data.get('roles', ['ENTRANT']);
     }
 
+    // Featured choices belong to the profile, so deleting it removes them too.
+    function validPreferencePrice(value) {
+      return value == null || ((value is int || value is float)
+        && value >= 0 && value <= 10000);
+    }
+
+    function validCampsitePreferences(data) {
+      let choices = data.get('campsitePreferences', {});
+      let guests = choices.get('typicalGuests', null);
+      let minimum = choices.get('minPrice', null);
+      let maximum = choices.get('maxPrice', null);
+      return choices is map
+        && choices.keys().hasOnly(['locations', 'typicalGuests', 'minPrice', 'maxPrice', 'amenities'])
+        && choices.get('locations', []) is list && choices.get('locations', []).size() <= 5
+        && choices.get('amenities', []) is list && choices.get('amenities', []).size() <= 10
+        && (guests == null || (guests is int && guests >= 1 && guests <= 50))
+        && validPreferencePrice(minimum) && validPreferencePrice(maximum)
+        && (minimum == null || maximum == null || minimum <= maximum);
+    }
+
     // The signed-in user's stored profile. Reading it costs one document read.
     function myProfile() {
       return get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data;
@@ -522,7 +542,8 @@ service cloud.firestore {
         && !('ADMIN' in newRoles())
         && request.resource.data.get('ownerBanned', false) == false
         && request.resource.data.get('removed', false) == false
-        && ownPhotoOrNone(request.resource.data);
+        && ownPhotoOrNone(request.resource.data)
+        && validCampsitePreferences(request.resource.data);
 
       // Only admins, through adminModeratesProfile, and Cloud Functions,
       // which skip these rules, set ownerBanned and removed. A removed
@@ -540,7 +561,8 @@ service cloud.firestore {
         && request.resource.data.get('removed', false) == resource.data.get('removed', false)
         && (!('ADMIN' in newRoles()) || 'ADMIN' in oldRoles())
         && (!('OWNER' in newRoles()) || 'OWNER' in oldRoles()
-            || resource.data.get('ownerBanned', false) == false))
+            || resource.data.get('ownerBanned', false) == false)
+        && validCampsitePreferences(request.resource.data))
         || adminModeratesProfile(uid);
 
       // You can delete your own profile (US 01.08.01). The cleanUpProfile

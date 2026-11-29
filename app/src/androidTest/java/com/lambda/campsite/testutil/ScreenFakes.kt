@@ -124,6 +124,9 @@ class ScreenFakeProfile(
 
     override fun allProfiles(): Flow<List<Profile>> = stored.map { listOf(it) }
 
+    override fun profile(deviceId: String): Flow<Profile?> =
+        stored.map { if (it.deviceId == deviceId) it else null }
+
     override suspend fun save(profile: Profile) {
         stored.value = profile
     }

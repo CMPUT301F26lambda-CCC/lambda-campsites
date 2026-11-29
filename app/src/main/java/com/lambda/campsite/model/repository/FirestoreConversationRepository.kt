@@ -21,6 +21,7 @@ import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.QuerySnapshot
 import com.lambda.campsite.model.Conversation
+import com.lambda.campsite.model.ConversationMessage
 import com.lambda.campsite.model.Message
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -137,6 +138,23 @@ class FirestoreConversationRepository(
         batch.commit().await()
     }
 
+    override fun allConversations(): Flow<List<Conversation>> =
+        auth.signedInUserId().flatMapLatest {
+            conversations.liveSnapshots().map { it.toConversations() }
+        }
+
+    // The rules grant this its own match block, separate from the
+    // per-conversation owner/guest check, so Firestore's rules validator
+    // can prove this collection-group query safe for an admin without
+    // needing the other check's get() on the parent conversation.
+    override fun allMessages(): Flow<List<ConversationMessage>> =
+        auth.signedInUserId().flatMapLatest {
+            firestore.collectionGroup(MESSAGES)
+                .orderBy(MessageFields.SENT_AT, Query.Direction.DESCENDING)
+                .liveSnapshots()
+                .map { it.toConversationMessages() }
+        }
+
     /** Zeroes this device's own unread count, as the owner or the guest. */
     override suspend fun markRead(reservationId: String) {
         val uid = auth.signedInUserId().first()
@@ -159,6 +177,16 @@ class FirestoreConversationRepository(
     /** The messages in this snapshot, in the order Firestore sent them. */
     private fun QuerySnapshot.toMessages(): List<Message> =
         documents.map { MessageFields.fromMap(it.id, it.data.orEmpty()) }
+
+    /**
+     * The messages in this collection-group snapshot, each with the ID of
+     * the conversation it's in, taken from its document path.
+     */
+    private fun QuerySnapshot.toConversationMessages(): List<ConversationMessage> =
+        documents.map { doc ->
+            val reservationId = requireNotNull(doc.reference.parent.parent).id
+            ConversationMessage(reservationId, MessageFields.fromMap(doc.id, doc.data.orEmpty()))
+        }
 
     private companion object {
         const val COLLECTION = "conversations"

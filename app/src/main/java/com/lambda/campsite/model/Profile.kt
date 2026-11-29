@@ -38,6 +38,7 @@ package com.lambda.campsite.model
  * @property pushToken this device's Firebase Cloud Messaging token, or `null`.
  * @property imageId the ID of the person's profile photo, or `null` if they
  *   haven't added one (US 01.08.02).
+ * @property campsitePreferences choices used for the featured carousel (Flow 29).
  */
 data class Profile(
     val deviceId: String,
@@ -51,6 +52,7 @@ data class Profile(
     val removed: Boolean = false,
     val pushToken: String? = null,
     override val imageId: String? = null,
+    val campsitePreferences: CampsitePreferences = CampsitePreferences(),
 ) : ImageOwner
 {
 

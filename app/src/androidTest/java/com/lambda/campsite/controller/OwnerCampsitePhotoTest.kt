@@ -3,17 +3,23 @@
  * Outstanding issues: None known.
  * AI use: For issue #150, GPT-6 (OpenAI), through Codex, assisted me with photo lifecycle tests.
  * Human review is pending.
+ * Flow 24 (#46): GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav Sethi
+ * add the no-op allImages() and remove() this test's recording fake needs
+ * after the ImageRepository interface grew them; human review is pending.
  */
 package com.lambda.campsite.controller
 
 import android.graphics.Bitmap
 import androidx.test.platform.app.InstrumentationRegistry
 import com.lambda.campsite.model.Campsite
+import com.lambda.campsite.model.Image
 import com.lambda.campsite.model.repository.FakeCampsiteRepository
 import com.lambda.campsite.model.repository.ImageRepository
 import com.lambda.campsite.testutil.ScreenFakeProfile
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -24,6 +30,13 @@ class OwnerCampsitePhotoTest {
     private class RecordingImages : ImageRepository {
         var uploads = 0
         override suspend fun upload(photo: Bitmap): String = "photo-${++uploads}"
+
+        // No photo test here browses or removes images; the admin's fake in
+        // the unit-test source set covers those.
+        override fun allImages(): Flow<List<Image>> = flowOf(emptyList())
+
+        override suspend fun remove(imageId: String) {
+        }
     }
 
     @Test fun registerUploadsSelectedPhotoAndLinksItsId() {

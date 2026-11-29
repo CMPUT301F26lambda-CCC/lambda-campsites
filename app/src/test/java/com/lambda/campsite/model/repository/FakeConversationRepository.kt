@@ -14,10 +14,15 @@ package com.lambda.campsite.model.repository
 
 import com.google.firebase.Timestamp
 import com.lambda.campsite.model.Conversation
+import com.lambda.campsite.model.ConversationMessage
 import com.lambda.campsite.model.Message
 import java.io.IOException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
@@ -33,6 +38,7 @@ import kotlinx.coroutines.flow.update
  * @param initial the conversations to start with, anyone's.
  * @param pageSize number of messages returned per page; tests may use a small page.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class FakeConversationRepository(
     private val myUserId: String = "user-1",
     private val participants: Map<String, Pair<String, String>> = emptyMap(),
@@ -111,6 +117,16 @@ class FakeConversationRepository(
         }
         stored.update { all -> all.filterNot { it.id == reservationId } + read }
     }
+
+    override fun allConversations(): Flow<List<Conversation>> = stored
+
+    override fun allMessages(): Flow<List<ConversationMessage>> =
+        stored.flatMapLatest { conversations ->
+            if (conversations.isEmpty()) flowOf(emptyList())
+            else combine(conversations.map { conversation ->
+                messagesFor(conversation.id).map { msgs -> msgs.map { ConversationMessage(conversation.id, it) } }
+            }) { lists -> lists.toList().flatten() }
+        }
 
     /** Adds a message to a conversation without a call, like the other person sending it. */
     fun receiveElsewhere(reservationId: String, message: Message) {

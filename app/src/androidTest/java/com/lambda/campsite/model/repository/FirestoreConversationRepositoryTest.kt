@@ -28,9 +28,13 @@ import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
 import com.google.firebase.initialize
 import com.lambda.campsite.model.Conversation
+import com.lambda.campsite.model.ConversationMessage
 import com.lambda.campsite.model.Message
+import com.lambda.campsite.model.Profile
+import com.lambda.campsite.model.Role
 import com.lambda.campsite.testutil.FirestoreEmulator
 import com.lambda.campsite.testutil.LambdaTestRunner
+import com.lambda.campsite.testutil.firestoreErrorFrom
 import com.lambda.campsite.testutil.signInAsNewUser
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
@@ -211,6 +215,41 @@ class FirestoreConversationRepositoryTest {
         runBlocking { withTimeout(TIMEOUT_MS) { repository.markRead("mine") } }
 
         assertEquals(Conversation(id = "mine", ownerId = uid, guestId = "guest-1"), conversationOnServer("mine"))
+    }
+
+    @Test
+    fun allConversationsReturnsEveryonesConversationsForAnAdmin() {
+        FirestoreEmulator.setIgnoringRules("profiles/$uid", ProfileFields.toMap(
+            Profile(deviceId = uid, name = "Alex Kim", email = "alex@example.com", roles = setOf(Role.ENTRANT, Role.ADMIN)),
+        ))
+        setUpReservation("theirs", ownerId = "owner-2", guestId = "guest-2")
+        val theirs = setUpConversation("theirs", ownerId = "owner-2", guestId = "guest-2")
+        val mine = Conversation(id = "mine", ownerId = uid, guestId = "guest-1")
+
+        assertEventuallySends(setOf(mine, theirs), repository.allConversations().map { it.toSet() })
+    }
+
+    @Test
+    fun allMessagesReturnsEveryMessageAcrossConversationsForAnAdmin() {
+        FirestoreEmulator.setIgnoringRules("profiles/$uid", ProfileFields.toMap(
+            Profile(deviceId = uid, name = "Alex Kim", email = "alex@example.com", roles = setOf(Role.ENTRANT, Role.ADMIN)),
+        ))
+        setUpReservation("theirs", ownerId = "owner-2", guestId = "guest-2")
+        setUpConversation("theirs", ownerId = "owner-2", guestId = "guest-2")
+        val here = setUpMessage("mine", "here", senderId = uid, text = "one", sentAt = Timestamp(1_800_000_000, 0))
+        val there = setUpMessage("theirs", "there", senderId = "owner-2", text = "two", sentAt = Timestamp(1_800_000_010, 0))
+
+        assertEventuallySends(
+            setOf(ConversationMessage("mine", here), ConversationMessage("theirs", there)),
+            repository.allMessages().map { it.toSet() },
+        )
+    }
+
+    @Test
+    fun nonAdminCantReadAllMessages() {
+        val error = firestoreErrorFrom { repository.allMessages().first() }
+
+        assertEquals(FirebaseFirestoreException.Code.PERMISSION_DENIED, error?.code)
     }
 
     private fun mapToText(flow: Flow<List<Message>>): Flow<List<String>> =

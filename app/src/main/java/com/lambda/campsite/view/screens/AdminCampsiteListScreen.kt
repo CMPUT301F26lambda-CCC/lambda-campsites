@@ -1,11 +1,12 @@
 /*
- * Purpose: The admin's list of every campsite, leading to the ratings and
- * reviews moderation screen.
- * Outstanding issues: The full admin browse screens, with photos and details
- * for profiles and images too, come with Flow 24 (#44).
+ * Purpose: The admin's list of every campsite, with each entry's name, owner
+ * and location, leading to the campsite's details and moderation screen
+ * (US 03.04.01, 03.09.01, 03.10.01).
+ * Outstanding issues: Removing the campsite itself comes with Flow 25 (#41).
  * AI use: GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav Sethi write
  * this Flow 27 list screen, following OwnerCampsiteListScreen; human review
- * is pending.
+ * is pending. The same assistant helped add the owner line for Flow 24
+ * (US 03.04.01); human review is pending.
  */
 package com.lambda.campsite.view.screens
 
@@ -61,11 +62,12 @@ import com.lambda.campsite.view.theme.Mint
 import com.lambda.campsite.view.theme.StatusBarIconStyle
 
 /**
- * The admin campsites tab (US 03.09.01, 03.10.01). Every campsite, published
- * or not, opens its moderation screen.
+ * The admin campsites tab (US 03.04.01, 03.09.01, 03.10.01). Every campsite,
+ * published or not, with its name, owner and location, opens its details and
+ * moderation screen.
  *
  * @param controller the list controller watching every campsite.
- * @param onCampsiteClick opens the campsite's moderation screen.
+ * @param onCampsiteClick opens the campsite's details and moderation screen.
  */
 @Composable
 fun AdminCampsiteListScreen(
@@ -136,7 +138,8 @@ fun AdminCampsiteListContent(
 private fun AdminCampsiteListRow(camp: Campsite, onClick: () -> Unit) {
     val stateLabel = stringResource(if (camp.published) R.string.admin_campsite_published
         else R.string.admin_campsite_unpublished)
-    val subtitle = listOf(camp.location, stateLabel).joinToString(" · ")
+    val owner = camp.ownerName.ifBlank { stringResource(R.string.admin_owner_unknown) }
+    val subtitle = listOf(owner, camp.location, stateLabel).joinToString(" · ")
     val rowDescription = "${camp.name}, $subtitle"
 
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))

@@ -14,6 +14,7 @@
 package com.lambda.campsite.model.repository
 
 import com.lambda.campsite.model.Conversation
+import com.lambda.campsite.model.ConversationMessage
 import com.lambda.campsite.model.Message
 import kotlinx.coroutines.flow.Flow
 
@@ -74,4 +75,17 @@ interface ConversationRepository {
      * @throws Exception if the server can't be reached.
      */
     suspend fun markRead(reservationId: String)
+
+    /**
+     * Every conversation, anyone's, in no particular order, sent again
+     * whenever one changes (US 03.12.01). Only an admin can read it.
+     */
+    fun allConversations(): Flow<List<Conversation>>
+
+    /**
+     * Every message across every conversation, in no particular order, sent
+     * again whenever one arrives (US 03.12.01). Only an admin can read it;
+     * [messages] is what the chat screen uses for one conversation.
+     */
+    fun allMessages(): Flow<List<ConversationMessage>>
 }

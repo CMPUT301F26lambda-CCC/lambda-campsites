@@ -42,6 +42,9 @@
 // Flow 27 (#195, #196): GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav
 // Sethi route the admin campsites tab and its moderation screen; human review
 // is pending.
+// Flow 24 (#44, #45, #46): the same assistant helped route the admin profiles
+// and images tabs and the admin profile details screen; human review is
+// pending.
 // Follow-up #172: Lalith Valluru, 2026-11-04. OpenAI GPT-6 (OpenAI), through Codex,
 // assisted with edit guards, race handling and merge preservation. Human review pending.
 /*
@@ -98,8 +101,12 @@ import androidx.navigation.navArgument
 import com.lambda.campsite.R
 import com.lambda.campsite.controller.AdminCampsiteListController
 import com.lambda.campsite.controller.AdminCampsiteModerationController
+import com.lambda.campsite.controller.AdminImageListController
+import com.lambda.campsite.controller.AdminProfileDetailsController
+import com.lambda.campsite.controller.AdminProfileListController
 import com.lambda.campsite.controller.CampsiteQrCodeController
 import com.lambda.campsite.controller.CampsiteReviewController
+import com.lambda.campsite.controller.CampsiteRatingController
 import com.lambda.campsite.controller.MapLocationController
 import com.lambda.campsite.controller.NewLotteryController
 import com.lambda.campsite.controller.OwnerCampsiteAddController
@@ -135,8 +142,12 @@ import com.lambda.campsite.view.screens.OwnerReservationsScreen
 import com.lambda.campsite.view.screens.OwnerHomeScreen
 import com.lambda.campsite.view.screens.AdminCampsiteListScreen
 import com.lambda.campsite.view.screens.AdminCampsiteModerationScreen
+import com.lambda.campsite.view.screens.AdminImageListScreen
+import com.lambda.campsite.view.screens.AdminProfileDetailsScreen
+import com.lambda.campsite.view.screens.AdminProfileListScreen
 import com.lambda.campsite.view.screens.PlaceholderScreen
 import com.lambda.campsite.view.screens.SearchScreen
+import com.lambda.campsite.view.screens.FeaturedPreferencesScreen
 import com.lambda.campsite.view.screens.CampsiteScreen
 import com.lambda.campsite.view.screens.EntrantLotteryDetailsScreen
 import com.lambda.campsite.view.screens.ProfileScreen
@@ -198,6 +209,13 @@ private const val ADMIN_MODERATION_ROUTE = "admin/campsites/details/{campsiteId}
 /** Builds the moderation route for [campsiteId]. */
 private fun adminModerationRoute(campsiteId: String) =
     "admin/campsites/details/${Uri.encode(campsiteId)}"
+
+/** The admin's profile browse tab's details screen (US 03.05.01). */
+private const val ADMIN_PROFILE_DETAILS_ROUTE = "admin/profiles/details/{deviceId}"
+
+/** Builds the admin profile details route for [deviceId]. */
+private fun adminProfileDetailsRoute(deviceId: String) =
+    "admin/profiles/details/${Uri.encode(deviceId)}"
 
 /** Opens the map picker with exact initial coordinates, and returnTo = [OWNER_PICKER_RETURN_ADD]/[OWNER_PICKER_RETURN_EDIT]. */
 private const val OWNER_MAP_PICKER_ROUTE =
@@ -282,6 +300,7 @@ fun LambdaCampsiteApp(
     val state by profileController.state.collectAsStateWithLifecycle()
     val tabs = AppTab.forRole(state.activeRole)
     val SETTINGS_ROUTE = "settings"
+    val FEATURED_PREFERENCES_ROUTE = "featured_preferences"
     val EDIT_PROFILE_ROUTE = "edit_profile"
     val FIRST_LAUNCH_ROUTE = "first_launch"
 
@@ -388,6 +407,7 @@ fun LambdaCampsiteApp(
                                     controller = profileController,
                                     onEditProfile = { navController.navigate(EDIT_PROFILE_ROUTE) },
                                     onSettings = { navController.navigate(SETTINGS_ROUTE) },
+                                    onFeaturedPreferences = { navController.navigate(FEATURED_PREFERENCES_ROUTE) },
                                     onBack = { navController.navigateToTab(tabs.first()) },
                                     photoUrl = photo.photoUrl,
                                 )
@@ -411,6 +431,8 @@ fun LambdaCampsiteApp(
                             AppTab.OWNER_CAMPSITES -> OwnerCampsitesList(navController)
                             AppTab.OWNER_LOTTERIES -> OwnerLotteriesList(navController)
                             AppTab.ADMIN_CAMPSITES -> AdminCampsitesList(navController)
+                            AppTab.ADMIN_PROFILES -> AdminProfilesList(navController)
+                            AppTab.ADMIN_IMAGES -> AdminImagesList()
                             else -> PlaceholderScreen(tab)
                         }
                     }
@@ -549,10 +571,14 @@ fun LambdaCampsiteApp(
                         key = "entrant-reviews-$campsiteId",
                         factory = CampsiteReviewController.createFactory(campsiteId),
                     )
+                    val ratingController: CampsiteRatingController = viewModel(
+                        key = "entrant-rating-$campsiteId",
+                        factory = CampsiteRatingController.createFactory(campsiteId),
+                    )
                     CampsiteScreen(campsiteController, lotteryController, onBack = { navController.popBackStack() },
                         onLotteryClick = { lotteryId -> navController.navigate(
                             "entrant/home/details/${Uri.encode(campsiteId)}/lottery/${Uri.encode(lotteryId)}") },
-                        reviewController = reviewController)
+                        reviewController = reviewController, ratingController = ratingController)
                 }
 
                 composable(ENTRANT_LOTTERY_ROUTE, arguments = listOf(
@@ -769,6 +795,10 @@ fun LambdaCampsiteApp(
                     )
                 }
 
+                composable(FEATURED_PREFERENCES_ROUTE) {
+                    FeaturedPreferencesScreen(profileController, onBack = { navController.popBackStack() })
+                }
+
                 composable(OWNER_LOTTERY_DETAILS_ROUTE) { entry ->
                     val lotteryId = entry.arguments?.getString("lotteryId").orEmpty()
                     val detailsController: OwnerLotteryDetailsController = viewModel(
@@ -820,6 +850,16 @@ fun LambdaCampsiteApp(
                         factory = AdminCampsiteModerationController.createFactory(campsiteId),
                     )
                     AdminCampsiteModerationScreen(moderationController,
+                        onBack = { navController.popBackStack() })
+                }
+
+                composable(ADMIN_PROFILE_DETAILS_ROUTE) { entry ->
+                    val deviceId = entry.arguments?.getString("deviceId").orEmpty()
+                    val detailsController: AdminProfileDetailsController = viewModel(
+                        key = "admin_profile_details_${deviceId}",
+                        factory = AdminProfileDetailsController.createFactory(deviceId),
+                    )
+                    AdminProfileDetailsScreen(detailsController,
                         onBack = { navController.popBackStack() })
                 }
 
@@ -902,8 +942,8 @@ private fun OwnerCampsitesList(navController: NavHostController) {
 
 /**
  * The first screen of the admin campsites tab: every campsite, published or
- * not, leading to its ratings and reviews moderation (US 03.09.01, 03.10.01).
- * Flow 24 (#44) expands this tab with the full browse screens.
+ * not, with its name, owner and location, leading to its details and
+ * moderation (US 03.04.01, 03.09.01, 03.10.01).
  */
 @Composable
 private fun AdminCampsitesList(navController: NavHostController) {
@@ -915,6 +955,30 @@ private fun AdminCampsitesList(navController: NavHostController) {
             navController.navigate(adminModerationRoute(campsite.id))
         },
     )
+}
+
+/**
+ * The first screen of the admin profiles tab: every profile, with the
+ * person's name and roles, leading to their full details (US 03.05.01).
+ */
+@Composable
+private fun AdminProfilesList(navController: NavHostController) {
+    val listController: AdminProfileListController =
+        viewModel(factory = AdminProfileListController.Factory)
+    AdminProfileListScreen(
+        controller = listController,
+        onProfileClick = { profile ->
+            navController.navigate(adminProfileDetailsRoute(profile.deviceId))
+        },
+    )
+}
+
+/** The admin images tab: every uploaded image, with a remove action for each (US 03.06.01). */
+@Composable
+private fun AdminImagesList() {
+    val listController: AdminImageListController =
+        viewModel(factory = AdminImageListController.Factory)
+    AdminImageListScreen(controller = listController)
 }
 
 /**
