@@ -23,6 +23,11 @@ Outstanding Issues:
  * helped with implementing field validation, generating the user's initials dynamically
  * for the profile avatar, connect the Change Photo button to the photo picker
  * and reviewing the KDoc documentation. Harmanjoth reviewed the suggestions and committed them.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki mark the title as a heading, move focus to the first field with an
+ * error on Save and move the close label into strings.xml (#74, #81, #82),
+ * on November 28, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -53,6 +58,9 @@ import androidx.compose.ui.semantics.semantics
 import com.lambda.campsite.view.components.PHOTO_TYPES
 import com.lambda.campsite.view.components.ProfileAvatar
 import com.lambda.campsite.view.components.rememberPhotoPicker
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 /**
  * Lets the entrant edit their name, email and phone number (US 01.07.03).
  *
@@ -116,6 +124,11 @@ fun EditProfileScreen(
     // error message is displayed only after the user clicks Save Changes and the
     // field fails its validation. This prevents error messages from appearing
     // before the user has attempted to save the profile.
+    // Save moves focus to the first field with an error, so TalkBack reads
+    // the field and its error (US 04.08.01).
+    val nameFocus = remember { FocusRequester() }
+    val emailFocus = remember { FocusRequester() }
+    val phoneFocus = remember { FocusRequester() }
     val nameError = triedToSave && editedName.isBlank()
     val emailError = triedToSave && !emailRegex.matches(editedEmail.trim())
     val phoneError = triedToSave && (!phoneRegex.matches(editedPhone.trim()) ||
@@ -155,7 +168,7 @@ fun EditProfileScreen(
                 }){
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "Close edit profile",
+                        contentDescription = stringResource(R.string.profile_close_edit),
                         tint = Mint,
                     )
                 }
@@ -164,6 +177,7 @@ fun EditProfileScreen(
                     text = stringResource(R.string.profile_edit),
                     style = MaterialTheme.typography.headlineSmall,
                     color = Mint,
+                    modifier = Modifier.semantics { heading() },
                 )
             }
             ProfileAvatar(name = editedName, photoUrl = photoUrl)
@@ -245,7 +259,7 @@ fun EditProfileScreen(
                 label = { Text(stringResource(R.string.profile_name) + "*") },
                 isError = nameError,
                 supportingText = { if (nameError) Text(stringResource(R.string.error_name_required)) },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().focusRequester(nameFocus),
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
             )
@@ -256,7 +270,7 @@ fun EditProfileScreen(
                 label = { Text(stringResource(R.string.profile_email) + "*") },
                 isError = emailError,
                 supportingText = { if (emailError) Text(stringResource(R.string.error_email_invalid)) },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().focusRequester(emailFocus),
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
             )
@@ -267,7 +281,7 @@ fun EditProfileScreen(
                 label = { Text(stringResource(R.string.profile_phone) + "*") },
                 isError = phoneError,
                 supportingText = { if (phoneError) Text(stringResource(R.string.error_phone_invalid)) },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().focusRequester(phoneFocus),
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
             )
@@ -290,6 +304,10 @@ fun EditProfileScreen(
                             editedPhone.count { it.isDigit() } == 10
                     if (valid) {
                         onSave(editedName.trim(), editedEmail.trim(), editedPhone.trim())
+                    } else when {
+                        editedName.isBlank() -> nameFocus.requestFocus()
+                        !emailRegex.matches(editedEmail.trim()) -> emailFocus.requestFocus()
+                        else -> phoneFocus.requestFocus()
                     }
                 },
                 modifier = Modifier

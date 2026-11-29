@@ -28,6 +28,11 @@
 
 // Follow-up #174: Lalith Valluru, 2026-11-04. OpenAI GPT-6 through Codex assisted
 // with the first allowed picker month; human review pending.
+//
+// Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+// Addanki read out the guest count as it changes and widen the sheet's drag
+// handle touch target (#74, #80), on November 28, 2026. Sashreek Addanki
+// reviewed it.
 package com.lambda.campsite.view.components
 
 import androidx.compose.foundation.BorderStroke
@@ -97,6 +102,8 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 
 /**
 * The most guests the + button goes up to. It's set to 50 for now, which is
@@ -236,6 +243,7 @@ fun CampsiteFilterSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        dragHandle = { SheetDragHandle() },
         containerColor = CampSurfaceHigh,
         contentColor = DeepGreen,
     ) {
@@ -277,7 +285,9 @@ fun CampsiteFilterSheet(
 
             SectionLabel(stringResource(R.string.flow15_guests))
             FieldBox {
-                Column(Modifier.weight(1f)) {
+                // TalkBack reads the label and count as one stop, and reads the
+                // new count after each tap (US 04.07.01).
+                Column(Modifier.weight(1f).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
                     Text(
                         text = stringResource(R.string.flow15_number_of_guests),
                         style = MaterialTheme.typography.labelSmall,

@@ -4,6 +4,11 @@
  * Feature owner: Sreeman Reddy, Flow 10 (#127), November 2026.
  * AI use: GPT-6 (OpenAI), through Codex, assisted me with this screen.
  * Issue #52: Lalith Valluru, November 2026. GPT-6 (OpenAI), through Codex, assisted with the CSV export.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki hide the photo placeholder from TalkBack and announce a failed
+ * cancellation (#76, #79), on November 28, 2026. Sashreek Addanki reviewed
+ * it.
  */
 package com.lambda.campsite.view.screens
 
@@ -88,6 +93,9 @@ import kotlinx.coroutines.withContext
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 
 /** Details of the selected entrant reservation, including its cancellation flow. */
 @Composable
@@ -173,7 +181,8 @@ fun EntrantReservationDetailsContent(
                 navigationIconContentColor = Color.White))
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            Box(Modifier.fillMaxWidth().height(168.dp).background(ForestGreen),
+            // The placeholder isn't a photo, so TalkBack skips it (US 04.03.01).
+            Box(Modifier.fillMaxWidth().height(168.dp).background(ForestGreen).clearAndSetSemantics {},
                 contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -301,7 +310,8 @@ private fun CancelReservationDialog(reservation: Reservation, cancelling: Boolea
                     EntrantCancellationError.NOT_ALLOWED -> R.string.flow10_cancel_not_allowed
                     EntrantCancellationError.NOT_FOUND -> R.string.flow10_cancel_not_found
                     EntrantCancellationError.LOAD_FAILED -> R.string.flow10_cancel_failed
-                }), color = MaterialTheme.colorScheme.error)
+                }), color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 TextButton(onClick = onConfirm, enabled = !cancelling,
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFB3261E))) {
