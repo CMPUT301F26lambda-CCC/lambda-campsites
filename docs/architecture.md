@@ -67,7 +67,9 @@ Issue #151 waiting-list follow-up: Sreeman Reddy · last updated 2026-11-03.
 > Addanki note the admins' message log query and its index (#50), on
 > November 28, 2026. Sashreek Addanki reviewed it. It also helped Sashreek
 > Addanki add the admins' reservation read to the rules list (#41), on
-> November 28, 2026.
+> November 28, 2026. It also helped Sashreek Addanki describe the real maps in
+> the technology table, and add the nearby map to the features table, on
+> November 29, 2026.
 
 This page explains how the app is put together. It covers the class diagram and the reasons behind it, the backend on Firebase, and how the Android app splits into Model, View and Controller. Section 6 follows one entrant from tapping "Join" to holding a reservation, so you can see every layer working in one story. Section 7 is the practical part: where files live, what to name things, and how to add something to the frontend or the backend. If a term is new to you, like repository, Flow or transaction, `docs/glossary.md` explains it.
 
@@ -97,7 +99,7 @@ The app runs on the phone and talks to Firebase. Firebase holds the data and run
 | Photos | Firebase Storage | Campsite and profile photos. |
 | Server code | Cloud Functions in Python | The draw has to run on time even if no phone has the app open. |
 | Push | Firebase Cloud Messaging | Win, lose and message alerts. |
-| Maps | Google Maps SDK and Android's Geocoder | Maps on Android are free. Geocoder turns an address into a pin without the paid Places API. |
+| Maps | Google Maps SDK, through Maps Compose, and Android's Geocoder | Maps on Android are free. Geocoder turns an address into a pin, and a tapped point into an address, without the paid Places API. The owner's location picker shows a full map; the campsite details screens and the form use lite mode, a still image of the map, so scrolling the page never pans it. |
 | Plan | Firebase Blaze, kept inside the free quotas | Functions need Blaze, and Storage has needed it since February 3, 2026. Section 4 lists the free quotas and our expected usage. |
 
 ## 2. From user stories to the class diagram
@@ -311,6 +313,7 @@ Automatic lottery results reuse the ownership-checked lottery/entry listeners. T
 | SearchScreen | SearchController | CampsiteSearch | 01.01.01 to 01.01.04 |
 | QrScannerScreen | QrScanController | QRCode, CampsiteRepository | 01.12.01 |
 | CampsiteScreen | CampsiteController, CampsiteRatingController, CampsiteReviewController | CampsiteRepository, CampsiteRatingRepository, CampsiteReviewRepository, ReservationRepository | 01.01.05, 01.13.01, 01.13.02, 02.01.01 to 02.03.01 |
+| NearbyMapScreen | NearbyMapController | CampsiteRepository, DeviceLocationRepository, PlaceSearchRepository, NearbyCampsites | WOW factor: map view |
 | EntrantLotteryDetailsScreen | LotteryController (entrant only) | LotteryRepository | 01.01.06 to 01.02.02 |
 | EntrantReservationsScreen | EntrantReservationsController | ReservationRepository | 01.06.01, 01.06.02 |
 | EntrantReservationDetailsScreen | EntrantReservationsController, CampsiteController | ReservationRepository, CampsiteRepository | 01.06.01, 01.06.02, 01.07.01, 01.14.01 |

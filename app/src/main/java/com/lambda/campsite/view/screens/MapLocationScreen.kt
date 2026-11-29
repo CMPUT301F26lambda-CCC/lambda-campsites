@@ -10,27 +10,34 @@
  * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
  * Addanki move the map's TalkBack labels into strings.xml (#74), on November
  * 28, 2026. Sashreek Addanki reviewed it.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
+ * Sashreek Addanki replace the drawn map with a real Google map: tapping it
+ * moves the pin, searching looks up addresses, and picking a result moves
+ * the map there (US 02.01.02), and wait for the map to load before moving
+ * it, on November 29, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.LocationOn
@@ -39,6 +46,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,34 +54,47 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.google.android.gms.maps.CameraUpdateFactory
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.LatLng
+import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.MapUiSettings
+import com.google.maps.android.compose.Marker
+import com.google.maps.android.compose.rememberCameraPositionState
+import com.google.maps.android.compose.rememberUpdatedMarkerState
 import com.lambda.campsite.R
 import com.lambda.campsite.controller.MapLocationController
 import com.lambda.campsite.view.theme.StatusBarIconStyle
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
+/** How far in the picker starts and zooms to a picked place: a town and the roads around it. */
+private const val PICKER_ZOOM = 10f
 
 /**
  * Map location picker screen (US 02.01.02).
  *
- * Allows owners to search an address/park or drag the pin on the map to set
- * exact coordinates for a campsite.
+ * Shows a Google map with the campsite's pin. The owner taps the map to move
+ * the pin there, or searches for an address, town or park and picks a
+ * result, which moves the map and the pin to it.
  *
  * @param controller the [MapLocationController] managing coordinates and search.
  * @param onClose invoked when closing or cancelling the picker.
@@ -89,6 +110,19 @@ fun MapLocationScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by controller.state.collectAsStateWithLifecycle()
+    val cameraPositionState = rememberCameraPositionState {
+        position = CameraPosition.fromLatLngZoom(LatLng(state.latitude, state.longitude), PICKER_ZOOM)
+    }
+    // The camera can only move once Google Maps has started.
+    var mapLoaded by remember { mutableStateOf(false) }
+    // Picking a search result moves the map to it. Tapping doesn't, since the
+    // owner is already looking at that spot.
+    LaunchedEffect(state.cameraMoves, mapLoaded) {
+        if (mapLoaded && state.cameraMoves > 0) {
+            cameraPositionState.animate(
+                CameraUpdateFactory.newLatLngZoom(LatLng(state.latitude, state.longitude), PICKER_ZOOM))
+        }
+    }
 
     // The dark green app bar runs under the clock, so the clock draws white.
     StatusBarIconStyle(darkIcons = false)
@@ -122,52 +156,23 @@ fun MapLocationScreen(
                 .padding(padding)
                 .fillMaxSize(),
         ) {
-            // Interactive stylized map background
-            StylizedMapCanvas(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .pointerInput(Unit) {
-                        detectDragGestures { change, dragAmount ->
-                            change.consume()
-                            // Convert screen pixels to coordinate deltas (~0.0008 deg per pixel)
-                            val deltaLat = -dragAmount.y * 0.0008
-                            val deltaLng = dragAmount.x * 0.0008
-                            controller.onPinDragged(deltaLat, deltaLng)
-                        }
-                    },
-            )
-
-            // Centered Red Location Pin & Drag Callout
-            Column(
-                modifier = Modifier.align(Alignment.Center),
-                horizontalAlignment = Alignment.CenterHorizontally,
+            GoogleMap(
+                modifier = Modifier.fillMaxSize(),
+                cameraPositionState = cameraPositionState,
+                contentDescription = stringResource(R.string.map_picker_description),
+                uiSettings = MapUiSettings(mapToolbarEnabled = false, zoomControlsEnabled = false,
+                    myLocationButtonEnabled = false),
+                // Keeps the Google logo and the pin clear of the search bar and
+                // the bottom card.
+                contentPadding = PaddingValues(top = 88.dp, bottom = 200.dp),
+                onMapClick = { point -> controller.onMapTapped(point.latitude, point.longitude) },
+                onMapLoaded = { mapLoaded = true },
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Default.LocationOn,
-                        contentDescription = stringResource(R.string.map_location_pin),
-                        tint = Color(0xFFC8382B),
-                        modifier = Modifier.size(48.dp),
-                    )
-                    Box(
-                        Modifier
-                            .size(10.dp)
-                            .background(Color.White, CircleShape),
-                    )
-                }
-                Spacer(Modifier.height(4.dp))
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color(0xCC1A382F),
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.drag_map_hint),
-                        color = Color.White,
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    )
-                }
+                Marker(
+                    state = rememberUpdatedMarkerState(position = LatLng(state.latitude, state.longitude)),
+                    title = state.pinLocationName,
+                    contentDescription = stringResource(R.string.map_location_pin),
+                )
             }
 
             // Top Search Bar
@@ -183,13 +188,20 @@ fun MapLocationScreen(
                     placeholder = { Text(stringResource(R.string.search_location_placeholder)) },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     trailingIcon = {
-                        if (state.searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { controller.onQueryChange("") }) {
-                                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.entrant_campsite_clear_search))
+                        Row {
+                            if (state.searchQuery.isNotEmpty()) {
+                                IconButton(onClick = { controller.onQueryChange("") }) {
+                                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.entrant_campsite_clear_search))
+                                }
+                            }
+                            IconButton(onClick = controller::onSearch, enabled = state.searchQuery.isNotBlank()) {
+                                Icon(Icons.Default.Search, contentDescription = stringResource(R.string.map_search_button))
                             }
                         }
                     },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { controller.onSearch() }),
                     shape = RoundedCornerShape(24.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = Color.White,
@@ -200,9 +212,11 @@ fun MapLocationScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                // Search suggestions dropdown
-                if (state.suggestions.isNotEmpty() && state.searchQuery.isNotEmpty()) {
-                    Card(
+                when {
+                    state.isSearching -> SearchNote(stringResource(R.string.map_searching), showProgress = true)
+                    state.noResults -> SearchNote(stringResource(R.string.map_no_results))
+                    // Search suggestions dropdown
+                    state.suggestions.isNotEmpty() && state.searchQuery.isNotEmpty() -> Card(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 4.dp),
@@ -210,11 +224,12 @@ fun MapLocationScreen(
                         colors = CardDefaults.cardColors(containerColor = Color.White),
                         elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
                     ) {
-                        LazyColumn(modifier = Modifier.height((state.suggestions.size * 48).coerceAtMost(200).dp)) {
+                        LazyColumn(modifier = Modifier.heightIn(max = 240.dp)) {
                             items(state.suggestions) { place ->
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
                                         .clickable { controller.onPlaceSelected(place) }
                                         .padding(horizontal = 16.dp, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -251,9 +266,16 @@ fun MapLocationScreen(
                         modifier = Modifier.semantics { heading() },
                     )
                     Spacer(Modifier.height(4.dp))
+                    // Read out when the pin moves, so TalkBack users hear where it is.
                     Text(
                         text = state.pinLocationName,
                         style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.drag_map_hint),
+                        style = MaterialTheme.typography.bodySmall,
                     )
                     Spacer(Modifier.height(12.dp))
                     Button(
@@ -271,44 +293,22 @@ fun MapLocationScreen(
     }
 }
 
-/**
- * Draws soft organic park areas and cream roads matching the Figma map style.
- */
+/** A line under the search bar while searching, or when nothing was found. */
 @Composable
-private fun StylizedMapCanvas(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-
-        // Background soft mint
-        drawRect(color = Color(0xFFCDE8D5))
-
-        // Organic green park shapes
-        drawCircle(color = Color(0xFFA1D6B6), radius = w * 0.35f, center = Offset(w * 0.15f, h * 0.25f))
-        drawCircle(color = Color(0xFFA6DBBB), radius = w * 0.40f, center = Offset(w * 0.85f, h * 0.30f))
-        drawCircle(color = Color(0xFFA2D7B7), radius = w * 0.38f, center = Offset(w * 0.20f, h * 0.70f))
-        drawCircle(color = Color(0xFFA9DCBD), radius = w * 0.32f, center = Offset(w * 0.88f, h * 0.78f))
-
-        // Curved organic roads (cream lines)
-        val roadColor = Color(0xFFF9FAF4)
-        val roadStroke = Stroke(width = 24.dp.toPx(), cap = StrokeCap.Round)
-
-        val mainRoad = Path().apply {
-            moveTo(0f, h * 0.45f)
-            cubicTo(w * 0.3f, h * 0.40f, w * 0.6f, h * 0.55f, w, h * 0.50f)
+private fun SearchNote(text: String, showProgress: Boolean = false) {
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (showProgress) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = CampGreenDark)
+            Text(text, style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
-        drawPath(mainRoad, color = roadColor, style = roadStroke)
-
-        val crossingRoad = Path().apply {
-            moveTo(w * 0.45f, 0f)
-            cubicTo(w * 0.48f, h * 0.3f, w * 0.52f, h * 0.7f, w * 0.55f, h)
-        }
-        drawPath(crossingRoad, color = roadColor, style = roadStroke)
-
-        val branchRoad = Path().apply {
-            moveTo(w * 0.2f, 0f)
-            cubicTo(w * 0.25f, h * 0.25f, w * 0.4f, h * 0.4f, w * 0.5f, h * 0.48f)
-        }
-        drawPath(branchRoad, color = roadColor, style = roadStroke)
     }
 }
