@@ -151,6 +151,7 @@ import com.lambda.campsite.view.screens.FeaturedPreferencesScreen
 import com.lambda.campsite.view.screens.CampsiteScreen
 import com.lambda.campsite.view.screens.EntrantLotteryDetailsScreen
 import com.lambda.campsite.view.screens.ProfileScreen
+import com.lambda.campsite.view.screens.RemovedProfileScreen
 import com.lambda.campsite.view.screens.EntrantReservationsScreen
 import com.lambda.campsite.view.screens.EntrantReservationDetailsScreen
 import com.lambda.campsite.view.screens.ConversationScreen
@@ -298,6 +299,14 @@ fun LambdaCampsiteApp(
     profileController: ProfileController = viewModel(factory = ProfileController.Factory),
 ) {
     val state by profileController.state.collectAsStateWithLifecycle()
+    if (state.profile?.removed == true) {
+        RemovedProfileScreen(
+            isDeleting = state.isDeleting,
+            deleteFailed = state.error == com.lambda.campsite.controller.ProfileError.DELETE_FAILED,
+            onStartNewProfile = profileController::onDeleteProfile,
+        )
+        return
+    }
     val tabs = AppTab.forRole(state.activeRole)
     val SETTINGS_ROUTE = "settings"
     val FEATURED_PREFERENCES_ROUTE = "featured_preferences"
