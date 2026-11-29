@@ -633,6 +633,21 @@
     <string name="admin_profile_details_status_active">Active</string>
     <string name="admin_profile_details_status_removed">Removed</string>
     <string name="admin_profile_details_owner_banned">Owner banned</string>
+    <string name="admin_profile_unnamed">this user</string>
+    <string name="admin_profile_remove_owner">Remove owner role</string>
+    <string name="admin_profile_remove_profile">Remove profile</string>
+    <string name="admin_profile_remove_title">Remove %1$s\'s profile?</string>
+    <string name="admin_profile_ban_title">Remove %1$s as an owner?</string>
+    <string name="admin_profile_remove_body">Their details, waiting-list entries and upcoming reservations will be removed. This cannot be undone.</string>
+    <string name="admin_profile_ban_body">Their campsites will be removed and affected entrants notified. They can still use the app as an entrant.</string>
+    <plurals name="admin_profile_active_campsites">
+        <item quantity="one">Their %d active campsite will also be removed.</item>
+        <item quantity="other">Their %d active campsites will also be removed.</item>
+    </plurals>
+    <string name="admin_profile_action_failed">Could not complete the removal. Check your connection and try again.</string>
+    <string name="admin_profile_owner_removed">Owner role removed.</string>
+    <string name="admin_profile_confirm_remove">Remove</string>
+    <string name="admin_profile_cancel">Cancel</string>
 
     <string name="admin_image_list_title">All images</string>
     <string name="admin_image_list_empty">No images have been uploaded.</string>
