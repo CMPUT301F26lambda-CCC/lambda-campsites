@@ -1,3 +1,4 @@
+// Flow 23 (#203): GPT-6 through Codex assisted Lalith Valluru with preserving roles during owner acquisition.
 /*
  * Purpose: the Firestore version of ProfileRepository. It keeps this device's
  * profile at `profiles/{uid}` and is the model layer's only link to that
@@ -33,6 +34,7 @@ package com.lambda.campsite.model.repository
 import android.content.Context
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.MetadataChanges
 import com.lambda.campsite.model.Profile
 import kotlinx.coroutines.CancellationException
@@ -138,6 +140,14 @@ class FirestoreProfileRepository(
     override suspend fun save(profile: Profile) {
         check(pendingDeletionId != profile.deviceId) { "This profile is being deleted." }
         profiles.document(profile.deviceId).set(ProfileFields.toMap(profile)).await()
+    }
+
+    /** Atomically adds Owner without overwriting Admin or concurrent profile edits (#203). */
+    override suspend fun addOwnerRole() {
+        val uid = auth.signedInUserId().first()
+        check(pendingDeletionId != uid) { "This profile is being deleted." }
+        // update refuses missing profiles; rules still enforce owner bans and removal.
+        profiles.document(uid).update(ProfileFields.ROLES, FieldValue.arrayUnion("OWNER")).await()
     }
 
     /**
