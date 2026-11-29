@@ -579,4 +579,10 @@
     <string name="admin_moderation_rating_removed">Rating removed.</string>
     <string name="admin_moderation_review_removed">Review removed.</string>
     <string name="admin_moderation_removing">Removing…</string>
+    <string name="admin_message_log_title">Messages</string>
+    <string name="admin_message_log_search_label">Search by sender or recipient</string>
+    <string name="admin_message_log_empty">No messages yet.</string>
+    <string name="admin_message_log_load_failed">Couldn\'t load the message log.</string>
+    <string name="admin_message_log_from">From: %1$s</string>
+    <string name="admin_message_log_to">To: %1$s</string>
 </resources>
