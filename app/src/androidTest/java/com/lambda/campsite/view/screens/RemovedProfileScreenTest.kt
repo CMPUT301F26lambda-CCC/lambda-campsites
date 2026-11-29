@@ -28,7 +28,7 @@ class RemovedProfileScreenTest {
         compose.setContent { LambdaCampsiteTheme { LambdaCampsiteApp(controller) } }
 
         compose.onNodeWithText(context.getString(R.string.removed_profile_title)).assertIsDisplayed()
-        compose.onNodeWithText(context.getString(R.string.removed_profile_start_new)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.removed_profile_message)).assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.tab_reservations)).assertDoesNotExist()
     }
 }
