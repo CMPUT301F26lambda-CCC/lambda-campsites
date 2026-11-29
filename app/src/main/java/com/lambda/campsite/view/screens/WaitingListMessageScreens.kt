@@ -2,6 +2,10 @@
  * Purpose: Lets owners send a waiting-list message and view their sent history.
  * Outstanding issues: Manual TalkBack and deployed push checks remain.
  * Lalith Valluru, November 2026. GPT-6 through Codex assisted with #37 and #38.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki mark the titles as headings (#82), on November 28, 2026. Sashreek
+ * Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -29,6 +33,7 @@ import com.lambda.campsite.view.theme.ForestGreen
 import com.lambda.campsite.view.theme.Mint
 import androidx.compose.ui.graphics.Color
 import java.text.DateFormat
+import androidx.compose.ui.semantics.heading
 
 /** Composes a message for the lottery selected on the owner lottery screen. */
 @Composable
@@ -118,7 +123,8 @@ fun SentWaitingListMessages(controller: WaitingListMessagesController, onBack: (
                 history == null -> item { CircularProgressIndicator() }
                 selected != null -> {
                     item {
-                        Text(selected.lotteryName, style = MaterialTheme.typography.titleLarge)
+                        Text(selected.lotteryName, style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.semantics { heading() })
                         Text(DateFormat.getDateTimeInstance().format(selected.sentAt.toDate()))
                         Text(selected.message)
                         if (!selected.complete) {
@@ -134,7 +140,7 @@ fun SentWaitingListMessages(controller: WaitingListMessagesController, onBack: (
                             }
                         }
                         Text(stringResource(R.string.waitlist_message_recipients),
-                            style = MaterialTheme.typography.titleMedium)
+                            style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                     }
                     val recipients = recipientNames
                     when {
@@ -173,7 +179,7 @@ private fun PartialSendStatus(count: Int) {
 @Composable
 private fun MessageScreen(title: Int, onBack: () -> Unit, content: @Composable (PaddingValues) -> Unit) {
     Scaffold(containerColor = Mint, topBar = {
-        TopAppBar(title = { Text(stringResource(title)) }, navigationIcon = {
+        TopAppBar(title = { Text(stringResource(title), Modifier.semantics { heading() }) }, navigationIcon = {
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back_button))
             }

@@ -2,6 +2,9 @@
 <!-- OpenAI GPT-6 through Codex assisted with Flow 8 text. -->
 <!-- Lalith Valluru, 2026-11-03. Outstanding issues: translation review remains. -->
 <!-- Purpose: Provide user-facing text for lottery notifications and the inbox. -->
+<!-- Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek Addanki
+     add the Mark as read action label (#83), on November 28, 2026. Sashreek
+     Addanki reviewed it. -->
 <resources>
     <string name="flow8_inbox">Notifications</string>
     <string name="flow8_open_inbox">Open notifications</string>
@@ -38,4 +41,5 @@
     <string name="flow8_accept">Accept and choose dates</string>
     <string name="flow8_view_booking">View reservation</string>
     <string name="flow8_legacy">Booking details are unavailable for this older or removed lottery. Your original notification is shown below.</string>
+    <string name="flow8_mark_read">Mark as read</string>
 </resources>

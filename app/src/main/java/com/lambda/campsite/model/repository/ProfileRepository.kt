@@ -13,6 +13,10 @@
  * Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
  * Sashreek Addanki add savePushToken, on November 1, 2026, and say it never
  * creates the profile, on November 2, 2026. Sashreek Addanki reviewed it.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
+ * Sashreek Addanki add allProfiles for the admin screens, on November 28,
+ * 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.model.repository
 
@@ -32,6 +36,14 @@ interface ProfileRepository {
      * value every time the profile changes.
      */
     fun currentProfile(): Flow<Profile>
+
+    /**
+     * Every profile, sorted by name, sent again whenever one changes. Admins
+     * use it to browse profiles (US 03.05.01) and to show names instead of
+     * IDs in the admin logs. The security rules refuse it for everyone but
+     * admins, so only the admin screens call it.
+     */
+    fun allProfiles(): Flow<List<Profile>>
 
     /**
      * Saves [profile], replacing the stored one.

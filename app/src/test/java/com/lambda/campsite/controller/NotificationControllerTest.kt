@@ -4,6 +4,10 @@
  */
 // Flow 8 update: Lalith Valluru, 2026-11-03.
 // Outstanding issues: manual TalkBack and deployed push delivery checks remain.
+//
+// Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+// Addanki add the tests for marking a notice read from the list (#83), on
+// November 28, 2026. Sashreek Addanki reviewed them.
 package com.lambda.campsite.controller
 
 import com.google.firebase.Timestamp
@@ -75,6 +79,23 @@ class NotificationControllerTest {
         assertEquals(NotificationError.NOT_FOUND, control.state.value.error)
         assertNull(control.state.value.selectedId)
         assertEquals(1, control.state.value.unreadCount)
+    }
+
+    @Test fun `marking a notice read from the list keeps the list open`() {
+        val control = NotificationController(FakeNotificationRepository(initial = listOf(win, lose)))
+        control.onMarkRead(win.id)
+        assertNull(control.state.value.selectedId)
+        assertTrue(control.state.value.notifications.first { it.id == win.id }.read)
+        assertEquals(1, control.state.value.unreadCount)
+    }
+
+    @Test fun `a failed mark as read from the list shows its error there`() {
+        val repository = FakeNotificationRepository(initial = listOf(win)).apply { failMarkAsRead = true }
+        val control = NotificationController(repository)
+        control.onMarkRead(win.id)
+        assertNull(control.state.value.selectedId)
+        assertEquals(NotificationError.MARK_READ_FAILED, control.state.value.error)
+        assertTrue(control.state.value.pendingReadIds.isEmpty())
     }
 
     @Test fun `failed read acknowledgement keeps details and can be retried`() {

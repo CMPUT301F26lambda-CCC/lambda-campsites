@@ -2,6 +2,11 @@
  * Purpose: Provides shared registration and edit fields for owner campsite forms.
  * Outstanding issues: None known.
  * AI use: For issue #150, GPT-6 (OpenAI), through Codex, assisted me with the shared owner form UI.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki announce the form's errors and the guest count for TalkBack, and
+ * move focus to the first field with an error after Save (#80, #81), on
+ * November 28, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -70,6 +75,12 @@ import java.time.ZoneOffset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 
 /** Actions shared by the Figma register and edit form fields (US 02.01). */
 internal data class OwnerFormActions(
@@ -95,7 +106,23 @@ internal fun OwnerCampsiteFormFields(
     selectedPhoto: Bitmap?,
     existingPhotoUrl: String?,
     actions: OwnerFormActions,
+    saveAttempts: Int = 0,
 ) {
+    // After each Save, focus moves to the first field with an error, so
+    // TalkBack reads the field and its error (US 04.08.01).
+    val nameFocus = remember { FocusRequester() }
+    val locationFocus = remember { FocusRequester() }
+    val priceFocus = remember { FocusRequester() }
+    val currentForm by rememberUpdatedState(form)
+    LaunchedEffect(saveAttempts) {
+        if (saveAttempts == 0) return@LaunchedEffect
+        val errors = currentForm.requiredFieldErrors
+        when {
+            CampsiteRequiredField.NAME in errors -> nameFocus.requestFocus()
+            CampsiteRequiredField.LOCATION in errors -> locationFocus.requestFocus()
+            currentForm.checkPriceError() != null -> priceFocus.requestFocus()
+        }
+    }
     var tagInput by remember { mutableStateOf("") }
     var photoError by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -145,7 +172,8 @@ internal fun OwnerCampsiteFormFields(
             Text(stringResource(R.string.remove_photo_button))
         }
     }
-    if (photoError) Text(stringResource(R.string.owner_photo_error), color = MaterialTheme.colorScheme.error)
+    if (photoError) Text(stringResource(R.string.owner_photo_error), color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     HorizontalDivider()
 
     FormSectionTitle(stringResource(R.string.section_details))
@@ -156,7 +184,7 @@ internal fun OwnerCampsiteFormFields(
         placeholder = { Text(stringResource(R.string.placeholder_name)) },
         isError = nameError,
         supportingText = { if (nameError) Text(stringResource(R.string.error_enter_name)) },
-        singleLine = true, modifier = Modifier.fillMaxWidth(),
+        singleLine = true, modifier = Modifier.fillMaxWidth().focusRequester(nameFocus),
         enabled = !form.isSaving,
     )
     val locationError = CampsiteRequiredField.LOCATION in form.requiredFieldErrors
@@ -166,7 +194,7 @@ internal fun OwnerCampsiteFormFields(
         placeholder = { Text(stringResource(R.string.placeholder_location)) },
         isError = locationError,
         supportingText = { if (locationError) Text(stringResource(R.string.error_enter_location)) },
-        singleLine = true, modifier = Modifier.fillMaxWidth(),
+        singleLine = true, modifier = Modifier.fillMaxWidth().focusRequester(locationFocus),
         enabled = !form.isSaving,
     )
     OutlinedTextField(
@@ -175,7 +203,10 @@ internal fun OwnerCampsiteFormFields(
         placeholder = { Text(stringResource(R.string.placeholder_description)) },
         minLines = 3, modifier = Modifier.fillMaxWidth(), enabled = !form.isSaving,
     )
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+    // TalkBack reads the label and count as one stop, and reads the new count
+    // after each tap (US 04.07.01). The buttons stay stops of their own.
+    Row(verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
         Text(stringResource(R.string.label_max_occupancy_required), modifier = Modifier.weight(1f))
         FilledTonalIconButton(onClick = { actions.occupancy(form.maxOccupancy - 1) }, enabled = !form.isSaving) {
             Icon(Icons.Default.Remove, contentDescription = stringResource(R.string.action_fewer_guests))
@@ -186,7 +217,8 @@ internal fun OwnerCampsiteFormFields(
         }
     }
     if (CampsiteRequiredField.MAX_OCCUPANCY in form.requiredFieldErrors) {
-        Text(stringResource(R.string.supporting_max_occupancy), color = MaterialTheme.colorScheme.error)
+        Text(stringResource(R.string.supporting_max_occupancy), color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     }
     HorizontalDivider()
 
@@ -194,15 +226,19 @@ internal fun OwnerCampsiteFormFields(
     SeasonDateField(R.string.season_opens_label, form.seasonStart, !form.isSaving) { actions.season(it, form.seasonEnd) }
     SeasonDateField(R.string.season_closes_label, form.seasonEnd, !form.isSaving) { actions.season(form.seasonStart, it) }
     Text(stringResource(R.string.season_range_hint), style = MaterialTheme.typography.bodySmall)
-    form.seasonError?.let { Text(stringResource(campsiteFormErrorRes(it)), color = MaterialTheme.colorScheme.error) }
+    form.seasonError?.let {
+        Text(stringResource(campsiteFormErrorRes(it)), color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    }
     HorizontalDivider()
 
     FormSectionTitle(stringResource(R.string.campsite_price_rules_heading))
     OutlinedTextField(
         value = form.pricePerNight, onValueChange = actions.price,
         label = { Text(stringResource(R.string.owner_price_label)) },
-        prefix = { Text("$") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+        prefix = { Text("$") }, singleLine = true, modifier = Modifier.fillMaxWidth().focusRequester(priceFocus),
         isError = form.checkPriceError() != null,
+        supportingText = { form.checkPriceError()?.let { Text(stringResource(campsiteFormErrorRes(it))) } },
         enabled = !form.isSaving,
     )
     OutlinedTextField(

@@ -25,6 +25,10 @@
  * Sashreek Addanki make savePushToken an update, so it can't create a
  * profile holding only the token, on November 2, 2026. Sashreek Addanki
  * reviewed it.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
+ * Sashreek Addanki add allProfiles for the admin screens, on November 28,
+ * 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.model.repository
 
@@ -37,6 +41,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.tasks.await
 
@@ -95,6 +100,22 @@ class FirestoreProfileRepository(
                 }
             }
         }.distinctUntilChanged()
+
+    /**
+     * Sends every profile, sorted by name ignoring case, then again whenever
+     * one changes. Only admins may list every profile, so for anyone else the
+     * rules refuse the query and the flow ends with a
+     * `FirebaseFirestoreException` (PERMISSION_DENIED).
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun allProfiles(): Flow<List<Profile>> =
+        auth.signedInUserId().flatMapLatest {
+            profiles.liveSnapshots().map { snapshot ->
+                snapshot.documents
+                    .map { ProfileFields.fromMap(it.id, it.data.orEmpty()) }
+                    .sortedBy { it.name.lowercase() }
+            }
+        }
 
     /**
      * Saves [profile] to `profiles/{deviceId}`, replacing what's there. Returns

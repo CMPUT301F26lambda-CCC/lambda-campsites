@@ -5,13 +5,16 @@
  * With no photo, the screens show the entrant's initials.
  * It also removes the photo, so the initials show again.
  *
- * Outstanding issues:
- *1.The photo isn't kept until the backend saves imageId (in ProfileFields
- *  and the profile security rule
+ * Outstanding issues: None known. ProfileFields stores imageId, and the
+ * profile rules only accept a photo the entrant uploaded (#198).
  *
  * AI Use: Claude Opus 5.5 (Anthropic), November 2026, helped Harmanjoth Kaur identify the correct
  * photo address and handle the cancellation when the user leaves the screen while a photo is still
  * uploading. It also assisted with Kotlin syntax and refining KDoc comments.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
+ * Sashreek Addanki update the outstanding issues once imageId was stored
+ * (#198), on November 28, 2026. Sashreek Addanki reviewed it.
  */
 
 package com.lambda.campsite.controller

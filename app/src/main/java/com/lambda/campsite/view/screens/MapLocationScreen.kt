@@ -6,6 +6,10 @@
  *
  * The status bar icon styling was added in November 2026 with GLM 5.3 Flash
  * (Z.ai), through OpenCode, at Raghav Sethi's request.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki move the map's TalkBack labels into strings.xml (#74), on November
+ * 28, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -102,7 +106,7 @@ fun MapLocationScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onClose) {
-                        Icon(Icons.Default.Close, contentDescription = "Close")
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_close))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -141,7 +145,7 @@ fun MapLocationScreen(
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Default.LocationOn,
-                        contentDescription = "Map pin",
+                        contentDescription = stringResource(R.string.map_location_pin),
                         tint = Color(0xFFC8382B),
                         modifier = Modifier.size(48.dp),
                     )
@@ -181,7 +185,7 @@ fun MapLocationScreen(
                     trailingIcon = {
                         if (state.searchQuery.isNotEmpty()) {
                             IconButton(onClick = { controller.onQueryChange("") }) {
-                                Icon(Icons.Default.Close, contentDescription = "Clear search")
+                                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.entrant_campsite_clear_search))
                             }
                         }
                     },

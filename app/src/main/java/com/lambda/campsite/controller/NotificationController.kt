@@ -3,6 +3,10 @@
  * Feature owner: Lalith Valluru. Last updated: 2026-11-03.
  * Outstanding issues: legacy notices may have no source lottery ID (#125).
  * AI use: OpenAI GPT-6 through Codex assisted with state, error handling and KDoc; human review pending.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki add onMarkRead for the inbox's Mark as read action (#83), on
+ * November 28, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.controller
 
@@ -90,7 +94,16 @@ class NotificationController(private val repository: NotificationRepository) : V
         if (!notification.read) markRead(id)
     }
 
-    private fun markRead(id: String) {
+    /**
+     * Marks [id] read without opening it, for the inbox row's TalkBack action
+     * (US 04.10.01). A failure shows in the list, since nothing is open.
+     */
+    fun onMarkRead(id: String) {
+        val notification = state.value.notifications.firstOrNull { it.id == id } ?: return
+        if (!notification.read) markRead(id, fromList = true)
+    }
+
+    private fun markRead(id: String, fromList: Boolean = false) {
         if (id in state.value.pendingReadIds) return
         mutableState.update { it.copy(pendingReadIds = it.pendingReadIds + id, error = null) }
         viewModelScope.launch {
@@ -101,7 +114,9 @@ class NotificationController(private val repository: NotificationRepository) : V
                 throw failure
             } catch (failure: Exception) {
                 mutableState.update {
-                    if (it.selectedId == id) it.copy(error = NotificationError.MARK_READ_FAILED) else it
+                    if (it.selectedId == id || (fromList && it.selectedId == null)) {
+                        it.copy(error = NotificationError.MARK_READ_FAILED)
+                    } else it
                 }
             } finally {
                 mutableState.update { it.copy(pendingReadIds = it.pendingReadIds - id) }

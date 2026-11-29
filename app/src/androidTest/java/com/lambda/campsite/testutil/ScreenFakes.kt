@@ -3,6 +3,10 @@
  * OpenCode, at Raghav Sethi's request. It helped with the in-memory fakes for
  * the lottery screens' UI tests, following the shape of the fake repositories
  * in the unit-test source set. Raghav Sethi reviewed, tested, and committed it.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
+ * Sashreek Addanki add allProfiles to ScreenFakeProfile, on November 28,
+ * 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.testutil
 
@@ -113,6 +117,8 @@ class ScreenFakeProfile(
     private val stored = MutableStateFlow(initial)
 
     override fun currentProfile(): Flow<Profile> = stored
+
+    override fun allProfiles(): Flow<List<Profile>> = stored.map { listOf(it) }
 
     override suspend fun save(profile: Profile) {
         stored.value = profile

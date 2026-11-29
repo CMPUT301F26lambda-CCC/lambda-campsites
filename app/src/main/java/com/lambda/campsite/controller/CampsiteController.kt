@@ -3,6 +3,10 @@
  * Feature owner: Lalith Valluru. Last updated: 2026-11-03 (#149).
  * Outstanding issues: joining is delegated to LotteryController (Flow 7).
  * AI use: OpenAI GPT-6 through Codex assisted with state/listener logic and KDoc; human review pending.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki show the campsite's photo to entrants (#76), on November 28, 2026.
+ * Sashreek Addanki reviewed it.
  */
 
  /**
@@ -34,6 +38,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import com.lambda.campsite.model.repository.ImageRepository
 
 /** Distinguishes unavailable sites from network/permission failures. */
 enum class CampsiteDetailsError { NOT_AVAILABLE, LOAD_FAILED }
@@ -44,19 +49,26 @@ enum class CampsiteDetailsError { NOT_AVAILABLE, LOAD_FAILED }
  * @property availability season and booked nights, or null if no season is set.
  * @property isLoading whether a live result has not yet arrived.
  * @property error unavailable or failed-to-load state; never present another owner's controls.
+ * @property photoUrl the campsite photo's download link, or null while it loads or if there's none.
  */
 data class CampsiteUiState(
     val campsite: Campsite? = null, val availability: Availability? = null,
     val isLoading: Boolean = true, val error: CampsiteDetailsError? = null,
+    val photoUrl: String? = null,
 )
 
 /**
  * Loads entrant-visible details using the existing repository and supports retry.
  * @param campsiteId selected campsite ID from navigation.
  * @param repository shared campsite/availability repository.
+ * @param imageRepository finds the photo's download link; without it the screen keeps its placeholder.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-class CampsiteController(private val campsiteId: String, private val repository: CampsiteRepository) : ViewModel() {
+class CampsiteController(
+    private val campsiteId: String,
+    private val repository: CampsiteRepository,
+    private val imageRepository: ImageRepository? = null,
+) : ViewModel() {
     private val mutableState = MutableStateFlow(CampsiteUiState())
     private var listener: Job? = null
     /** Current published campsite and calendar for the view. */
@@ -82,7 +94,29 @@ class CampsiteController(private val campsiteId: String, private val repository:
                     failure.code == FirebaseFirestoreException.Code.PERMISSION_DENIED
                 mutableState.value = CampsiteUiState(isLoading = false,
                     error = if (unavailable) CampsiteDetailsError.NOT_AVAILABLE else CampsiteDetailsError.LOAD_FAILED)
-            }.collect { mutableState.value = it }
+            }.collect { newState ->
+                val previous = mutableState.value
+                mutableState.value = newState.copy(
+                    photoUrl = if (previous.campsite?.imageId == newState.campsite?.imageId) previous.photoUrl else null)
+                loadPhoto(newState.campsite)
+            }
+        }
+    }
+
+    // The photo's link comes from Storage, apart from the campsite. If it
+    // can't be found, the screen keeps its placeholder.
+    private fun loadPhoto(campsite: Campsite?) {
+        val imageId = campsite?.imageId ?: return
+        if (mutableState.value.photoUrl != null) return
+        viewModelScope.launch {
+            try {
+                val url = imageRepository?.downloadUrl(imageId)
+                if (mutableState.value.campsite?.imageId == imageId) mutableState.update { it.copy(photoUrl = url) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Offline or missing: the placeholder stays.
+            }
         }
     }
 
@@ -94,7 +128,7 @@ class CampsiteController(private val campsiteId: String, private val repository:
         fun createFactory(campsiteId: String): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as LambdaApplication
-                CampsiteController(campsiteId, app.container.campsiteRepository)
+                CampsiteController(campsiteId, app.container.campsiteRepository, app.container.imageRepository)
             }
         }
     }

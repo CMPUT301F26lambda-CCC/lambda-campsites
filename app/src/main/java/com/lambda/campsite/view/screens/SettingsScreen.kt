@@ -22,6 +22,11 @@ deletion is completed, the user will be redirected to LaunchScreen.kt.
  * to reduce code duplication and maintain consistent UI formatting
  * and improving the KDoc.
  * Harmanjoth Kaur reviewed the suggestions and made the final changes.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki move the Back label into strings.xml, name the notifications
+ * switch for TalkBack and widen the policy sheet's drag handle touch target
+ * (#74, #81), on November 28, 2026. Sashreek Addanki reviewed it.
 */
 
 package com.lambda.campsite.view.screens
@@ -60,6 +65,8 @@ import com.lambda.campsite.view.components.AppPolicySheet
 import com.lambda.campsite.view.theme.DeepGreen
 import com.lambda.campsite.view.theme.ForestGreen
 import com.lambda.campsite.view.theme.Mint
+import androidx.compose.ui.semantics.contentDescription
+import com.lambda.campsite.view.components.SheetDragHandle
 
 /**
  * Displays the user's settings, including notification preferences,
@@ -103,7 +110,7 @@ fun SettingScreen(
             IconButton(onClick = onBack) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
+                    contentDescription = stringResource(R.string.action_back),
                     tint = Mint,
                 )
             }
@@ -130,12 +137,15 @@ fun SettingScreen(
                     // Display the user's current notification preference using the switch.
                     // When the user turns notifications on or off, update the UI immediately
                     // and send the new preference to the controller to save the change.
+                    // TalkBack names the switch, which sits apart from its title.
+                    val switchLabel = stringResource(R.string.settings_notifications)
                     Switch(
                         checked = switchOn,
                         onCheckedChange = { enabled ->
                             switchOn = enabled
                             onNotificationsChange(enabled)
                         },
+                        modifier = Modifier.semantics { contentDescription = switchLabel },
                     )
                     //to handle the error if the notification preference fails to save
                     if (saveFailed) {
@@ -172,6 +182,7 @@ fun SettingScreen(
             onDismissRequest = { showPolicy = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = Mint,
+            dragHandle = { SheetDragHandle() },
         ) {
             AppPolicySheet(
                 name = name,

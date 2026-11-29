@@ -4,6 +4,11 @@
  * AI use: GPT-6 (OpenAI), through Codex, assisted Sreeman Reddy with the
  * Flow 17 review UI, following the read-only Figma sheet style. Human review
  * is pending.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki mark the review sheet's title as a heading and widen its drag
+ * handle's touch target (#74, #82), on November 28, 2026. Sashreek Addanki
+ * reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -43,6 +48,8 @@ import com.lambda.campsite.view.theme.CampSurfaceLow
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import androidx.compose.ui.semantics.heading
+import com.lambda.campsite.view.components.SheetDragHandle
 
 /** Review list and write action inside the entrant campsite details page. */
 @Composable
@@ -111,11 +118,11 @@ fun CampsiteReviewSheet(
     onSubmit: () -> Unit,
 ) {
     if (!state.sheetOpen) return
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = CampSurfaceLow) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = CampSurfaceLow, dragHandle = { SheetDragHandle() }) {
         Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(stringResource(R.string.campsite_reviews_sheet_title, campsiteName),
-                style = MaterialTheme.typography.headlineSmall)
+                style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
             TextField(value = state.draft, onValueChange = onDraftChanged,
                 label = { Text(stringResource(R.string.campsite_reviews_label)) },
                 placeholder = { Text(stringResource(R.string.campsite_reviews_hint)) },
