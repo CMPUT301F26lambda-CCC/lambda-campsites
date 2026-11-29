@@ -17,6 +17,10 @@
  * Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
  * Sashreek Addanki add allProfiles and otherProfiles, on November 28, 2026.
  * Sashreek Addanki reviewed it.
+ *
+ * Flow 24 (#44): GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav Sethi
+ * add the profile directory behind allProfiles() and profile(); human review
+ * is pending.
  */
 package com.lambda.campsite.model.repository
 
@@ -27,16 +31,22 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 
 /**
  * A [ProfileRepository] for unit tests. It keeps the profile in memory, records
  * every save, and can be told to fail like an offline phone would.
+ *
+ * It also keeps a directory of profiles for the admin browse screens, which
+ * starts holding [initial] and can be changed with [changeDirectoryElsewhere].
  *
  * @param initial the profile to start with.
  */
 class FakeProfileRepository(initial: Profile) : ProfileRepository {
 
     private val stored = MutableStateFlow(initial)
+    private val directory = MutableStateFlow(listOf(initial))
 
     /** Every profile passed to [save], in order. */
     val saved = mutableListOf<Profile>()
@@ -70,6 +80,9 @@ class FakeProfileRepository(initial: Profile) : ProfileRepository {
     /** When `true`, [currentProfile] and [allProfiles] fail as if Firestore refused to send them. */
     var failLoads = false
 
+    /** When `true`, [allProfiles] and [profile] fail as if Firestore refused the read. */
+    var failDirectoryLoads = false
+
     /** Everyone else's profiles, which [allProfiles] lists along with this device's. */
     val otherProfiles = MutableStateFlow<List<Profile>>(emptyList())
 
@@ -79,9 +92,20 @@ class FakeProfileRepository(initial: Profile) : ProfileRepository {
     }
 
     override fun allProfiles(): Flow<List<Profile>> = flow {
-        if (failLoads) throw IOException("Can't load")
-        emitAll(combine(stored, otherProfiles) { mine, others -> (others + mine).sortedBy { it.name.lowercase() } })
+        if (failLoads || failDirectoryLoads) throw IOException("Can't load")
+        // The directory is what the Flow 24 tests change; otherProfiles is what
+        // the admin log tests change. Merge them so both work, with this
+        // device's current profile winning over any older copy.
+        emitAll(combine(directory, otherProfiles, stored) { mine, others, current ->
+            (others + mine + current)
+                .associateBy { it.deviceId }
+                .values
+                .sortedBy { it.name.lowercase() }
+        })
     }
+
+    override fun profile(deviceId: String): Flow<Profile?> =
+        allProfiles().map { profiles -> profiles.firstOrNull { it.deviceId == deviceId } }
 
     override suspend fun save(profile: Profile) {
         if (failSaves) throw IOException("Offline")
@@ -113,5 +137,13 @@ class FakeProfileRepository(initial: Profile) : ProfileRepository {
     /** Changes the stored profile without a save, like an admin editing it elsewhere. */
     fun changeElsewhere(profile: Profile) {
         stored.value = profile
+        directory.update { current ->
+            current.filterNot { it.deviceId == profile.deviceId } + profile
+        }
+    }
+
+    /** Replaces the profile directory without a save, like profiles changing elsewhere. */
+    fun changeDirectoryElsewhere(profiles: List<Profile>) {
+        directory.value = profiles
     }
 }

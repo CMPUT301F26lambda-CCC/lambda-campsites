@@ -54,6 +54,10 @@ Issue #151 waiting-list follow-up: Sreeman Reddy · last updated 2026-11-03.
 > through OpenCode, helped update the Cloud Functions table and the rules
 > notes for the ratings and reviews moderation. Human review is pending.
 >
+> Flow 24 (#44, #45, #46): Raghav Sethi, 2026-11-29. GLM 5.3 Flash (Z.ai),
+> through OpenCode, helped update the images table row and the features table
+> for the admin browse screens. Human review is pending.
+>
 > Issue #194: DeepSeek V4.1 Flash Free (DeepSeek), through OpenCode, helped
 > document multi-owner lotteries: the ownerIds field, legacy fallback, query
 > merge, rules and UI changes, and the campsite ownerName copy. Human review
@@ -161,7 +165,7 @@ The diagram shows every collection, the fields in each document, and which field
 | `conversations/{reservationId}` | Conversation | The document ID is the reservation, which allows only one conversation per reservation. |
 | `conversations/{reservationId}/messages/{messageId}` | Message | Messages load in pages, newest first. The admins' message log reads every conversation's messages with one collection group query on `sentAt`. |
 | `notifications/{notificationId}` | Notification | Every type goes in one collection, which the admin log reads. |
-| `images/{imageId}` | Image | The photo file itself is in Storage at `images/{imageId}.jpg`. |
+| `images/{imageId}` | Image | The photo file itself is in Storage at `images/{imageId}.jpg`. The document holds only `ownerId`, so the admin's image browser (03.06.01) works out which campsite or profile an image belongs to by looking the ID up against the campsites' and profiles' `imageId`s. |
 | `config/policy` | AppPolicy | The policy text and its version number. |
 
 A few conventions keep the data consistent:
@@ -319,7 +323,9 @@ Automatic lottery results reuse the ownership-checked lottery/entry listeners. T
 | ProfileScreen | ProfileController | ProfileRepository | 01.07.03 to 01.11.01, 03.11.01 |
 | InboxScreen | NotificationController | NotificationRepository | 01.03.01, 01.03.02, 02.10.02 |
 | ConversationScreen | ConversationController | ConversationRepository | 01.14.01, 02.12.01 |
-| AdminScreen | AdminController | AdminModeration | 03.01.01 to 03.12.01 |
+| AdminCampsiteListScreen, AdminCampsiteModerationScreen | AdminCampsiteListController, AdminCampsiteModerationController | CampsiteRepository, CampsiteRatingRepository, CampsiteReviewRepository, ImageRepository | 03.04.01, 03.09.01, 03.10.01 |
+| AdminProfileListScreen, AdminProfileDetailsScreen | AdminProfileListController, AdminProfileDetailsController | ProfileRepository, ImageRepository | 03.05.01 |
+| AdminImageListScreen | AdminImageListController | ImageRepository, CampsiteRepository, ProfileRepository | 03.06.01 |
 
 `CampsiteSearch` and `AdminModeration` are services from the class diagram, and they call the repositories themselves.
 

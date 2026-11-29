@@ -18,6 +18,10 @@
  * Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
  * Sashreek Addanki add allProfiles for the admin screens, on November 28,
  * 2026. Sashreek Addanki reviewed it.
+ *
+ * Flow 24 (#44): GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav Sethi
+ * add profile() for the admin's profile details screen (US 03.05.01); human
+ * review is pending.
  */
 package com.lambda.campsite.model.repository
 
@@ -30,7 +34,8 @@ import kotlinx.coroutines.flow.first
 class ProfileSignInException(cause: Throwable) : Exception(cause)
 
 /**
- * Loads and saves the profile for this device.
+ * Loads and saves the profile for this device, and lists every profile for
+ * the admin's browse screens.
  *
  * Controllers depend on this interface, never on a particular version of it.
  * The app uses [FirestoreProfileRepository], and unit tests use a fake.
@@ -50,6 +55,14 @@ interface ProfileRepository {
      * admins, so only the admin screens call it.
      */
     fun allProfiles(): Flow<List<Profile>>
+
+    /**
+     * The profile with this [deviceId], sent again whenever it changes
+     * (US 03.05.01). Sends `null` if there's no such profile. The security
+     * rules let admins read any profile, and everyone their own, so the admin
+     * profile details screen calls this.
+     */
+    fun profile(deviceId: String): Flow<Profile?>
 
     /**
      * Saves [profile], replacing the stored one.
