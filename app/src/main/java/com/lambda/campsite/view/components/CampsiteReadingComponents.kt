@@ -1,7 +1,7 @@
 /*
  * Purpose: reusable Figma campsite reading components for entrant search/details (#154).
  * Feature owner: Lalith Valluru. Last updated: 2026-11-03.
- * Outstanding issues: rating submission belongs to its own user story.
+ * Outstanding issues: None known.
  * AI use: OpenAI GPT-6 (OpenAI), through Codex, assisted with layout and semantics;
  * human review pending.
  * Flow 9 (#126): optional selection callback keeps View details separate from choosing a campsite.
