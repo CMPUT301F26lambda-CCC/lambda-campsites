@@ -72,6 +72,11 @@ Issue #151 waiting-list follow-up: Sreeman Reddy · last updated 2026-11-03.
 > November 28, 2026. It also helped Sashreek Addanki describe the real maps in
 > the technology table, and add the nearby map to the features table, on
 > November 29, 2026.
+>
+> Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
+> Sashreek Addanki regenerate the class diagram and the MVC diagram from the
+> code, so every class, attribute and operation in them matches the source,
+> on November 30, 2026. Sashreek Addanki reviewed it.
 
 This page explains how the app is put together. It covers the class diagram and the reasons behind it, the backend on Firebase, and how the Android app splits into Model, View and Controller. Section 6 follows one entrant from tapping "Join" to holding a reservation, so you can see every layer working in one story. Section 7 is the practical part: where files live, what to name things, and how to add something to the frontend or the backend. If a term is new to you, like repository, Flow or transaction, `docs/glossary.md` explains it.
 
@@ -110,9 +115,12 @@ We read all 60 user stories, underlined the nouns and circled the verbs. Nouns b
 
 ![Class diagram](images/class-diagram.png)
 
-The [editable class-diagram source](images/class-diagram.mmd) includes the
-waiting-list contact projection and its repository boundary. The image above
-remains the team's original overview.
+The image above is built from the code, so every class, attribute and
+operation in it matches the source. Its editable source is
+[diagrams/lambda-campsite-uml.drawio](diagrams/lambda-campsite-uml.drawio),
+which also holds the MVC diagram in section 5. The older
+[Mermaid source](images/class-diagram.mmd) covers the waiting-list contact
+projection and its repository boundary.
 
 ### The classes
 
