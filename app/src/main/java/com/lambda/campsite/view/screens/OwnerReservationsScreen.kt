@@ -5,6 +5,9 @@
  * lists, accessible card actions, and read-only Figma alignment.
  * AI use: GPT-6 (OpenAI), through Codex, assisted with opening the US 02.08.01
  * rejection details screen from the reservation list. Human review pending.
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki show each campsite's photo on the cards on November 30, 2026.
+ * Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -50,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -169,7 +173,8 @@ fun OwnerReservationsContent(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         items(visible, key = { it.id }) { reservation ->
-                            OwnerReservationCard(reservation, reservation.isCompleted(state.today)) {
+                            OwnerReservationCard(reservation, reservation.isCompleted(state.today),
+                                state.photoUrls[reservation.campsiteId]) {
                                 onReservationSelected(reservation.id)
                             }
                         }
@@ -209,15 +214,22 @@ private fun OwnerReservationSegments(
     }
 }
 
-/** One reservation summary matching the Figma card's content and hierarchy. */
+/**
+ * One reservation summary matching the Figma card's content and hierarchy.
+ * The campsite's photo takes the tent's place once it has loaded. It's
+ * decorative, since the campsite's name is right next to it.
+ */
 @Composable
-private fun OwnerReservationCard(reservation: Reservation, completed: Boolean, onClick: () -> Unit) {
+private fun OwnerReservationCard(reservation: Reservation, completed: Boolean, photoUrl: String?,
+    onClick: () -> Unit) {
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Flow11Colors.card)) {
         Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)).background(Flow11Colors.field),
                 contentAlignment = Alignment.Center) {
-                Image(painterResource(R.drawable.flow11_tent), null, Modifier.size(24.dp))
+                if (photoUrl != null) coil3.compose.AsyncImage(photoUrl, contentDescription = null,
+                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                else Image(painterResource(R.drawable.flow11_tent), null, Modifier.size(24.dp))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(reservation.campsiteName, style = MaterialTheme.typography.titleMedium,

@@ -6,12 +6,19 @@
  * Human review is pending.
  * AI use: GPT-6 (OpenAI), through Codex, assisted with US 02.08.01
  * rejection confirmation and failure regression tests. Human review pending.
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki write the campsite photo test on November 30, 2026. Sashreek
+ * Addanki reviewed it.
  */
 package com.lambda.campsite.controller
 
 import com.google.firebase.Timestamp
+import com.lambda.campsite.model.Campsite
+import com.lambda.campsite.model.Image
 import com.lambda.campsite.model.Reservation
 import com.lambda.campsite.model.ReservationStatus
+import com.lambda.campsite.model.repository.FakeCampsiteRepository
+import com.lambda.campsite.model.repository.FakeImageRepository
 import com.lambda.campsite.model.repository.FakeReservationRepository
 import com.lambda.campsite.testutil.MainDispatcherRule
 import java.time.LocalDate
@@ -42,6 +49,17 @@ class OwnerReservationsControllerTest {
             createdAt = Timestamp.now(),
             status = status,
         )
+
+    @Test fun `each booked campsite gets its photo URL`() {
+        val campsites = FakeCampsiteRepository(initial = listOf(
+            Campsite("site-1", "owner-1", "Aspen Hollow", "Alberta", imageId = "photo-1")))
+        val images = FakeImageRepository(initial = listOf(Image("photo-1", "owner-1")))
+        val repository = FakeReservationRepository(myUserId = "owner-1", initial = listOf(
+            reservation("one", today.plusDays(1), today.plusDays(3), ReservationStatus.CONFIRMED)))
+        val controller = OwnerReservationsController(repository, campsites, images) { today }
+
+        assertEquals(mapOf("site-1" to "fake://images/photo-1.jpg"), controller.state.value.photoUrls)
+    }
 
     @Test fun `groups active past and cancelled or rejected reservations`() {
         val active = reservation("active", today, today.plusDays(2), ReservationStatus.CONFIRMED)
