@@ -6,19 +6,22 @@
  *
  * AI use: Claude Opus 5.5 (Anthropic), used through Claude Code, helped
  * Sashreek Addanki write these tests on November 30, 2026. Sashreek Addanki
- * reviewed them.
+ * reviewed them. They use a fixed UTC-7 offset, not America/Edmonton, because
+ * newer time zone data moves Alberta to UTC-6 all year, so the answer would
+ * depend on the JDK's data.
  */
 package com.lambda.campsite.view.components
 
-import java.time.ZoneId
+import java.time.ZoneOffset
 import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class NoticeTextTest {
-    private val edmonton = ZoneId.of("America/Edmonton")
+    /** A fixed UTC-7 offset, so the tests don't depend on a JDK's time zone data. */
+    private val mountain = ZoneOffset.ofHours(-7)
 
-    private fun readable(body: String) = NoticeText.readable(body, edmonton, Locale.CANADA)
+    private fun readable(body: String) = NoticeText.readable(body, mountain, Locale.CANADA)
 
     @Test fun `ISO date-times become dates in the phone's time zone`() {
         assertEquals(
@@ -27,7 +30,7 @@ class NoticeTextTest {
                 "Registration: 2026-11-27T07:00:00+00:00 to 2026-11-30T18:21:38.452614+00:00."))
     }
 
-    @Test fun `a time just after midnight UTC is still the day before in Edmonton`() {
+    @Test fun `a time just after midnight UTC is still the day before at UTC-7`() {
         assertEquals("Closed Nov 30, 2026.", readable("Closed 2026-12-01T03:00:00Z."))
     }
 
@@ -41,7 +44,7 @@ class NoticeTextTest {
 
     @Test fun `an instant reads as a date and time in the phone's time zone`() {
         assertEquals("Nov 30, 2026, 11:22 AM",
-            NoticeText.dateTime(java.time.Instant.parse("2026-11-30T18:22:24Z"), edmonton, Locale.US))
+            NoticeText.dateTime(java.time.Instant.parse("2026-11-30T18:22:24Z"), mountain, Locale.US))
     }
 
     @Test fun `a range names the year once when both dates share it`() {
