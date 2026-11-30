@@ -590,6 +590,16 @@
     <string name="flow15_open_filters">Open filters, %1$s</string>
     <string name="flow15_apply">Apply filter</string>
     <string name="flow15_clear">Clear</string>
+    <!-- Separate Location, Dates and Guests pickers (Claude Opus 5.5 helped Sashreek Addanki, November 30, 2026). -->
+    <string name="flow15_any_location">Any location</string>
+    <plurals name="flow15_location_count">
+        <item quantity="one">%d campsite</item>
+        <item quantity="other">%d campsites</item>
+    </plurals>
+    <string name="flow15_no_locations">Search for campsites first, then pick a place here.</string>
+    <string name="flow15_guests_question">How many people are staying?</string>
+    <string name="flow15_guests_or_more">%d+</string>
+    <string name="flow15_any_guests_description">Any number of guests</string>
     <string name="flow15_confirm">OK</string>
     <string name="flow15_cancel">Cancel</string>
     <plurals name="flow15_guest_count">

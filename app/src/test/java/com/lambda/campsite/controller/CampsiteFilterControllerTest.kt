@@ -17,6 +17,8 @@
  */
 // Follow-up #174: Lalith Valluru, 2026-11-04. OpenAI GPT-6 through Codex assisted
 // with exact-night, combined-filter and listener-isolation regressions; human review pending.
+// Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek Addanki add
+// the location choices test on November 30, 2026. Sashreek Addanki reviewed it.
 package com.lambda.campsite.controller
 
 import com.lambda.campsite.model.Availability
@@ -60,6 +62,15 @@ class CampsiteFilterControllerTest {
         CampsiteFilterController(repository()) { july1 }.also { it.onSearchResultsChanged(all) }
 
     private fun CampsiteFilterController.ids() = state.value.results.map { it.id }
+
+    @Test fun `the location picker offers every place in the search results with its count`() {
+        val control = controller()
+        assertEquals(listOf(LocationChoice("Hinton, AB", 2), LocationChoice("loc", 1)), control.state.value.locationChoices)
+
+        // Picking a place keeps every place on offer, so the entrant can switch.
+        control.onApplyFilters("loc", null, null, null)
+        assertEquals(2, control.state.value.locationChoices.size)
+    }
 
     @Test fun `location loc shows only the campsite in loc`() {
         val control = controller()

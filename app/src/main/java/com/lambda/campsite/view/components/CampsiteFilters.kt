@@ -38,9 +38,25 @@
 // Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
 // Addanki add the Lotteries chip on November 30, 2026. Sashreek Addanki
 // reviewed it.
+//
+// Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+// Addanki give each chip its own picker on November 30, 2026: Location picks
+// from the places the campsites are in instead of typing, Dates opens only the
+// check-in and check-out days, and Guests picks a group size. Each one changes
+// only its own filter. Sashreek Addanki reviewed it.
 package com.lambda.campsite.view.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.RadioButton
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import com.lambda.campsite.controller.LocationChoice
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -55,24 +71,18 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -107,29 +117,23 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material.icons.filled.Map
 
-/**
-* The most guests the + button goes up to. It's set to 50 for now, which is
-* more than a campsite usually holds, so the counter has a limit. It can be
-* changed later, for example to the largest max occupancy of the campsites.
-*/
-private const val MAX_GUESTS = 50
 
 /**
  * The Location, Dates and Guests chips under the search bar (US 01.01.02).
  * A chip in use is highlighted and shows its value, like "Banff" or
- * "4 guests". Tapping any chip opens the Filters sheet.
+ * "4 guests". Each chip opens its own picker.
  *
  * @param location the applied location filter, or blank for any location.
  * @param checkIn the applied check-in day, or `null` for any dates.
  * @param checkOut the applied check-out day, or `null` for any dates.
  * @param guests the applied number of guests, or `null` for any group size.
- * @param onClick called when the entrant taps a chip.
+ * @param onLocationClick opens the Location picker.
+ * @param onDatesClick opens the Dates picker.
+ * @param onGuestsClick opens the Guests picker.
  * @param onNearbyClick opens the nearby map from a Nearby chip before the
  *   filters, or `null` for no Nearby chip (WOW factor: map view).
  */
@@ -139,7 +143,9 @@ fun CampsiteFilterChips(
     checkIn: LocalDate?,
     checkOut: LocalDate?,
     guests: Int?,
-    onClick: () -> Unit,
+    onLocationClick: () -> Unit,
+    onDatesClick: () -> Unit,
+    onGuestsClick: () -> Unit,
     modifier: Modifier = Modifier,
     onNearbyClick: (() -> Unit)? = null,
     onLotteriesClick: (() -> Unit)? = null,
@@ -158,7 +164,7 @@ fun CampsiteFilterChips(
             text = location.ifBlank { locationLabel },
             name = locationLabel,
             selected = location.isNotBlank(),
-            onClick = onClick,
+            onClick = onLocationClick,
         )
         FilterDropDownChip(
             text = when {
@@ -170,13 +176,13 @@ fun CampsiteFilterChips(
             },
             name = datesLabel,
             selected = checkIn != null || checkOut != null,
-            onClick = onClick,
+            onClick = onDatesClick,
         )
         FilterDropDownChip(
             text = guests?.let { pluralStringResource(R.plurals.flow15_guest_count, it, it) } ?: guestsLabel,
             name = guestsLabel,
             selected = guests != null,
-            onClick = onClick,
+            onClick = onGuestsClick,
         )
         // Opens its own list of lotteries, not the Filters sheet.
         if (onLotteriesClick != null) {
@@ -248,46 +254,11 @@ private fun FilterDropDownChip(text: String, name: String, selected: Boolean, on
 }
 
 /**
- * The Filters bottom sheet (US 01.01.02): a location, check-in and check-out
- * days, and a number of guests. The entrant's choices stay a draft until they
- * press Apply filter, so the list only changes when they ask it to. Each
- * filter left empty matches every campsite, so an entrant can use one, two
- * or all three.
- *
- * Like every shared component, it takes plain values and callbacks, never a
- * model or controller.
- *
- * @param location the applied location filter, or blank for any location.
- * @param checkIn the applied check-in day, or `null` for any dates.
- * @param checkOut the applied check-out day, or `null` for any dates.
- * @param guests the applied number of guests, or `null` for any group size.
- * @param onApply called with the entrant's location, check-in, check-out and
- *   guests when they press Apply filter.
- * @param onClear called when the entrant presses Clear.
- * @param onDismiss called when the sheet closes without applying.
+ * A filter picker's bottom sheet: its title, then [content].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CampsiteFilterSheet(
-    location: String,
-    checkIn: LocalDate?,
-    checkOut: LocalDate?,
-    guests: Int?,
-    onApply: (location: String, checkIn: LocalDate?, checkOut: LocalDate?, guests: Int?) -> Unit,
-    onClear: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var draftLocation by rememberSaveable { mutableStateOf(location) }
-    var checkInDay by rememberSaveable { mutableStateOf(checkIn?.toEpochDay()) }
-    var checkOutDay by rememberSaveable { mutableStateOf(checkOut?.toEpochDay()) }
-    var draftGuests by rememberSaveable { mutableStateOf(guests) }
-    var pickingCheckIn by rememberSaveable { mutableStateOf(false) }
-    var pickingCheckOut by rememberSaveable { mutableStateOf(false) }
-
-    val draftCheckIn = checkInDay?.let(LocalDate::ofEpochDay)
-    val draftCheckOut = checkOutDay?.let(LocalDate::ofEpochDay)
-    val formatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
-
+private fun FilterSheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -303,90 +274,119 @@ fun CampsiteFilterSheet(
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                text = stringResource(R.string.flow15_filters),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { heading() },
-            )
+            Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+            content()
+        }
+    }
+}
 
-            OutlinedTextField(
-                value = draftLocation,
-                onValueChange = { draftLocation = it },
-                label = { Text(stringResource(R.string.flow15_location)) },
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
-                colors = fieldColors(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            SectionLabel(stringResource(R.string.flow15_dates))
-            DateField(
-                label = stringResource(R.string.flow15_check_in),
-                value = draftCheckIn?.format(formatter),
-                onClick = { pickingCheckIn = true },
-            )
-            DateField(
-                label = stringResource(R.string.flow15_check_out),
-                value = draftCheckOut?.format(formatter),
-                onClick = { pickingCheckOut = true },
-            )
-
-            SectionLabel(stringResource(R.string.flow15_guests))
-            FieldBox {
-                // TalkBack reads the label and count as one stop, and reads the
-                // new count after each tap (US 04.07.01).
-                Column(Modifier.weight(1f).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
-                    Text(
-                        text = stringResource(R.string.flow15_number_of_guests),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = CampSecondaryText,
-                    )
-                    Text(
-                        text = draftGuests?.toString() ?: stringResource(R.string.flow15_any_guests),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                }
-                GuestStepButton(
-                    icon = { Icon(Icons.Default.Remove, stringResource(R.string.flow15_fewer_guests)) },
-                    onClick = { draftGuests = draftGuests?.let { if (it <= 1) null else it - 1 } },
-                    enabled = draftGuests != null,
-                )
-                GuestStepButton(
-                    icon = { Icon(Icons.Default.Add, stringResource(R.string.flow15_more_guests)) },
-                    onClick = { draftGuests = ((draftGuests ?: 0) + 1).coerceAtMost(MAX_GUESTS) },
-                    enabled = (draftGuests ?: 0) < MAX_GUESTS,
-                )
+/**
+ * The Location picker (US 01.01.02): every place the search results are
+ * in, with how many campsites are there. Tapping a place applies it straight
+ * away, and Any location clears it, so the entrant never has to type one.
+ *
+ * @param choices the places to pick from, by name.
+ * @param selected the applied location, or blank for any location.
+ * @param onSelect called with the picked place, or blank for any location.
+ * @param onDismiss called when the sheet closes without a pick.
+ */
+@Composable
+fun LocationFilterSheet(choices: List<LocationChoice>, selected: String, onSelect: (String) -> Unit, onDismiss: () -> Unit) {
+    FilterSheet(stringResource(R.string.flow15_location), onDismiss) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.selectableGroup()) {
+            PickerRow(stringResource(R.string.flow15_any_location), null, selected.isBlank()) { onSelect("") }
+            choices.forEach { choice ->
+                PickerRow(choice.location, pluralStringResource(R.plurals.flow15_location_count, choice.count, choice.count),
+                    choice.location.equals(selected, ignoreCase = true)) { onSelect(choice.location) }
             }
+        }
+        if (choices.isEmpty()) Text(stringResource(R.string.flow15_no_locations),
+            style = MaterialTheme.typography.bodyMedium, color = CampSecondaryText)
+    }
+}
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+/** One radio-button row: a choice and an optional detail under it. */
+@Composable
+private fun PickerRow(title: String, detail: String?, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (selected) CampPositive else CampField)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            if (detail != null) Text(detail, style = MaterialTheme.typography.labelMedium, color = CampSecondaryText)
+        }
+    }
+}
+
+/**
+ * The Dates picker (US 01.01.02): check-in and check-out days, each from a
+ * calendar. The days stay a draft until Apply filter, and Clear empties
+ * them. Check-in can't be in the past, and check-out must come after it.
+ *
+ * @param checkIn the applied check-in day, or `null` for any dates.
+ * @param checkOut the applied check-out day, or `null` for any dates.
+ * @param onApply called with the picked check-in and check-out days.
+ * @param onClear called when the entrant presses Clear.
+ * @param onDismiss called when the sheet closes without applying.
+ */
+@Composable
+fun DatesFilterSheet(
+    checkIn: LocalDate?,
+    checkOut: LocalDate?,
+    onApply: (checkIn: LocalDate?, checkOut: LocalDate?) -> Unit,
+    onClear: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var checkInDay by rememberSaveable { mutableStateOf(checkIn?.toEpochDay()) }
+    var checkOutDay by rememberSaveable { mutableStateOf(checkOut?.toEpochDay()) }
+    var pickingCheckIn by rememberSaveable { mutableStateOf(false) }
+    var pickingCheckOut by rememberSaveable { mutableStateOf(false) }
+    val draftCheckIn = checkInDay?.let(LocalDate::ofEpochDay)
+    val draftCheckOut = checkOutDay?.let(LocalDate::ofEpochDay)
+    val formatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
+
+    FilterSheet(stringResource(R.string.flow15_dates), onDismiss) {
+        DateField(
+            label = stringResource(R.string.flow15_check_in),
+            value = draftCheckIn?.format(formatter),
+            onClick = { pickingCheckIn = true },
+        )
+        DateField(
+            label = stringResource(R.string.flow15_check_out),
+            value = draftCheckOut?.format(formatter),
+            onClick = { pickingCheckOut = true },
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            TextButton(
+                onClick = {
+                    checkInDay = null
+                    checkOutDay = null
+                    onClear()
+                },
+                modifier = Modifier.heightIn(min = 52.dp),
             ) {
-                TextButton(
-                    onClick = {
-                        draftLocation = ""
-                        checkInDay = null
-                        checkOutDay = null
-                        draftGuests = null
-                        onClear()
-                    },
-                    modifier = Modifier.heightIn(min = 52.dp),
-                ) {
-                    Text(stringResource(R.string.flow15_clear), color = DeepGreen)
-                }
-                Button(
-                    onClick = { onApply(draftLocation.trim(), draftCheckIn, draftCheckOut, draftGuests) },
-                    colors = ButtonDefaults.buttonColors(containerColor = ForestGreen, contentColor = Mint),
-                    shape = RoundedCornerShape(50),
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 52.dp),
-                ) {
-                    Text(stringResource(R.string.flow15_apply))
-                }
+                Text(stringResource(R.string.flow15_clear), color = DeepGreen)
+            }
+            Button(
+                onClick = { onApply(draftCheckIn, draftCheckOut) },
+                colors = ButtonDefaults.buttonColors(containerColor = ForestGreen, contentColor = Mint),
+                shape = RoundedCornerShape(50),
+                modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+            ) {
+                Text(stringResource(R.string.flow15_apply))
             }
         }
     }
@@ -419,14 +419,63 @@ fun CampsiteFilterSheet(
     }
 }
 
+/** The group sizes the Guests picker offers before "10+". */
+private const val GUEST_CHOICES = 10
+
+/**
+ * The Guests picker (US 01.01.02): Any, or a group size from 1 to 9, or
+ * 10+. Tapping one applies it straight away. A size shows campsites that
+ * hold at least that many people.
+ *
+ * @param guests the applied number of guests, or `null` for any group size.
+ * @param onSelect called with the picked group size, or `null` for any.
+ * @param onDismiss called when the sheet closes without a pick.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SectionLabel(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmall,
-        modifier = Modifier
-            .padding(top = 4.dp)
-            .semantics { heading() },
+fun GuestsFilterSheet(guests: Int?, onSelect: (Int?) -> Unit, onDismiss: () -> Unit) {
+    FilterSheet(stringResource(R.string.flow15_guests), onDismiss) {
+        Text(stringResource(R.string.flow15_guests_question), style = MaterialTheme.typography.bodyMedium,
+            color = CampSecondaryText)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.selectableGroup(),
+        ) {
+            GuestChoice(stringResource(R.string.flow15_any_guests), stringResource(R.string.flow15_any_guests_description),
+                guests == null) { onSelect(null) }
+            (1 until GUEST_CHOICES).forEach { size ->
+                GuestChoice(size.toString(), pluralStringResource(R.plurals.flow15_guest_count, size, size),
+                    guests == size) { onSelect(size) }
+            }
+            GuestChoice(stringResource(R.string.flow15_guests_or_more, GUEST_CHOICES),
+                pluralStringResource(R.plurals.flow15_guest_count, GUEST_CHOICES, GUEST_CHOICES),
+                guests != null && guests >= GUEST_CHOICES) { onSelect(GUEST_CHOICES) }
+        }
+    }
+}
+
+/** One group size: a selectable chip TalkBack reads as, say, "4 guests". */
+@Composable
+private fun GuestChoice(label: String, spoken: String, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label, style = MaterialTheme.typography.titleMedium) },
+        shape = RoundedCornerShape(12.dp),
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = CampField,
+            labelColor = DeepGreen,
+            selectedContainerColor = CampPositive,
+            selectedLabelColor = DeepGreen,
+        ),
+        border = FilterChipDefaults.filterChipBorder(
+            enabled = true,
+            selected = selected,
+            borderColor = CampOutline,
+            selectedBorderColor = ForestGreen,
+        ),
+        modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = spoken },
     )
 }
 
@@ -465,26 +514,6 @@ private fun DateField(label: String, value: String?, onClick: () -> Unit) {
         Icon(Icons.Outlined.CalendarMonth, null, tint = DeepGreen, modifier = Modifier.padding(end = 8.dp))
     }
 }
-
-@Composable
-private fun GuestStepButton(icon: @Composable () -> Unit, onClick: () -> Unit, enabled: Boolean) {
-    FilledTonalIconButton(
-        onClick = onClick,
-        enabled = enabled,
-        shape = RoundedCornerShape(8.dp),
-        colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = CampPositive, contentColor = DeepGreen),
-        modifier = Modifier.size(48.dp),
-        content = icon,
-    )
-}
-
-@Composable
-private fun fieldColors() = OutlinedTextFieldDefaults.colors(
-    unfocusedContainerColor = CampField,
-    focusedContainerColor = CampField,
-    unfocusedBorderColor = CampOutline,
-    focusedBorderColor = ForestGreen,
-)
 
 /**
  * Picks one day in a calendar pop-up. Days before [earliest] are greyed out,
