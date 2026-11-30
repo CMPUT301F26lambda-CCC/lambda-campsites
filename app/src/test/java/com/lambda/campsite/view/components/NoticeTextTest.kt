@@ -30,6 +30,11 @@ class NoticeTextTest {
                 "Registration: 2026-11-27T07:00:00+00:00 to 2026-11-30T18:21:38.452614+00:00."))
     }
 
+    @Test fun `registration that closes at midnight ends on the day before`() {
+        assertEquals("Registration: Nov 27, 2026 to Nov 30, 2026.",
+            readable("Registration: 2026-11-27T07:00:00+00:00 to 2026-12-01T07:00:00+00:00."))
+    }
+
     @Test fun `a time just after midnight UTC is still the day before at UTC-7`() {
         assertEquals("Closed Nov 30, 2026.", readable("Closed 2026-12-01T03:00:00Z."))
     }

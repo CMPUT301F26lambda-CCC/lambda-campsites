@@ -14,6 +14,10 @@
  * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
  * Addanki show each campsite's photo beside its name, on November 30, 2026.
  * Sashreek Addanki reviewed it.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki label the dates Opens and Last day to join, without the form's
+ * required-field stars, on November 30, 2026. Sashreek Addanki reviewed it.
  */
 
  /**
@@ -219,12 +223,12 @@ fun OwnerLotteryDetailsScreen(
 
                     SummaryCard(stringResource(R.string.heading_lottery_dates)) {
                         DetailLine(
-                            stringResource(R.string.new_lottery_registration_opens),
+                            stringResource(R.string.entrant_lottery_opens_label),
                             lottery.registrationOpens.toInstant().atZone(ZoneId.systemDefault()).toLocalDate()
                                 .format(DetailsDate),
                         )
                         DetailLine(
-                            stringResource(R.string.new_lottery_registration_closes),
+                            stringResource(R.string.entrant_lottery_deadline_label),
                             lottery.lastDayToJoin().format(DetailsDate),
                         )
                         DetailLine(

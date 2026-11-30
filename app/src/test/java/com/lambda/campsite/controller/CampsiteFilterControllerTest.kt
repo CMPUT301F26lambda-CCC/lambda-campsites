@@ -18,7 +18,8 @@
 // Follow-up #174: Lalith Valluru, 2026-11-04. OpenAI GPT-6 through Codex assisted
 // with exact-night, combined-filter and listener-isolation regressions; human review pending.
 // Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek Addanki add
-// the location choices test on November 30, 2026. Sashreek Addanki reviewed it.
+// the location choices tests, and pass a whole place to the combined-filter test
+// now that places are picked, on November 30, 2026. Sashreek Addanki reviewed it.
 package com.lambda.campsite.controller
 
 import com.lambda.campsite.model.Availability
@@ -70,6 +71,18 @@ class CampsiteFilterControllerTest {
         // Picking a place keeps every place on offer, so the entrant can switch.
         control.onApplyFilters("loc", null, null, null)
         assertEquals(2, control.state.value.locationChoices.size)
+    }
+
+    @Test fun `a picked place shows only that place, whatever its capitals`() {
+        val banff = Campsite("banff", "owner", "Two Jack", "Banff, AB")
+        val louise = Campsite("louise", "owner", "Lake Louise", "Lake Louise, Banff, AB")
+        val shouty = Campsite("shouty", "owner", "Tunnel", "BANFF, AB")
+        val control = CampsiteFilterController(repository()) { july1 }.also { it.onSearchResultsChanged(listOf(banff, louise, shouty)) }
+
+        assertEquals(listOf(LocationChoice("Banff, AB", 2), LocationChoice("Lake Louise, Banff, AB", 1)),
+            control.state.value.locationChoices)
+        control.onApplyFilters("Banff, AB", null, null, null)
+        assertEquals(setOf("banff", "shouty"), control.ids().toSet())
     }
 
     @Test fun `location loc shows only the campsite in loc`() {
@@ -124,9 +137,10 @@ class CampsiteFilterControllerTest {
     @Test fun `all filter conditions apply together and clearing restores searched candidates`() {
         val control = controller()
         control.onSearchResultsChanged(listOf(small, edited))
-        control.onApplyFilters("Hinton", july(2), july(4), 6)
+        // The place comes from the Location picker, so it's the whole place.
+        control.onApplyFilters("Hinton, AB", july(2), july(4), 6)
         assertEquals(listOf("pr144-edited"), control.ids())
-        control.onApplyFilters("Hinton", july(2), july(4), 7)
+        control.onApplyFilters("Hinton, AB", july(2), july(4), 7)
         assertEquals(emptyList<String>(), control.ids())
         control.onClearFilters()
         assertEquals(listOf("pr144", "pr144-edited"), control.ids())

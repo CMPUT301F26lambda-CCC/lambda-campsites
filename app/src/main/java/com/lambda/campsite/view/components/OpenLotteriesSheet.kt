@@ -9,6 +9,10 @@
  * AI use: Claude Opus 5.5 (Anthropic), used through Claude Code, helped
  * Sashreek Addanki write this file on November 30, 2026. Sashreek Addanki
  * reviewed it.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki show dates as "Dec 14, 2026" on every phone (AppDates), on
+ * November 30, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.components
 
@@ -107,7 +111,7 @@ fun OpenLotteriesContent(
     onRetry: () -> Unit,
     onLotteryClick: (campsiteId: String, lotteryId: String) -> Unit,
 ) {
-    val lastDay = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
+    val lastDay = remember { AppDates.medium }
     LazyColumn(
         modifier = Modifier.fillMaxWidth().navigationBarsPadding(),
         contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 16.dp),

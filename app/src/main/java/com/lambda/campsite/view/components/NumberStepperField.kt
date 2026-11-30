@@ -8,10 +8,12 @@
  *
  * AI use: Claude Opus 5.5 (Anthropic), used through Claude Code, helped
  * Sashreek Addanki write this file on November 30, 2026. Sashreek Addanki
- * reviewed it.
+ * reviewed it. The same day it helped stop a limited value from replacing
+ * the digits while the owner is still typing.
  */
 package com.lambda.campsite.view.components
 
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -47,9 +49,10 @@ import androidx.compose.ui.unit.dp
  * changes.
  *
  * Every typed number goes to [onValueChange] as soon as it's a number, so
- * the controller limits it the same way it limits a tap. The field may be
- * empty, or hold a number the controller refused, while the owner types.
- * Once they leave the field it shows [value] again.
+ * the controller limits it the same way it limits a tap. While the field has
+ * focus it keeps what the owner typed, even a number the controller raised
+ * to its minimum, so typing "30" with a minimum of 12 isn't cut off at "3".
+ * Once they leave the field, or tap - or +, it shows [value] again.
  *
  * @param label the field's name, read by TalkBack with the number.
  * @param value the number the controller holds.
@@ -79,9 +82,10 @@ fun NumberStepperField(
 ) {
     val focusManager = LocalFocusManager.current
     var text by rememberSaveable { mutableStateOf(value.toString()) }
-    // A - or + tap, or the controller changing a typed number, shows the new value.
-    LaunchedEffect(value) {
-        if (text.toIntOrNull() != value) text = value.toString()
+    var focused by remember { mutableStateOf(false) }
+    // A - or + tap shows the new value. While the owner types, their digits stay.
+    LaunchedEffect(value, focused) {
+        if (!focused && text.toIntOrNull() != value) text = value.toString()
     }
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         OutlinedTextField(
@@ -98,18 +102,18 @@ fun NumberStepperField(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
             modifier = Modifier.weight(1f)
-                .onFocusChanged { if (!it.isFocused && text.toIntOrNull() != value) text = value.toString() }
+                .onFocusChanged { focused = it.isFocused }
                 // TalkBack reads the new number after each - or + tap (US 04.07.01).
                 .semantics { liveRegion = LiveRegionMode.Polite },
         )
         if (decreaseEnabled) {
-            FilledTonalIconButton(onClick = { onValueChange(value - 1) }, enabled = enabled) {
+            FilledTonalIconButton(onClick = { focusManager.clearFocus(); onValueChange(value - 1) }, enabled = enabled) {
                 Icon(Icons.Default.Remove, contentDescription = decreaseLabel)
             }
         } else {
             Icon(Icons.Default.Lock, contentDescription = lockedLabel, modifier = Modifier.size(40.dp))
         }
-        FilledTonalIconButton(onClick = { onValueChange(value + 1) }, enabled = enabled) {
+        FilledTonalIconButton(onClick = { focusManager.clearFocus(); onValueChange(value + 1) }, enabled = enabled) {
             Icon(Icons.Default.Add, contentDescription = increaseLabel)
         }
     }

@@ -44,6 +44,9 @@
 // from the places the campsites are in instead of typing, Dates opens only the
 // check-in and check-out days, and Guests picks a group size. Each one changes
 // only its own filter. Sashreek Addanki reviewed it.
+// Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+// Addanki show dates as "Dec 14, 2026" on every phone (AppDates), on
+// November 30, 2026. Sashreek Addanki reviewed it.
 package com.lambda.campsite.view.components
 
 import androidx.compose.foundation.BorderStroke
@@ -352,7 +355,7 @@ fun DatesFilterSheet(
     var pickingCheckOut by rememberSaveable { mutableStateOf(false) }
     val draftCheckIn = checkInDay?.let(LocalDate::ofEpochDay)
     val draftCheckOut = checkOutDay?.let(LocalDate::ofEpochDay)
-    val formatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
+    val formatter = remember { AppDates.medium }
 
     FilterSheet(stringResource(R.string.flow15_dates), onDismiss) {
         DateField(

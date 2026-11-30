@@ -13,6 +13,10 @@
  * campsite and stay on their own lines with icons, readable dates like
  * "Jul 14 – Jul 30, 2027", a larger avatar and more room. Sashreek Addanki
  * reviewed it.
+ *
+ * On November 30, 2026 it also helped Sashreek Addanki have TalkBack read
+ * the back arrow as Back, since it returns to the owner home and not to
+ * campsite search. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -115,7 +119,7 @@ fun OwnerMessagesContent(
             Text(stringResource(R.string.owner_messages_title), modifier = Modifier.semantics { heading() })
         }, navigationIcon = {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.entrant_campsite_back))
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back_button))
             }
         }, colors = TopAppBarDefaults.topAppBarColors(containerColor = ForestGreen,
             titleContentColor = Color.White, navigationIconContentColor = Color.White))

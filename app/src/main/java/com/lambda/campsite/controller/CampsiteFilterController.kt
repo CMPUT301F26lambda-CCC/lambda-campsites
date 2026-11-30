@@ -30,7 +30,9 @@
 // assisted with exact-stay matching and isolated calendar retry state. Human review pending.
 // Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek Addanki
 // add the list of places the Location filter offers, on November 30, 2026.
-// Sashreek Addanki reviewed it.
+// Since a place is now picked from that list, Location matches the picked
+// place exactly, ignoring capital letters, and places that differ only in
+// capitals are one choice. Sashreek Addanki reviewed it.
 // Outstanding issues: manual TalkBack review remains.
 package com.lambda.campsite.controller
 
@@ -235,15 +237,15 @@ class CampsiteFilterController(
         // The places come from every search result, not just the filtered
         // ones, so picking a place never hides the others from the list.
         val places = searchResults.map { it.location.trim() }.filter { it.isNotBlank() }
-            .groupingBy { it }.eachCount()
-            .map { (place, count) -> LocationChoice(place, count) }
+            .groupBy { it.lowercase() }
+            .map { (_, spellings) -> LocationChoice(spellings.first(), spellings.size) }
             .sortedBy { it.location.lowercase() }
         return copy(results = ranked.sortedBy { it.second }.map { it.first }, locationChoices = places)
     }
 
     private fun rank(campsite: Campsite, filters: CampsiteFilterUiState): Int? {
         val locationMatches = filters.location.isBlank() ||
-                campsite.location.contains(filters.location, ignoreCase = true)
+                campsite.location.trim().equals(filters.location.trim(), ignoreCase = true)
         val guestsFit = filters.guests == null || campsite.maxOccupancy >= filters.guests
         if (!locationMatches || !guestsFit) return null
         val calendar = calendars[campsite.id]

@@ -8,16 +8,18 @@
  *
  * AI use: Claude Opus 5.5 (Anthropic), used through Claude Code, helped
  * Sashreek Addanki write this file on November 29, 2026, and add
- * CampsitePhotoLoader on November 30, 2026. Sashreek Addanki reviewed it.
+ * CampsitePhotoLoader on November 30, 2026, then have it follow each
+ * campsite's photo live the same day. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.controller
 
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import com.lambda.campsite.model.Campsite
 import com.lambda.campsite.model.repository.CampsiteRepository
 import com.lambda.campsite.model.repository.ImageRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -55,40 +57,53 @@ internal class PhotoUrlLoader(
 }
 
 /**
- * Looks up each campsite's photo URL by campsite ID, for screens that only
- * know the campsite's ID, like a reservation. It reads the campsite once for
- * its photo, then asks [images] for the download URL. A campsite without a
- * photo is never asked for again. A lookup that fails, like while offline,
- * runs again on the next [load].
+ * Follows each campsite's photo URL by campsite ID, for screens that only
+ * know the campsite's ID, like a reservation. It listens to the campsite, so
+ * a photo an admin removes leaves (`null`) and a new one shows up. Each new
+ * photo is asked for once. A download URL that can't be found, like while
+ * offline, leaves the last one in place. A campsite that can't be read is
+ * tried again on the next [load].
  *
- * @param scope where the lookups run, normally the controller's `viewModelScope`.
+ * @param scope where the listeners run, normally the controller's `viewModelScope`.
  * @param campsites reads each campsite, or `null` to look up nothing.
  * @param images looks up download URLs, or `null` to look up nothing.
- * @param onLoaded called with each campsite's ID and photo URL.
+ * @param onChanged called with a campsite's ID and its photo URL, or `null`
+ *   once it has no photo.
  */
 internal class CampsitePhotoLoader(
     private val scope: CoroutineScope,
     private val campsites: CampsiteRepository?,
     private val images: ImageRepository?,
-    private val onLoaded: (campsiteId: String, url: String) -> Unit,
+    private val onChanged: (campsiteId: String, url: String?) -> Unit,
 ) {
-    private val requested = mutableSetOf<String>()
+    private val watching = mutableSetOf<String>()
 
-    /** Looks up the photos of the [campsiteIds] that haven't been asked for yet. */
+    /** Starts following the photos of the [campsiteIds] not followed yet. */
     fun load(campsiteIds: Iterable<String>) {
         val campsiteRepository = campsites ?: return
         val imageRepository = images ?: return
-        campsiteIds.filter { it.isNotBlank() && requested.add(it) }.forEach { id ->
+        campsiteIds.filter { it.isNotBlank() && watching.add(it) }.forEach { id ->
             scope.launch {
-                val url = try {
-                    campsiteRepository.campsite(id).first()?.imageId?.let { imageRepository.downloadUrl(it) }
+                try {
+                    campsiteRepository.campsite(id).map { it?.imageId }.distinctUntilChanged().collect { imageId ->
+                        if (imageId == null) {
+                            onChanged(id, null)
+                            return@collect
+                        }
+                        val url = try {
+                            imageRepository.downloadUrl(imageId)
+                        } catch (failure: CancellationException) {
+                            throw failure
+                        } catch (_: Exception) {
+                            null
+                        }
+                        if (url != null) onChanged(id, url)
+                    }
                 } catch (failure: CancellationException) {
                     throw failure
                 } catch (_: Exception) {
-                    requested.remove(id)
-                    null
+                    watching.remove(id)
                 }
-                if (url != null) onLoaded(id, url)
             }
         }
     }

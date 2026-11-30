@@ -16,6 +16,10 @@
  * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
  * Addanki show the campsite's QR code to entrants on November 30, 2026.
  * Sashreek Addanki reviewed it.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki show dates as "Dec 14, 2026" on every phone (AppDates), on
+ * November 30, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -189,7 +193,7 @@ fun CampsiteContent(state: CampsiteUiState, onRetry: () -> Unit, onBack: () -> U
                                 val dates = state.availability
                                 if (dates == null) Text(stringResource(R.string.entrant_campsite_no_season), style = MaterialTheme.typography.bodyMedium)
                                 else {
-                                    val endFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+                                    val endFormat = AppDates.medium
                                     val startFormat = if (dates.seasonStart.year == dates.seasonEnd.year)
                                         DateTimeFormatter.ofPattern("MMM d", Locale.getDefault()) else endFormat
                                     val range = stringResource(R.string.campsite_date_range,

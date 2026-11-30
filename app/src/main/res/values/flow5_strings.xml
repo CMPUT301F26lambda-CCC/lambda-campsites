@@ -7,7 +7,8 @@
     <string name="flow5_view_results">View lottery results</string>
     <string name="flow5_drawn">Drawn · %1$s</string>
     <string name="flow5_draw_time_unknown">Drawn · time unavailable</string>
-    <string name="flow5_automatic">Winners were selected automatically after registration closed.</string>
+    <!-- True for a scheduled draw and for Draw now (Claude Opus 5.5 helped Sashreek Addanki, November 30, 2026). -->
+    <string name="flow5_automatic">Winners were picked at random when registration closed.</string>
     <string name="flow5_pending">Winners will be selected automatically after registration closes. No action is required.</string>
     <string name="flow5_summary">Lottery summary</string>
     <string name="flow5_campsite_ids">Campsite IDs: %1$s</string>

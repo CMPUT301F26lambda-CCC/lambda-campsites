@@ -319,7 +319,8 @@
     <!-- Lottery owner: results -->
     <string name="lottery_results_title">Lottery results</string>
     <string name="lottery_results_status">Drawn %1$s</string>
-    <string name="lottery_results_note">Winners were selected automatically after registration closed.</string>
+    <!-- True for a scheduled draw and for Draw now (Claude Opus 5.5 helped Sashreek Addanki, November 30, 2026). -->
+    <string name="lottery_results_note">Winners were picked at random when registration closed.</string>
     <string name="heading_lottery_summary">Lottery summary</string>
     <string name="lottery_results_heading">Results</string>
     <string name="action_lottery_results">Lottery results</string>

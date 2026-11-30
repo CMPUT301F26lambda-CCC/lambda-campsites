@@ -13,10 +13,15 @@
  * Purpose: Displays lottery results, including winners and entrants who were not selected.
  * Feature owner: Raghav Sethi
  * Outstanding issues: None
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki show dates as "Dec 14, 2026" on every phone (AppDates), on
+ * November 30, 2026. Sashreek Addanki reviewed it.
  */
 
 package com.lambda.campsite.view.screens
 
+import com.lambda.campsite.view.components.AppDates
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -85,7 +90,7 @@ fun OwnerLotteryResultsContent(state: OwnerWaitingListUiState, onRetry: () -> Un
                         item { Text(lottery.name, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() }) }
                         item {
                             Surface(color = CampPositive, shape = RoundedCornerShape(8.dp)) {
-                                val time = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withZone(ZoneId.systemDefault())
+                                val time = AppDates.mediumDateTime.withZone(ZoneId.systemDefault())
                                 Text(when (lottery.status) {
                                     LotteryStatus.DRAWN -> lottery.drawnAt?.let { stringResource(R.string.flow5_drawn, time.format(it.toDate().toInstant())) }
                                         ?: stringResource(R.string.flow5_draw_time_unknown)
@@ -101,11 +106,11 @@ fun OwnerLotteryResultsContent(state: OwnerWaitingListUiState, onRetry: () -> Un
                                     Text(stringResource(R.string.flow5_summary), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                                     Text(if (lottery.drawnCampsiteNames.isNotEmpty()) lottery.drawnCampsiteNames.joinToString(" · ")
                                         else stringResource(R.string.flow5_campsite_ids, lottery.campsiteIds.joinToString(" · ")))
-                                    val date = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withZone(ZoneId.systemDefault())
+                                    val date = AppDates.medium.withZone(ZoneId.systemDefault())
                                     Text(stringResource(R.string.flow5_registration,
                                         date.format(lottery.registrationOpens.toDate().toInstant()),
                                         date.format(lottery.lastDayToJoin())))
-                                    val day = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+                                    val day = AppDates.medium
                                     Text(stringResource(R.string.flow5_stay, lottery.stayStart.format(day), lottery.stayEnd.format(day)))
                                 }
                             }
