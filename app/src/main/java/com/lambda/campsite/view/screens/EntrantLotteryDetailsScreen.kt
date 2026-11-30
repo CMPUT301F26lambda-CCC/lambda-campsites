@@ -11,22 +11,26 @@
  * helped switch the registration dates to [Lottery.lastDayToJoin]; human review pending.
  * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek Addanki
  * show the campsite's photo at the top on November 30, 2026, and show how
- * many lotteries are open on the badge the same day. Sashreek Addanki
+ * many lotteries are open on the badge the same day, and list a campsite's
+ * open lotteries in one card instead of a button each. Sashreek Addanki
  * reviewed it.
  */
 package com.lambda.campsite.view.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Landscape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -86,12 +90,54 @@ fun CampsiteLotteryLinks(controller: LotteryController, onLotteryClick: (String)
         }
         else -> {
             val active = state.lotteries.filter { it.isRegistrationOpen(state.observedAt) }
-            active.forEach { lottery ->
+                .sortedBy { it.registrationCloses }
+            if (active.size == 1) {
+                val lottery = active.single()
                 Text(lottery.name, style = MaterialTheme.typography.titleMedium)
                 Button(onClick = { onLotteryClick(lottery.id) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                     Text(stringResource(R.string.entrant_campsite_join_active))
                 }
+            } else if (active.size > 1) {
+                CampsiteLotteryChoices(active, onLotteryClick)
             }
+        }
+    }
+}
+
+/** How many of a campsite's open lotteries show before "Show all". */
+private const val LOTTERIES_SHOWN_FIRST = 3
+
+/**
+ * A campsite's open lotteries as rows in one card, soonest close first, for a
+ * campsite in more than one lottery. Each row opens that lottery. Past
+ * [LOTTERIES_SHOWN_FIRST], the rest wait behind "Show all".
+ */
+@Composable
+private fun CampsiteLotteryChoices(lotteries: List<Lottery>, onLotteryClick: (String) -> Unit) {
+    var showAll by rememberSaveable { mutableStateOf(false) }
+    val shown = if (showAll) lotteries else lotteries.take(LOTTERIES_SHOWN_FIRST)
+    val lastDay = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
+    val joinLabel = stringResource(R.string.entrant_campsite_join_active)
+    Text(pluralStringResource(R.plurals.entrant_campsite_lotteries_open_here, lotteries.size, lotteries.size),
+        style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+    Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = CampField),
+        modifier = Modifier.fillMaxWidth()) {
+        shown.forEachIndexed { index, lottery ->
+            if (index > 0) HorizontalDivider(color = CampOutline)
+            Row(Modifier.fillMaxWidth().clickable(onClickLabel = joinLabel) { onLotteryClick(lottery.id) }
+                .padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(lottery.name, style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.entrant_lotteries_join_until, lottery.lastDayToJoin().format(lastDay)),
+                        style = MaterialTheme.typography.bodySmall, color = CampSecondaryText)
+                }
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+            }
+        }
+    }
+    if (!showAll && lotteries.size > LOTTERIES_SHOWN_FIRST) {
+        TextButton(onClick = { showAll = true }) {
+            Text(pluralStringResource(R.plurals.entrant_campsite_show_all_lotteries, lotteries.size, lotteries.size))
         }
     }
 }
