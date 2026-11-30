@@ -28,6 +28,9 @@
 */
 // Follow-up #174: Lalith Valluru, 2026-11-04. OpenAI GPT-6 (OpenAI), through Codex,
 // assisted with exact-stay matching and isolated calendar retry state. Human review pending.
+// Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek Addanki
+// add the list of places the Location filter offers, on November 30, 2026.
+// Sashreek Addanki reviewed it.
 // Outstanding issues: manual TalkBack review remains.
 package com.lambda.campsite.controller
 
@@ -50,6 +53,14 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
+ * One place the Location filter offers.
+ *
+ * @property location the place, as the campsites list it, like "Banff National Park, AB".
+ * @property count how many of the search results are there.
+ */
+data class LocationChoice(val location: String, val count: Int)
+
+/**
  * Filter state for the entrant search list (US 01.01.02).
  * @property location applied location filter, or blank for any location.
  * @property checkIn applied check-in day, or `null` for any dates.
@@ -59,6 +70,8 @@ import kotlinx.coroutines.launch
  *   best date match first (see [CampsiteFilterController]).
  * @property isLoading waiting for the campsites' calendars after a date filter is applied.
  * @property loadFailed retained fatal-error flag; isolated calendar failures use failedCalendarCount.
+ * @property locationChoices every place the search results are in, by name,
+ *   for the Location filter to pick from.
  */
 
 data class CampsiteFilterUiState(
@@ -73,6 +86,7 @@ data class CampsiteFilterUiState(
     val failedCalendarCount: Int = 0,
     /** Calendars still awaiting their first value, distinct from unavailable campsites. */
     val pendingCalendarCount: Int = 0,
+    val locationChoices: List<LocationChoice> = emptyList(),
 ) {
     /** `true` when a check-in day, a check-out day or both are set. */
     val hasDates: Boolean get() = checkIn != null || checkOut != null
@@ -218,7 +232,13 @@ class CampsiteFilterController(
 
     private fun CampsiteFilterUiState.withResults(): CampsiteFilterUiState {
         val ranked = searchResults.mapNotNull { campsite -> rank(campsite, this)?.let { campsite to it } }
-        return copy(results = ranked.sortedBy { it.second }.map { it.first })
+        // The places come from every search result, not just the filtered
+        // ones, so picking a place never hides the others from the list.
+        val places = searchResults.map { it.location.trim() }.filter { it.isNotBlank() }
+            .groupingBy { it }.eachCount()
+            .map { (place, count) -> LocationChoice(place, count) }
+            .sortedBy { it.location.lowercase() }
+        return copy(results = ranked.sortedBy { it.second }.map { it.first }, locationChoices = places)
     }
 
     private fun rank(campsite: Campsite, filters: CampsiteFilterUiState): Int? {

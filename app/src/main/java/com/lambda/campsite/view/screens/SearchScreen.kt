@@ -28,6 +28,11 @@
 // Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
 // Addanki add the Lotteries chip and its sheet (US 01.01.06, 02.04.02), on
 // November 30, 2026. Sashreek Addanki reviewed it.
+//
+// Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+// Addanki open a separate Location, Dates or Guests picker from each chip,
+// each changing only its own filter, on November 30, 2026. Sashreek Addanki
+// reviewed it.
 package com.lambda.campsite.view.screens
 
 import androidx.compose.foundation.Image
@@ -127,8 +132,8 @@ fun SearchScreen(controller: SearchController, onCampsiteClick: (String) -> Unit
  * @param status optional live status supplied by the screen, never invented by a card.
  * @param filters the applied location, dates and guests, shown on the filter chips and
  * used to start the Filters sheet (US 01.01.02).
- * @param onApplyFilters applies the location, check-in, check-out and guests chosen in
- * the Filters sheet when the entrant presses Apply filter.
+ * @param onApplyFilters applies the location, check-in, check-out and guests. Each
+ * chip's picker passes the other filters through unchanged.
  * @param onClearFilters clears every filter, so the plain search results show again.
  * @param lotteriesSheet draws the Lotteries sheet, closed with its argument,
  * or `null` to leave out the Lotteries chip.
@@ -147,7 +152,8 @@ fun SearchContent(state: SearchUiState, onSearch: (String) -> Unit, onRetry: () 
                   lotteriesSheet: (@Composable (onDismiss: () -> Unit) -> Unit)? = null,
                   lotteriesFiltered: Boolean = false) {
     val keyboard = LocalSoftwareKeyboardController.current
-    var showFilters by rememberSaveable { mutableStateOf(false) }
+    // Which filter's picker is open: "location", "dates", "guests", or null.
+    var openFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var showLotteries by rememberSaveable { mutableStateOf(false) }
     val submit = { onSubmitSearch(); keyboard?.hide(); Unit }
     StatusBarIconStyle(darkIcons = false)
@@ -183,7 +189,9 @@ fun SearchContent(state: SearchUiState, onSearch: (String) -> Unit, onRetry: () 
                 item {
                     CampsiteFilterChips(
                         filters.location, filters.checkIn, filters.checkOut, filters.guests,
-                        onClick = { keyboard?.hide(); showFilters = true },
+                        onLocationClick = { keyboard?.hide(); openFilter = "location" },
+                        onDatesClick = { keyboard?.hide(); openFilter = "dates" },
+                        onGuestsClick = { keyboard?.hide(); openFilter = "guests" },
                         onNearbyClick = onNearbyClick?.let { open -> { keyboard?.hide(); open() } },
                         onLotteriesClick = lotteriesSheet?.let { { keyboard?.hide(); showLotteries = true } },
                         lotteriesSelected = lotteriesFiltered)
@@ -244,15 +252,20 @@ fun SearchContent(state: SearchUiState, onSearch: (String) -> Unit, onRetry: () 
             }
         }
     }
-        if (showFilters) {
-            CampsiteFilterSheet(filters.location, filters.checkIn, filters.checkOut, filters.guests,
-                onApply = { location, checkIn, checkOut, guests ->
-                    onApplyFilters(location, checkIn, checkOut, guests)
-                    showFilters = false
-                },
-                onClear = onClearFilters,
-                onDismiss = { showFilters = false })
-    }
+        // Each picker changes only its own filter and keeps the others.
+        val close = { openFilter = null }
+        when (openFilter) {
+            "location" -> LocationFilterSheet(filters.locationChoices, filters.location,
+                onSelect = { place -> onApplyFilters(place, filters.checkIn, filters.checkOut, filters.guests); close() },
+                onDismiss = close)
+            "dates" -> DatesFilterSheet(filters.checkIn, filters.checkOut,
+                onApply = { checkIn, checkOut -> onApplyFilters(filters.location, checkIn, checkOut, filters.guests); close() },
+                onClear = { onApplyFilters(filters.location, null, null, filters.guests); close() },
+                onDismiss = close)
+            "guests" -> GuestsFilterSheet(filters.guests,
+                onSelect = { size -> onApplyFilters(filters.location, filters.checkIn, filters.checkOut, size); close() },
+                onDismiss = close)
+        }
     if (showLotteries) lotteriesSheet?.invoke { showLotteries = false }
 }
 
