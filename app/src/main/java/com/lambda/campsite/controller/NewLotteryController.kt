@@ -22,6 +22,11 @@
 // Follow-up #172: Lalith Valluru, 2026-11-04. OpenAI GPT-6 (OpenAI), through Codex,
 // assisted with edit guards, race handling and merge preservation. Human review pending.
 // Outstanding issues: manual TalkBack review and rules deployment remain pending.
+//
+// Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+// Addanki refuse stay dates that miss a campsite's season, and read the close
+// day through Lottery.lastDayToJoin, on November 29, 2026. Sashreek Addanki
+// reviewed it.
 package com.lambda.campsite.controller
 
 import androidx.lifecycle.ViewModel
@@ -51,6 +56,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The Firestore timestamp for midnight at the start of [date] in this device's timezone. */
 private fun startOfDay(date: LocalDate): Timestamp =
@@ -72,6 +78,13 @@ enum class NewLotteryError {
 
     /** Step 2: the dates don't fit together, checked on the [Lottery] model. */
     INVALID_DATES,
+
+    /**
+     * Step 2: the stay has no night inside a chosen campsite's season, so
+     * that campsite's winners could never book (US 02.04.04).
+     * [NewLotteryUiState.offSeason] names it.
+     */
+    OUTSIDE_SEASON,
 
     /** Step 3: the lottery name is empty (US 02.04.05). */
     MISSING_NAME,
@@ -133,6 +146,15 @@ enum class NewLotteryError {
  * @property isSaving `true` while the lottery is being saved to Firestore.
  * @property saveFailed `true` if saving the lottery failed.
  */
+/**
+ * A chosen campsite whose season has no night inside the lottery's stay.
+ *
+ * @property name the campsite's name.
+ * @property seasonStart the first night it can be booked.
+ * @property seasonEnd the day its season ends; the night before is the last.
+ */
+data class OffSeasonCampsite(val name: String, val seasonStart: LocalDate, val seasonEnd: LocalDate)
+
 data class NewLotteryUiState(
     val step: Int = 1,
     val campsites: List<Campsite> = emptyList(),
@@ -147,6 +169,8 @@ data class NewLotteryUiState(
     val limitWaitingList: Boolean = true,
     val capacity: Int = 150,
     val error: NewLotteryError? = null,
+    /** The campsite behind an [NewLotteryError.OUTSIDE_SEASON] error. */
+    val offSeason: OffSeasonCampsite? = null,
     val isLoadingCampsites: Boolean = true,
     val isSaving: Boolean = false,
     val saveFailed: Boolean = false,
@@ -247,7 +271,7 @@ class NewLotteryController(
                             selectedCampsiteIds = lottery.campsiteIds,
                             registrationOpens = lottery.registrationOpens.toInstant().atZone(ZoneId.systemDefault()).toLocalDate(),
                             // Stored as the start of the following day: present the day the owner chose.
-                            registrationCloses = lottery.registrationCloses.toInstant().atZone(ZoneId.systemDefault()).toLocalDate().minusDays(1),
+                            registrationCloses = lottery.lastDayToJoin(),
                             stayStart = lottery.stayStart,
                             stayEnd = lottery.stayEnd,
                             name = lottery.name,
@@ -306,7 +330,47 @@ class NewLotteryController(
             _state.update { it.copy(error = error) }
             return
         }
+        if (current.step == 2) {
+            // Winners can only book nights inside both the stay and the
+            // campsite's season, so a stay that misses a season is refused here.
+            viewModelScope.launch {
+                val offSeason = offSeasonCampsite(current)
+                _state.update {
+                    when {
+                        it.step != 2 -> it
+                        offSeason != null -> it.copy(error = NewLotteryError.OUTSIDE_SEASON, offSeason = offSeason)
+                        else -> it.copy(step = 3, error = null, offSeason = null)
+                    }
+                }
+            }
+            return
+        }
         _state.update { it.copy(step = it.step + 1, error = null) }
+    }
+
+    /**
+     * The first chosen campsite whose season has no night inside the stay, or
+     * `null` when every one has at least one. A campsite with no season yet,
+     * or one whose season can't be read in time, isn't held against the owner.
+     */
+    private suspend fun offSeasonCampsite(state: NewLotteryUiState): OffSeasonCampsite? {
+        val stayStart = state.stayStart ?: return null
+        val stayEnd = state.stayEnd ?: return null
+        for (id in state.selectedCampsiteIds) {
+            val season = try {
+                withTimeoutOrNull(5_000) { campsiteRepository.availability(id).firstOrNull() }
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (_: Exception) {
+                null
+            } ?: continue
+            // A bookable night is inside both the stay and the season.
+            if (!maxOf(stayStart, season.seasonStart).isBefore(minOf(stayEnd, season.seasonEnd))) {
+                val name = state.campsites.firstOrNull { it.id == id }?.name ?: id
+                return OffSeasonCampsite(name, season.seasonStart, season.seasonEnd)
+            }
+        }
+        return null
     }
 
     /** Moves back one step, for the Back button. Step 1's Back leaves the screen. */
@@ -342,13 +406,17 @@ class NewLotteryController(
 
     /** Sets the first stay night, the lottery's check-in (US 02.04.04). */
     fun onStayStartChange(date: LocalDate?) {
-        _state.update { it.copy(stayStart = date) }
+        _state.update { it.copy(stayStart = date, error = it.error.unlessOffSeason(), offSeason = null) }
     }
 
     /** Sets the last stay day, the lottery's check-out (US 02.04.04). */
     fun onStayEndChange(date: LocalDate?) {
-        _state.update { it.copy(stayEnd = date) }
+        _state.update { it.copy(stayEnd = date, error = it.error.unlessOffSeason(), offSeason = null) }
     }
+
+    /** New stay dates answer an off-season error, so it goes away. */
+    private fun NewLotteryError?.unlessOffSeason(): NewLotteryError? =
+        takeUnless { it == NewLotteryError.OUTSIDE_SEASON }
 
     /** Sets the lottery's name (US 02.04.05). */
     fun onNameChange(name: String) {
@@ -497,8 +565,7 @@ class NewLotteryController(
     private fun registrationOpenDate(lottery: Lottery): LocalDate =
         lottery.registrationOpens.toInstant().atZone(ZoneId.systemDefault()).toLocalDate()
 
-    private fun registrationCloseDate(lottery: Lottery): LocalDate =
-        lottery.registrationCloses.toInstant().atZone(ZoneId.systemDefault()).toLocalDate().minusDays(1)
+    private fun registrationCloseDate(lottery: Lottery): LocalDate = lottery.lastDayToJoin()
 
     /**
      * Every owner whose campsite the form includes, with the creator first

@@ -285,6 +285,8 @@
     <string name="error_lottery_no_campsites">Select at least one campsite.</string>
     <string name="error_lottery_too_many_campsites">A lottery can cover at most five campsites.</string>
     <string name="error_lottery_missing_dates">Choose every date before continuing.</string>
+    <string name="error_lottery_outside_season">The stay misses a campsite\'s season, so its winners couldn\'t book any nights. Choose stay dates inside each campsite\'s season.</string>
+    <string name="error_lottery_outside_season_named">%1$s is only open %2$s to %3$s, so its winners couldn\'t book any nights. Choose stay dates inside its season.</string>
     <string name="error_lottery_invalid_dates">Registration has to close after it opens, the stay has to end after check-in, and registration closes by the first stay night.</string>
     <string name="error_lottery_missing_name">Enter a lottery name.</string>
     <string name="error_lottery_capacity_below_joined">The waiting-list capacity can\'t go below the entrants already joined.</string>

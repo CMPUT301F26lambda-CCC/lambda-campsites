@@ -12,9 +12,14 @@
  */
 // Follow-up #172: Lalith Valluru, 2026-11-04. OpenAI GPT-6 through Codex assisted
 // with race/refusal and access-rule regression tests; human review pending.
+//
+// Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+// Addanki write the campsite season tests on November 29, 2026. Sashreek
+// Addanki reviewed them.
 package com.lambda.campsite.controller
 
 import com.google.firebase.Timestamp
+import com.lambda.campsite.model.Availability
 import com.lambda.campsite.model.Campsite
 import com.lambda.campsite.model.Lottery
 import com.lambda.campsite.model.LotteryStatus
@@ -578,5 +583,50 @@ class NewLotteryControllerTest {
         assertEquals(NewLotteryError.LOCKED_FIELDS_CHANGED, controller.state.value.error)
         assertEquals(original.campsiteIds, controller.state.value.selectedCampsiteIds)
         assertFalse(controller.state.value.isSaving)
+    }
+
+    /** A controller whose campsite c1 is open for the 2027 summer season only. */
+    private fun controllerWithSummerSeason(): NewLotteryController = NewLotteryController(
+        lotteryRepository = FakeLotteryRepository(myUserId = "user-1"),
+        campsiteRepository = FakeCampsiteRepository(myUserId = "user-1", initial = listOf(aspen),
+            initialCalendars = mapOf("c1" to Availability(LocalDate.of(2027, 5, 14), LocalDate.of(2027, 10, 11)))),
+        profileRepository = FakeProfileRepository(Profile(deviceId = "user-1", name = "Owner", email = "owner@example.com")),
+    )
+
+    @Test
+    fun `a stay outside the campsite's season is refused and names the campsite and its season`() {
+        val controller = controllerWithSummerSeason()
+        toDatesStep(controller)
+        controller.onRegistrationOpensChange(LocalDate.of(2026, 11, 29))
+        controller.onRegistrationClosesChange(LocalDate.of(2026, 12, 1))
+        controller.onStayStartChange(LocalDate.of(2026, 12, 3))
+        controller.onStayEndChange(LocalDate.of(2026, 12, 4))
+
+        controller.onNext()
+
+        val state = controller.state.value
+        assertEquals(2, state.step)
+        assertEquals(NewLotteryError.OUTSIDE_SEASON, state.error)
+        assertEquals(OffSeasonCampsite("Aspen Hollow", LocalDate.of(2027, 5, 14), LocalDate.of(2027, 10, 11)),
+            state.offSeason)
+    }
+
+    @Test
+    fun `a stay with at least one night in season moves on, and new dates clear the season error`() {
+        val controller = controllerWithSummerSeason()
+        toDatesStep(controller)
+        controller.onRegistrationOpensChange(LocalDate.of(2027, 4, 1))
+        controller.onRegistrationClosesChange(LocalDate.of(2027, 4, 15))
+        controller.onStayStartChange(LocalDate.of(2027, 5, 1))
+        controller.onStayEndChange(LocalDate.of(2027, 5, 14))
+        controller.onNext()
+        assertEquals(NewLotteryError.OUTSIDE_SEASON, controller.state.value.error)
+
+        // Ending a day later adds May 14, the season's first night.
+        controller.onStayEndChange(LocalDate.of(2027, 5, 15))
+        assertNull(controller.state.value.error)
+        assertNull(controller.state.value.offSeason)
+        controller.onNext()
+        assertEquals(3, controller.state.value.step)
     }
 }
