@@ -1,9 +1,5 @@
 # Lambda Campsite
 
-> AI use: Claude Opus 5.5 (Anthropic), used through Claude Code, helped
-> write this README on November 30, 2026, and took its screenshots from
-> the app running on a phone and an emulator. Sashreek Addanki reviewed it.
-
 Lambda Campsite is an Android app for booking popular campsites fairly.
 Instead of a race to book the moment a season opens, owners run a
 lottery. Campers join a campsite's waiting list while registration is
