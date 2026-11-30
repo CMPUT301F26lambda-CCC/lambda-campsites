@@ -4,11 +4,13 @@
  *
  * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
  * Addanki make every card the same height, with View details at the bottom,
- * a lottery status on every card and a one-line link, on November 30, 2026.
- * Sashreek Addanki reviewed it.
+ * a lottery status on every card and a one-line link, on November 30, 2026,
+ * and say the status is unknown when it couldn't be loaded. Sashreek Addanki
+ * reviewed it.
  */
 package com.lambda.campsite.view.screens
 
+import com.lambda.campsite.controller.LotteryError
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -148,8 +150,12 @@ private fun FeaturedCampsiteCard(site: Campsite, photoUrl: String?, onDetails: (
                 Text(site.pricePerNight?.let { stringResource(R.string.price_per_night_format, it) }
                     ?: stringResource(R.string.featured_price_unknown), style = MaterialTheme.typography.bodyMedium)
                 // Every card shows a status, like the search results, so the cards line up.
-                if (!lotteryState.isLoading) CampsiteStatusChip(stringResource(
-                    if (openLottery) R.string.featured_lottery_open else R.string.campsite_no_active_badge), positive = openLottery)
+                // A failed check says so instead of claiming there's no lottery.
+                if (!lotteryState.isLoading) CampsiteStatusChip(stringResource(when {
+                    lotteryState.error == LotteryError.LOAD_FAILED -> R.string.campsite_status_unknown
+                    openLottery -> R.string.featured_lottery_open
+                    else -> R.string.campsite_no_active_badge
+                }), positive = openLottery)
                 Spacer(Modifier.weight(1f))
                 // The link reads "View details"; TalkBack still names the campsite.
                 val detailsLabel = stringResource(R.string.featured_card_details, site.name)

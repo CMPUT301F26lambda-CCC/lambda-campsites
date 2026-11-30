@@ -23,6 +23,11 @@
  * status pill, an info card with icons for the owner, location, guests and
  * price, and separate cards for the description, amenity chips and rules.
  * Sashreek Addanki reviewed it.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki have TalkBack read the back arrow as Back, since it returns to
+ * the admin list and not to campsite search, on November 30, 2026.
+ * Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -151,7 +156,7 @@ fun AdminCampsiteModerationContent(
             navigationIcon = {
                 IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack,
-                        stringResource(R.string.entrant_campsite_back))
+                        stringResource(R.string.back_button))
                 }
             },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = ForestGreen,

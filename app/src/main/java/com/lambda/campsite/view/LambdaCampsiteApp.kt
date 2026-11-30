@@ -42,6 +42,10 @@
 // Flow 17 (#192): GPT-6 (OpenAI), through Codex, assisted Sreeman Reddy with
 // the entrant campsite review controller route. Human review is pending.
 // Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek Addanki
+// stop the crash when a tab changes while a screen that shares a tab's
+// controller is still on screen, on November 30, 2026: each looks the tab's
+// entry up once instead of on every recomposition. Sashreek Addanki reviewed it.
+// Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek Addanki
 // give the lottery wins screen a back arrow on November 30, 2026. Sashreek
 // Addanki reviewed it.
 // Flow 27 (#195, #196): GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav
@@ -537,7 +541,10 @@ fun LambdaCampsiteApp(
                     val tabName = entry.arguments?.getString("tab").orEmpty()
                     val tab = OwnerReservationTab.entries.firstOrNull { it.name.equals(tabName, ignoreCase = true) }
                         ?: OwnerReservationTab.ACTIVE
-                    val homeEntry = navController.getBackStackEntry(AppTab.OWNER_HOME.route)
+                    // Looked up once: while the tab changes, this screen draws once
+                    // more after the tab's entry has left the back stack, and a
+                    // fresh lookup would throw.
+                    val homeEntry = remember(entry) { navController.getBackStackEntry(AppTab.OWNER_HOME.route) }
                     val reservationsController: OwnerReservationsController = viewModel(
                         viewModelStoreOwner = homeEntry, factory = OwnerReservationsController.Factory)
                     OwnerReservationsScreen(reservationsController,
@@ -548,7 +555,7 @@ fun LambdaCampsiteApp(
                 composable(ENTRANT_RESERVATION_DETAILS_ROUTE,
                     arguments = listOf(navArgument("reservationId") { type = NavType.StringType })) { entry ->
                     val reservationId = requireNotNull(entry.arguments?.getString("reservationId"))
-                    val parent = navController.getBackStackEntry(AppTab.ENTRANT_RESERVATIONS.route)
+                    val parent = remember(entry) { navController.getBackStackEntry(AppTab.ENTRANT_RESERVATIONS.route) }
                     val reservationsController: EntrantReservationsController = viewModel(
                         viewModelStoreOwner = parent, factory = EntrantReservationsController.Factory)
                     val reservationsState by reservationsController.state.collectAsStateWithLifecycle()
@@ -561,9 +568,9 @@ fun LambdaCampsiteApp(
                         onMessage = { navController.navigate("entrant/reservations/conversation/${Uri.encode(reservationId)}") })
                 }
 
-                composable(OWNER_MESSAGES_ROUTE) {
+                composable(OWNER_MESSAGES_ROUTE) { entry ->
                     // Shares Owner Home's controller, so the badge and the list agree.
-                    val home = navController.getBackStackEntry(AppTab.OWNER_HOME.route)
+                    val home = remember(entry) { navController.getBackStackEntry(AppTab.OWNER_HOME.route) }
                     val messages: OwnerMessagesController = viewModel(
                         viewModelStoreOwner = home, factory = OwnerMessagesController.Factory)
                     OwnerMessagesScreen(messages, onBack = { navController.popBackStack() },
@@ -573,7 +580,7 @@ fun LambdaCampsiteApp(
                 composable(OWNER_CONVERSATION_ROUTE,
                     arguments = listOf(navArgument("reservationId") { type = NavType.StringType })) { entry ->
                     val id = requireNotNull(entry.arguments?.getString("reservationId"))
-                    val parent = navController.getBackStackEntry(AppTab.OWNER_HOME.route)
+                    val parent = remember(entry) { navController.getBackStackEntry(AppTab.OWNER_HOME.route) }
                     val reservationsController: OwnerReservationsController = viewModel(
                         viewModelStoreOwner = parent, factory = OwnerReservationsController.Factory)
                     val reservations by reservationsController.state.collectAsStateWithLifecycle()
@@ -595,7 +602,7 @@ fun LambdaCampsiteApp(
                 composable(ENTRANT_CONVERSATION_ROUTE,
                     arguments = listOf(navArgument("reservationId") { type = NavType.StringType })) { entry ->
                     val id = requireNotNull(entry.arguments?.getString("reservationId"))
-                    val parent = navController.getBackStackEntry(AppTab.ENTRANT_RESERVATIONS.route)
+                    val parent = remember(entry) { navController.getBackStackEntry(AppTab.ENTRANT_RESERVATIONS.route) }
                     val reservationsController: EntrantReservationsController = viewModel(
                         viewModelStoreOwner = parent, factory = EntrantReservationsController.Factory)
                     val reservations by reservationsController.state.collectAsStateWithLifecycle()
@@ -757,7 +764,7 @@ fun LambdaCampsiteApp(
                     // the map picker passes the pin to the same register or edit form.
                     val confirmLocation: (Double, Double, String?) -> Unit = when (returnTo) {
                         OWNER_PICKER_RETURN_EDIT -> {
-                            val editEntry = navController.getBackStackEntry(OWNER_EDIT_ROUTE)
+                            val editEntry = remember(entry) { navController.getBackStackEntry(OWNER_EDIT_ROUTE) }
                             val editController: OwnerCampsiteEditController = viewModel(
                                 viewModelStoreOwner = editEntry,
                                 key = "edit_${pickerCampsiteId}",
@@ -767,7 +774,7 @@ fun LambdaCampsiteApp(
                         }
                         // Any other return target is the register form.
                         else -> {
-                            val addEntry = navController.getBackStackEntry(OWNER_ADD_ROUTE)
+                            val addEntry = remember(entry) { navController.getBackStackEntry(OWNER_ADD_ROUTE) }
                             val addController: OwnerCampsiteAddController = viewModel(
                                 viewModelStoreOwner = addEntry,
                                 factory = OwnerCampsiteAddController.Factory,

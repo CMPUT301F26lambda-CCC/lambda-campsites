@@ -68,6 +68,18 @@ class EntrantReservationsControllerTest {
         assertEquals(mapOf("site-1" to "fake://images/photo-1.jpg"), controller.state.value.photoUrls)
     }
 
+    @Test fun `a photo removed from the campsite leaves the card`() {
+        val withPhoto = Campsite("site-1", "owner-1", "Aspen Hollow", "Alberta", imageId = "photo-1")
+        val campsites = FakeCampsiteRepository(initial = listOf(withPhoto))
+        val images = FakeImageRepository(initial = listOf(Image("photo-1", "owner-1")))
+        val controller = EntrantReservationsController(
+            FakeReservationRepository(myUserId = "entrant-1", initial = listOf(stay("one", 1, 3))), campsites, images) { today }
+        assertEquals(mapOf("site-1" to "fake://images/photo-1.jpg"), controller.state.value.photoUrls)
+
+        campsites.changeElsewhere(withPhoto.copy(imageId = null))
+        assertTrue(controller.state.value.photoUrls.isEmpty())
+    }
+
     @Test fun `a photo whose file is missing keeps the tent`() {
         val campsites = FakeCampsiteRepository(initial = listOf(
             Campsite("site-1", "owner-1", "Aspen Hollow", "Alberta", imageId = "photo-1")))

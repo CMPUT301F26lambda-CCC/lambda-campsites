@@ -10,8 +10,9 @@
  * text, since the Cloud Functions write it.
  *
  * AI use: Claude Opus 5.5 (Anthropic), used through Claude Code, helped
- * Sashreek Addanki write this file on November 30, 2026. Sashreek Addanki
- * reviewed it.
+ * Sashreek Addanki write this file on November 30, 2026, and show a
+ * registration's last day rather than the midnight after it the same day.
+ * Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.components
 
@@ -24,7 +25,11 @@ import java.util.Locale
 
 /** Rewrites a notice's stored text for reading. */
 object NoticeText {
-    private val dateTime = Regex("""\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})""")
+    private const val ISO_DATE_TIME = """\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})"""
+    private val dateTime = Regex(ISO_DATE_TIME)
+    // A lottery's registration closes at the start of the day after its last
+    // day, so the end of "Registration: … to …" is read as the moment before.
+    private val registration = Regex("""Registration: ($ISO_DATE_TIME) to ($ISO_DATE_TIME)""")
     private val date = Regex("""\b\d{4}-\d{2}-\d{2}\b""")
     private val reservationId = Regex("""\s*Reservation ID: [^\s.]+\.?""")
 
@@ -35,8 +40,18 @@ object NoticeText {
      */
     fun readable(body: String, zone: ZoneId = ZoneId.systemDefault(), locale: Locale = Locale.getDefault()): String {
         val format = DateTimeFormatter.ofPattern("MMM d, yyyy", locale)
+        fun day(iso: String, before: Boolean = false): String? = runCatching {
+            val moment = OffsetDateTime.parse(iso).let { if (before) it.minusNanos(1) else it }
+            moment.atZoneSameInstant(zone).toLocalDate().format(format)
+        }.getOrNull()
         return body
             .replace(reservationId, "")
+            .replace(registration) { match ->
+                val (opens, closes) = match.destructured
+                val first = day(opens) ?: return@replace match.value
+                val last = day(closes, before = true) ?: return@replace match.value
+                "Registration: $first to $last"
+            }
             .replace(dateTime) { match ->
                 runCatching { OffsetDateTime.parse(match.value).atZoneSameInstant(zone).toLocalDate().format(format) }
                     .getOrDefault(match.value)

@@ -12,9 +12,14 @@
  * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
  * Addanki show each campsite's photo on its card on November 30, 2026.
  * Sashreek Addanki reviewed it.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki show dates as "Dec 14, 2026" on every phone (AppDates), on
+ * November 30, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
+import com.lambda.campsite.view.components.AppDates
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -229,7 +234,7 @@ private fun DateValue(label: String, date: LocalDate?, onEdit: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(label, style = MaterialTheme.typography.labelMedium)
-                Text(date?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)) ?: "—")
+                Text(date?.format(AppDates.medium) ?: "—")
             }
             Icon(Icons.Outlined.DateRange, null)
         }
@@ -279,7 +284,7 @@ private fun BookingCalendar(state: WinnerBookingUiState, onDate: (LocalDate) -> 
 /** Localized dates shared by review and the stored reservation receipt. */
 @Composable
 private fun dateRange(start: LocalDate?, end: LocalDate?): String {
-    val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+    val format = AppDates.medium
     return stringResource(R.string.flow9_dates, start?.format(format).orEmpty(), end?.format(format).orEmpty())
 }
 

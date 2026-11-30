@@ -18,8 +18,12 @@
 // Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
 // Addanki widen the sheet's drag handle touch target (#74), on November 28,
 // 2026. Sashreek Addanki reviewed it.
+// Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+// Addanki show dates as "Dec 14, 2026" on every phone (AppDates), on
+// November 30, 2026. Sashreek Addanki reviewed it.
 package com.lambda.campsite.view.screens
 
+import com.lambda.campsite.view.components.AppDates
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -279,6 +283,6 @@ private fun WaitingListFailure(error: OwnerWaitingListError, onRetry: () -> Unit
 
 @Composable
 private fun joinedDate(entry: LotteryEntry): String {
-    val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault()).withZone(ZoneId.systemDefault())
+    val format = AppDates.medium.withLocale(Locale.getDefault()).withZone(ZoneId.systemDefault())
     return stringResource(R.string.owner_waiting_list_joined, format.format(entry.joinedAt.toDate().toInstant()))
 }

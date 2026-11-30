@@ -5,6 +5,10 @@
  * AI use: GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav Sethi write
  * this Flow 24 image list controller test, following
  * AdminCampsiteModerationControllerTest; human review is pending.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki add the uploader name test on November 30, 2026. Sashreek Addanki
+ * reviewed it.
  */
 package com.lambda.campsite.controller
 
@@ -46,6 +50,14 @@ class AdminImageListControllerTest {
         campsites: FakeCampsiteRepository = FakeCampsiteRepository(initial = listOf(campsite)),
         profiles: FakeProfileRepository = FakeProfileRepository(person),
     ) = AdminImageListController(images, campsites, profiles)
+
+    @Test fun `names the person who uploaded each image, not the campsite`() {
+        val owned = campsite.copy(ownerName = "Avery Stone")
+        val state = controller(campsites = FakeCampsiteRepository(initial = listOf(owned))).state.value
+
+        assertEquals("Avery Stone", state.owners["image-1"]?.uploaderName)
+        assertEquals("Jordan Lee", state.owners["image-2"]?.uploaderName)
+    }
 
     @Test fun `labels each image with the campsite or profile using it`() {
         val state = controller().state.value

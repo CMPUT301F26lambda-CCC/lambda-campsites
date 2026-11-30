@@ -4,6 +4,10 @@
  * AI use: GPT-6 (OpenAI), through Codex, helped write Flow 11 calendar tests
  * for month navigation, booked dates and live cancellation updates.
  * Human review is pending.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki add the tests for opening on the next booked month, on November 30,
+ * 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.controller
 
@@ -67,6 +71,34 @@ class OwnerBookedDatesControllerTest {
         assertNull(controller.state.value.selectedReservation)
         controller.onPreviousMonth()
         assertEquals(july, controller.state.value.month)
+    }
+
+    @Test fun `an empty month opens on the next booked month instead`() {
+        val campsites = FakeCampsiteRepository(initial = listOf(camp), initialCalendars = mapOf(camp.id to calendar))
+        val reservations = FakeReservationRepository(initial = listOf(booking))
+        val controller = OwnerBookedDatesController(camp.id, campsites, reservations, YearMonth.of(2026, 11))
+
+        assertEquals(july, controller.state.value.month)
+        assertEquals(calendar.bookedNights, controller.state.value.bookedThisMonth)
+    }
+
+    @Test fun `browsing to an empty month stays there when a booking changes`() {
+        val campsites = FakeCampsiteRepository(initial = listOf(camp), initialCalendars = mapOf(camp.id to calendar))
+        val reservations = FakeReservationRepository(initial = listOf(booking))
+        val controller = OwnerBookedDatesController(camp.id, campsites, reservations, july)
+        controller.onNextMonth()
+
+        campsites.changeCalendarElsewhere(camp.id, calendar.copy(bookedNights = calendar.bookedNights + firstNight.plusDays(3)))
+
+        assertEquals(YearMonth.of(2027, 8), controller.state.value.month)
+    }
+
+    @Test fun `a calendar with no later bookings stays on the current month`() {
+        val campsites = FakeCampsiteRepository(initial = listOf(camp), initialCalendars = mapOf(camp.id to calendar))
+        val reservations = FakeReservationRepository(initial = listOf(booking))
+        val controller = OwnerBookedDatesController(camp.id, campsites, reservations, YearMonth.of(2027, 9))
+
+        assertEquals(YearMonth.of(2027, 9), controller.state.value.month)
     }
 
     @Test fun `cancelling elsewhere clears the booked dates and their details`() {

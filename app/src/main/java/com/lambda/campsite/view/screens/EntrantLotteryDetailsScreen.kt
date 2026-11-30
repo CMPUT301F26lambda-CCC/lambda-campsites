@@ -14,9 +14,14 @@
  * many lotteries are open on the badge the same day, and list a campsite's
  * open lotteries in one card instead of a button each. Sashreek Addanki
  * reviewed it.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki show dates as "Dec 14, 2026" on every phone (AppDates), on
+ * November 30, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
+import com.lambda.campsite.view.components.AppDates
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -116,7 +121,7 @@ private const val LOTTERIES_SHOWN_FIRST = 3
 private fun CampsiteLotteryChoices(lotteries: List<Lottery>, onLotteryClick: (String) -> Unit) {
     var showAll by rememberSaveable { mutableStateOf(false) }
     val shown = if (showAll) lotteries else lotteries.take(LOTTERIES_SHOWN_FIRST)
-    val lastDay = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
+    val lastDay = remember { AppDates.medium }
     val joinLabel = stringResource(R.string.entrant_campsite_join_active)
     Text(pluralStringResource(R.plurals.entrant_campsite_lotteries_open_here, lotteries.size, lotteries.size),
         style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
@@ -233,7 +238,7 @@ internal fun EntrantLotteryInfo(state: LotteryUiState, lottery: Lottery, campsit
         LotteryInfoRow(Icons.Outlined.Event, R.string.entrant_lottery_opens_label, registrationDate(lottery.registrationOpens))
         LotteryInfoRow(Icons.Outlined.Event, R.string.entrant_lottery_deadline_label, lastJoinDate(lottery))
         LotterySectionHeading(R.string.entrant_lottery_booking_heading)
-        val endFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+        val endFormat = AppDates.medium
         val startFormat = if (lottery.stayStart.year == lottery.stayEnd.year)
             DateTimeFormatter.ofPattern("MMM d", Locale.getDefault()) else endFormat
         LotteryInfoRow(Icons.Outlined.Event, R.string.entrant_lottery_stay_dates_label,
@@ -295,11 +300,11 @@ private fun LotteryInfoRow(icon: ImageVector, label: Int, value: String) {
     }
 }
 
-private fun registrationDate(value: Timestamp): String = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+private fun registrationDate(value: Timestamp): String = AppDates.medium
     .withLocale(Locale.getDefault()).withZone(ZoneId.systemDefault()).format(value.toDate().toInstant())
 
 /** The same final join day [Lottery.lastDayToJoin] stores through midnight after it. */
-private fun lastJoinDate(lottery: Lottery): String = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+private fun lastJoinDate(lottery: Lottery): String = AppDates.medium
     .withLocale(Locale.getDefault())
     .format(lottery.lastDayToJoin())
 

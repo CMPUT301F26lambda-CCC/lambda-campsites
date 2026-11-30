@@ -4,6 +4,10 @@
  * AI use: GPT-6 (OpenAI), through Codex, helped implement the live owner
  * booking calendar state and reservation lookup for Flow 11 (US 02.06.01).
  * Human review is pending.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki open each campsite's calendar on its next booked month when the
+ * current month has none, on November 30, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.controller
 
@@ -165,10 +169,23 @@ class OwnerBookedDatesController(
                     mutableState.update { current ->
                         if (current.selectedCampsiteId != id) current else current.copy(
                             availability = availability, reservations = reservations,
+                            month = if (current.isLoading) openingMonth(availability, current.month) else current.month,
                             isLoading = false, loadFailed = false)
                     }
                 }
         }
+    }
+
+    /**
+     * The month a calendar opens on: [shown] when it has a booked night,
+     * otherwise the month of the next booked night after it. Owners open
+     * this screen out of season, so the current month is often empty.
+     */
+    private fun openingMonth(availability: Availability?, shown: YearMonth): YearMonth {
+        val nights = availability?.bookedNights.orEmpty()
+        if (nights.any { YearMonth.from(it) == shown }) return shown
+        val next = nights.filter { !YearMonth.from(it).isBefore(shown) }.minOrNull() ?: return shown
+        return YearMonth.from(next)
     }
 
     companion object {

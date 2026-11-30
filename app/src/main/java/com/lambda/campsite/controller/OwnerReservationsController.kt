@@ -114,7 +114,9 @@ class OwnerReservationsController(
     val state: StateFlow<OwnerReservationsUiState> = mutableState.asStateFlow()
     private var listener: Job? = null
     private val photos = CampsitePhotoLoader(viewModelScope, campsites, images) { campsiteId, url ->
-        mutableState.update { it.copy(photoUrls = it.photoUrls + (campsiteId to url)) }
+        mutableState.update {
+            it.copy(photoUrls = if (url == null) it.photoUrls - campsiteId else it.photoUrls + (campsiteId to url))
+        }
     }
 
     init { observe() }

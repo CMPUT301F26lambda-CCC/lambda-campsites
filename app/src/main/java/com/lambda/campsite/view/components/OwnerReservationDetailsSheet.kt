@@ -7,6 +7,10 @@
  * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
  * Addanki widen the sheet's drag handle touch target (#74), on November 28,
  * 2026. Sashreek Addanki reviewed it.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki show dates as "Dec 14, 2026" on every phone (AppDates), on
+ * November 30, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.components
 
@@ -111,7 +115,7 @@ private fun BookedDaySummary(reservation: Reservation, bookedDate: LocalDate, co
 /** Full set of owner-visible reservation fields, shared by list and calendar. */
 @Composable
 private fun FullOwnerReservationDetails(reservation: Reservation, onDismiss: () -> Unit, completed: Boolean) {
-    val dateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+    val dateFormat = AppDates.medium
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
         .padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {

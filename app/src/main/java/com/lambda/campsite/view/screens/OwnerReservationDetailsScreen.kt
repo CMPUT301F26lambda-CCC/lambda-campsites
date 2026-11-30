@@ -7,9 +7,14 @@
  * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
  * Addanki show the campsite's photo at the top on November 30, 2026.
  * Sashreek Addanki reviewed it.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki show dates as "Dec 14, 2026" on every phone (AppDates), on
+ * November 30, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
+import com.lambda.campsite.view.components.AppDates
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -87,7 +92,7 @@ fun OwnerReservationDetailsScreen(
 ) {
     BackHandler(enabled = state.confirmingId != reservation.id) { onBack() }
     val snackbar = remember { SnackbarHostState() }
-    val dateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+    val dateFormat = AppDates.medium
     val rejectedMessage = stringResource(R.string.owner_reservation_rejected)
     LaunchedEffect(state.rejectedId) {
         if (state.rejectedId == reservation.id) {

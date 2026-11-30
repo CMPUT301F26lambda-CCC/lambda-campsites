@@ -10,6 +10,11 @@
  * and status, one card for the details, "Not given." for a missing email,
  * outlined remove buttons, and the mint sheet filling the screen, on
  * November 29, 2026. Sashreek Addanki reviewed it.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki have TalkBack read the back arrow as Back, since it returns to
+ * the admin list and not to campsite search, on November 30, 2026.
+ * Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -122,7 +127,7 @@ fun AdminProfileDetailsContent(
             navigationIcon = {
                 IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack,
-                        stringResource(R.string.entrant_campsite_back))
+                        stringResource(R.string.back_button))
                 }
             },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = ForestGreen,

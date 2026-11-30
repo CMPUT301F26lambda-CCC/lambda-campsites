@@ -9,6 +9,10 @@
  * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
  * Addanki name the image on each Remove button for TalkBack (#46), on
  * November 29, 2026. Sashreek Addanki reviewed it.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki show the uploader's name, not the campsite's, on November 30, 2026.
+ * Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -219,7 +223,7 @@ private fun AdminImageListRow(image: Image, state: AdminImageListUiState, onRemo
 /** Whose upload this image is, from its document's `ownerId` (US 03.06.01). */
 @Composable
 private fun uploaderLabel(image: Image, owner: ImageOwnerInfo?) =
-    owner?.name?.takeIf { it.isNotBlank() }?.let {
+    owner?.uploaderName?.takeIf { it.isNotBlank() }?.let {
         stringResource(R.string.admin_image_uploaded_by_format, it)
     } ?: stringResource(R.string.admin_image_uploader_unknown)
 

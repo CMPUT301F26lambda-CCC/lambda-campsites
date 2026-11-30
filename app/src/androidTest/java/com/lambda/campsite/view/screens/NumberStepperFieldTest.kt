@@ -11,6 +11,8 @@
  */
 package com.lambda.campsite.view.screens
 
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -52,11 +54,24 @@ class NumberStepperFieldTest {
         compose.onNodeWithText("Number of winners").assertTextContains("42")
     }
 
-    @Test fun aNumberOverTheLimitShowsTheLimit() {
+    @Test fun aNumberOverTheLimitShowsTheLimitOnceDone() {
         show()
         compose.onNodeWithText("Number of winners").performTextReplacement("150")
         compose.runOnIdle { assertEquals(100, value) }
+        compose.onNodeWithText("Number of winners").performImeAction()
         compose.onNodeWithText("Number of winners").assertTextContains("100")
+    }
+
+    @Test fun typingPastAMinimumKeepsTheDigits() {
+        compose.setContent {
+            NumberStepperField(label = "Waiting-list capacity", value = value,
+                onValueChange = { value = it.coerceIn(12, 1000) },
+                decreaseLabel = "Lower", increaseLabel = "Raise")
+        }
+        compose.onNodeWithText("Waiting-list capacity").performTextReplacement("")
+        compose.onNodeWithText("Waiting-list capacity").performTextInput("3")
+        compose.onNodeWithText("Waiting-list capacity").performTextInput("0")
+        compose.runOnIdle { assertEquals(30, value) }
     }
 
     @Test fun minusAndPlusStillStepByOne() {

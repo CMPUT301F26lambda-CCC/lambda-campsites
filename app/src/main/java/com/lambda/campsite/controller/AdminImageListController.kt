@@ -7,6 +7,10 @@
  * this Flow 24 image list controller, its owner lookup and its removal
  * states, following AdminCampsiteModerationController; human review is
  * pending.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki name the person who uploaded each image, instead of the campsite,
+ * on November 30, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.controller
 
@@ -53,11 +57,14 @@ enum class ImageOwnerKind {
  * @property name the campsite's or person's name, or `null` when [kind] is
  *   [ImageOwnerKind.UNUSED].
  * @property ownerId the image document's uploader, for the details line.
+ * @property uploaderName the uploader's name, for "Uploaded by …", or `null`
+ *   when nobody with that ID has a name.
  */
 data class ImageOwnerInfo(
     val kind: ImageOwnerKind,
     val name: String?,
     val ownerId: String,
+    val uploaderName: String? = null,
 )
 
 /**
@@ -196,18 +203,22 @@ class AdminImageListController(
         profiles: List<Profile>,
     ): Map<String, ImageOwnerInfo> {
         val owners = mutableMapOf<String, ImageOwnerInfo>()
+        // "Uploaded by" names a person: the campsite's owner, not the campsite.
+        val names = profiles.associate { it.deviceId to it.name.takeIf(String::isNotBlank) }
         campsites.forEach { campsite ->
             campsite.imageId?.let { imageId ->
-                owners[imageId] = ImageOwnerInfo(ImageOwnerKind.CAMPSITE, campsite.name, campsite.ownerId)
+                owners[imageId] = ImageOwnerInfo(ImageOwnerKind.CAMPSITE, campsite.name, campsite.ownerId,
+                    campsite.ownerName.takeIf(String::isNotBlank) ?: names[campsite.ownerId])
             }
         }
         profiles.forEach { profile ->
             profile.imageId?.let { imageId ->
-                owners[imageId] = ImageOwnerInfo(ImageOwnerKind.PROFILE, profile.name, profile.deviceId)
+                owners[imageId] = ImageOwnerInfo(ImageOwnerKind.PROFILE, profile.name, profile.deviceId,
+                    profile.name.takeIf(String::isNotBlank))
             }
         }
         images.forEach { image ->
-            owners.getOrPut(image.id) { ImageOwnerInfo(ImageOwnerKind.UNUSED, null, image.ownerId) }
+            owners.getOrPut(image.id) { ImageOwnerInfo(ImageOwnerKind.UNUSED, null, image.ownerId, names[image.ownerId]) }
         }
         return owners
     }
