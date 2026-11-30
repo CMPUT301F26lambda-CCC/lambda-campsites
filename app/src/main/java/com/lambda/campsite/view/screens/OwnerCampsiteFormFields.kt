@@ -8,6 +8,10 @@
  * move focus to the first field with an error after Save (#80, #81), and
  * show the picked location on a real map (US 02.01.02), on November 28,
  * 2026. Sashreek Addanki reviewed it.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki let the owner type the max occupancy on November 30, 2026.
+ * Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -33,11 +37,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -65,6 +67,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.lambda.campsite.R
+import com.lambda.campsite.view.components.NumberStepperField
 import com.lambda.campsite.controller.CampsiteFormData
 import com.lambda.campsite.model.CampsiteRequiredField
 import com.lambda.campsite.view.theme.CampField
@@ -206,23 +209,19 @@ internal fun OwnerCampsiteFormFields(
         placeholder = { Text(stringResource(R.string.placeholder_description)) },
         minLines = 3, modifier = Modifier.fillMaxWidth(), enabled = !form.isSaving,
     )
-    // TalkBack reads the label and count as one stop, and reads the new count
-    // after each tap (US 04.07.01). The buttons stay stops of their own.
-    Row(verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
-        Text(stringResource(R.string.label_max_occupancy_required), modifier = Modifier.weight(1f))
-        FilledTonalIconButton(onClick = { actions.occupancy(form.maxOccupancy - 1) }, enabled = !form.isSaving) {
-            Icon(Icons.Default.Remove, contentDescription = stringResource(R.string.action_fewer_guests))
-        }
-        Text(form.maxOccupancy.toString(), modifier = Modifier.padding(horizontal = 14.dp))
-        FilledTonalIconButton(onClick = { actions.occupancy(form.maxOccupancy + 1) }, enabled = !form.isSaving) {
-            Icon(Icons.Default.Add, contentDescription = stringResource(R.string.action_more_guests))
-        }
-    }
-    if (CampsiteRequiredField.MAX_OCCUPANCY in form.requiredFieldErrors) {
-        Text(stringResource(R.string.supporting_max_occupancy), color = MaterialTheme.colorScheme.error,
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-    }
+    NumberStepperField(
+        label = stringResource(R.string.label_max_occupancy_required),
+        value = form.maxOccupancy,
+        onValueChange = actions.occupancy,
+        decreaseLabel = stringResource(R.string.action_fewer_guests),
+        increaseLabel = stringResource(R.string.action_more_guests),
+        enabled = !form.isSaving,
+        errorText = if (CampsiteRequiredField.MAX_OCCUPANCY in form.requiredFieldErrors) {
+            stringResource(R.string.supporting_max_occupancy)
+        } else null,
+        maxDigits = 3,
+        modifier = Modifier.fillMaxWidth(),
+    )
     HorizontalDivider()
 
     FormSectionTitle(stringResource(R.string.section_availability))
