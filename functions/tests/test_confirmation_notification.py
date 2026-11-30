@@ -1,6 +1,10 @@
 # Purpose: Exercises Flow 21 receipts and duplicate/failure handling (#201, #56).
 # Outstanding issues: Deployed FCM delivery is not exercised by emulator tests.
 # AI use: GPT-6 through Codex assisted Lalith Valluru with these tests.
+#
+# Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
+# Sashreek Addanki check the stay dates as written out, like Jul 2, 2027, on November 30, 2026. Sashreek Addanki
+# reviewed it.
 from types import SimpleNamespace
 from datetime import datetime, timedelta, timezone
 import pytest
@@ -31,7 +35,7 @@ def test_confirmation_contains_booking_details_and_is_created_once(db):
     assert data['recipientId'] == 'guest'
     assert data['type'] == 'RESERVATION_CONFIRMED'
     assert data['title'] == 'Reservation confirmed'
-    assert all(value in data['body'] for value in ('Pine Lake', '2027-07-02', '2027-07-04', 'RESERVAT', 'reservation-full-id'))
+    assert all(value in data['body'] for value in ('Pine Lake', 'Stay: Jul 2, 2027 to Jul 4, 2027.', 'RESERVAT', 'reservation-full-id'))
     assert data['read'] is False and data['sentAt'] is not None
     assert main.push_for_notification(db, data) is None
 
@@ -132,7 +136,7 @@ def test_recovery_survives_an_outage_and_a_later_cancellation(admin_db, monkeypa
     main.recover_reservation_confirmations.__wrapped__(None)
     [notice] = list(admin_db.collection('notifications').stream())
     assert notice.to_dict()['type'] == 'RESERVATION_CONFIRMED'
-    assert '2027-07-02' in notice.to_dict()['body']
+    assert 'Jul 2, 2027' in notice.to_dict()['body']
 
 
 def test_recovery_pages_durably_and_returns_to_earlier_new_bookings(db):

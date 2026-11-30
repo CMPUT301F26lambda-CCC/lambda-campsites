@@ -20,6 +20,10 @@
 # Sashreek Addanki add the tests for a lottery that can't be drawn and for
 # one reopened after the query found it, on November 1, 2026. Sashreek
 # Addanki reviewed them.
+#
+# Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
+# Sashreek Addanki check the notice's last day to join instead of an ISO time, on November 30, 2026. Sashreek Addanki
+# reviewed it.
 """Tests for draw_lotteries, against the Firestore emulator (US 02.05.01).
 
 Run with the Firebase emulators started (`firebase emulators:start`) and,
@@ -125,7 +129,7 @@ def test_draw_metadata_is_immutable_on_retry_and_keeps_public_campsite_names(db)
     for notice in _notifications(db):
         assert notice["lotteryId"] == lottery_ref.id
         assert "Demo Campsite" in notice["body"]
-        assert now.isoformat() in notice["body"]
+        assert f"to {main._notice_date(now - timedelta(microseconds=1))}." in notice["body"]
     main._draw_lottery(db, lottery_ref, now + timedelta(minutes=5))
     assert lottery_ref.get().to_dict() == original
     assert len(_notifications(db)) == 2

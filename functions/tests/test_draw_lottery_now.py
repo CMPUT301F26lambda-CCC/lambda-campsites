@@ -11,6 +11,10 @@
 # Sashreek Addanki write these tests on November 29, 2026, following
 # test_draw_lotteries.py and test_waiting_list_contacts.py. It helped with
 # the test cases and the Python code. Sashreek Addanki reviewed them.
+#
+# Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
+# Sashreek Addanki check the notices' last day to join instead of ISO times, on November 30, 2026. Sashreek Addanki
+# reviewed it.
 """Tests for draw_lottery_now, against the Firestore emulator (US 02.05.01)."""
 
 from datetime import datetime, timedelta, timezone
@@ -39,13 +43,15 @@ def test_an_owner_draws_their_open_lottery_straight_away(db):
     notifications = _notifications(db)
     assert len(notifications) == 4
     assert sum(1 for n in notifications if n["type"] == "WIN") == 2
-    assert all(now.isoformat() in n["body"] for n in notifications)
+    # The owner drew today, so today is the last day anyone could join.
+    assert all(f"to {_last_day(now)}." in n["body"] for n in notifications)
+    assert not any(now.isoformat() in n["body"] for n in notifications)
 
 
 def test_an_already_closed_registration_keeps_its_closing_time(db):
     # The schedule hasn't drawn it yet, so the button is still there.
     now = datetime.now(timezone.utc)
-    closed = now - timedelta(hours=2)
+    closed = now - timedelta(days=2)
     _seed_owner(db, "owner-1")
     lottery_ref = _create_lottery(db, number_of_winners=1, registration_closes=closed)
     _create_entries(lottery_ref, ["alice", "bob"])
@@ -56,8 +62,8 @@ def test_an_already_closed_registration_keeps_its_closing_time(db):
     assert lottery["status"] == "DRAWN"
     assert abs(lottery["registrationCloses"].timestamp() - closed.timestamp()) < 0.001
     notifications = _notifications(db)
-    assert all(closed.isoformat() in n["body"] for n in notifications)
-    assert not any(now.isoformat() in n["body"] for n in notifications)
+    assert all(f"to {_last_day(closed)}." in n["body"] for n in notifications)
+    assert not any(f"to {_last_day(now)}." in n["body"] for n in notifications)
 
 
 def test_a_co_owner_can_draw_a_shared_lottery(db):
@@ -195,3 +201,8 @@ def _entry_statuses(lottery_ref):
 
 def _notifications(db):
     return [doc.to_dict() for doc in db.collection("notifications").stream()]
+
+
+def _last_day(closes):
+    """The last day to join a registration that closes at `closes`, as a notice writes it."""
+    return main._notice_date(closes - timedelta(microseconds=1))
