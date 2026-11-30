@@ -1,20 +1,28 @@
 /*
  * Purpose: shows swipeable featured campsite cards on entrant Home (Flow 29).
  * Outstanding issues: None known.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki make every card the same height, with View details at the bottom,
+ * a lottery status on every card and a one-line link, on November 30, 2026.
+ * Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.LocationOn
@@ -31,12 +39,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -79,9 +89,15 @@ fun FeaturedCampsiteCarousel(state: FeaturedCampsitesUiState, onDetails: (String
             state.campsites.isEmpty() -> Text(stringResource(R.string.featured_empty),
                 style = MaterialTheme.typography.bodyMedium)
             else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(state.campsites, key = { it.id }) { site ->
-                        FeaturedCampsiteCard(site, site.imageId?.let { state.photoUrls[it] }, { onDetails(site.id) })
+                // A few cards at most, so a plain scrolling row can measure them
+                // all and give every card the tallest one's height.
+                Row(Modifier.horizontalScroll(rememberScrollState()).height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    state.campsites.forEach { site ->
+                        key(site.id) {
+                            FeaturedCampsiteCard(site, site.imageId?.let { state.photoUrls[it] }, { onDetails(site.id) },
+                                Modifier.fillMaxHeight())
+                        }
                     }
                 }
                 if (state.failedPhotoIds.isNotEmpty()) {
@@ -92,17 +108,22 @@ fun FeaturedCampsiteCarousel(state: FeaturedCampsitesUiState, onDetails: (String
     }
 }
 
-/** One card shows every campsite detail requested by the featured carousel story. */
+/**
+ * One card shows every campsite detail requested by the featured carousel
+ * story. The carousel makes every card the same height, so View details sits
+ * at the bottom of each.
+ */
 @Composable
-private fun FeaturedCampsiteCard(site: Campsite, photoUrl: String?, onDetails: () -> Unit) {
+private fun FeaturedCampsiteCard(site: Campsite, photoUrl: String?, onDetails: () -> Unit,
+    modifier: Modifier = Modifier) {
     val lottery: LotteryController = viewModel(key = "featured-lottery-${site.id}",
         factory = LotteryController.createFactory(site.id))
     val lotteryState by lottery.state.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { lottery.onRefreshTime() }
     val openLottery = lotteryState.lotteries.any { it.isRegistrationOpen(lotteryState.observedAt) }
-    Card(onClick = onDetails, modifier = Modifier.width(292.dp), shape = RoundedCornerShape(16.dp),
+    Card(onClick = onDetails, modifier = modifier.width(292.dp), shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = CampSurfaceHigh, contentColor = CampOnSurface)) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))) {
                 if (photoUrl != null) AsyncImage(model = photoUrl,
                     contentDescription = stringResource(R.string.featured_photo, site.name),
@@ -114,7 +135,7 @@ private fun FeaturedCampsiteCard(site: Campsite, photoUrl: String?, onDetails: (
                     }
                 }
             }
-            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+            Column(Modifier.weight(1f).fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(site.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
                 FeaturedInfo(Icons.Outlined.LocationOn, site.location)
@@ -126,9 +147,15 @@ private fun FeaturedCampsiteCard(site: Campsite, photoUrl: String?, onDetails: (
                 }
                 Text(site.pricePerNight?.let { stringResource(R.string.price_per_night_format, it) }
                     ?: stringResource(R.string.featured_price_unknown), style = MaterialTheme.typography.bodyMedium)
-                if (openLottery) CampsiteStatusChip(stringResource(R.string.featured_lottery_open), positive = true)
-                Text(stringResource(R.string.featured_card_details, site.name), color = ForestGreen,
-                    style = MaterialTheme.typography.labelLarge, modifier = Modifier.align(Alignment.End))
+                // Every card shows a status, like the search results, so the cards line up.
+                if (!lotteryState.isLoading) CampsiteStatusChip(stringResource(
+                    if (openLottery) R.string.featured_lottery_open else R.string.campsite_no_active_badge), positive = openLottery)
+                Spacer(Modifier.weight(1f))
+                // The link reads "View details"; TalkBack still names the campsite.
+                val detailsLabel = stringResource(R.string.featured_card_details, site.name)
+                Text(stringResource(R.string.entrant_campsite_view_details), color = ForestGreen,
+                    style = MaterialTheme.typography.labelLarge, maxLines = 1,
+                    modifier = Modifier.align(Alignment.End).semantics { contentDescription = detailsLabel })
             }
         }
     }
