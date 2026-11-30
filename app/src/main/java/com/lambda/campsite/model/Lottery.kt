@@ -17,6 +17,11 @@
 // Issue #194: DeepSeek V4.1 Flash Free (DeepSeek), through OpenCode, helped add
 // multi-owner lotteries ([ownerIds], [isOwnedBy] and the owner edit lock); human review pending.
 // Outstanding issues: manual TalkBack review and rules deployment remain pending.
+//
+// Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+// Addanki make [lastDayToJoin] show the closing day itself when registration
+// closed during the day, like after "Close registration and draw now", on
+// November 29, 2026. Sashreek Addanki reviewed it.
 package com.lambda.campsite.model
 
 import com.google.firebase.Timestamp
@@ -159,12 +164,16 @@ data class Lottery(
     /**
      * The last calendar day an entrant can join, in [zone]. Every screen
      * shows the registration period with this, never formatted from
-     * [registrationCloses] directly: it's stored as midnight after this
-     * day (the way [validateDates] expects), so a date read straight from
-     * it shows one day late (US 01.02.01, 02.04.03).
+     * [registrationCloses] directly: the wizard stores it as midnight after
+     * this day (the way [validateDates] expects), so a date read straight
+     * from it shows one day late (US 01.02.01, 02.04.03).
+     *
+     * It's the day of the last moment before the close. A midnight close
+     * gives the day before, and a close during the day, like when the owner
+     * closes registration early and draws (US 02.05.01), gives that day.
      */
     fun lastDayToJoin(zone: ZoneId = ZoneId.systemDefault()): LocalDate =
-        registrationCloses.toInstant().atZone(zone).toLocalDate().minusDays(1)
+        registrationCloses.toInstant().minusNanos(1).atZone(zone).toLocalDate()
 }
 
 /** Why a stored lottery cannot accept the proposed owner edit. */

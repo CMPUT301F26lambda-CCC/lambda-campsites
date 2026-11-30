@@ -27,6 +27,10 @@
 // the waiting-list switch, make each campsite card one checkbox, keep locked
 // date fields one stop, and announce errors (#75, #78, #80, #81), on
 // November 28, 2026. Sashreek Addanki reviewed it.
+//
+// Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+// Addanki name the campsite and its season when the stay misses it, on
+// November 29, 2026. Sashreek Addanki reviewed it.
 package com.lambda.campsite.view.screens
 
 import androidx.compose.foundation.background
@@ -236,8 +240,14 @@ fun NewLotteryScreen(
             }
 
             state.error?.let { error ->
+                val offSeason = state.offSeason
                 Text(
-                    text = stringResource(newLotteryErrorRes(error)),
+                    text = if (error == NewLotteryError.OUTSIDE_SEASON && offSeason != null) {
+                        stringResource(R.string.error_lottery_outside_season_named, offSeason.name,
+                            offSeason.seasonStart.format(WizardDate), offSeason.seasonEnd.format(WizardDate))
+                    } else {
+                        stringResource(newLotteryErrorRes(error))
+                    },
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -696,6 +706,7 @@ internal fun newLotteryErrorRes(error: NewLotteryError): Int = when (error) {
     NewLotteryError.TOO_MANY_CAMPSITES -> R.string.error_lottery_too_many_campsites
     NewLotteryError.MISSING_DATES -> R.string.error_lottery_missing_dates
     NewLotteryError.INVALID_DATES -> R.string.error_lottery_invalid_dates
+    NewLotteryError.OUTSIDE_SEASON -> R.string.error_lottery_outside_season
     NewLotteryError.MISSING_NAME -> R.string.error_lottery_missing_name
     NewLotteryError.CAPACITY_BELOW_JOINED -> R.string.error_lottery_capacity_below_joined
     NewLotteryError.NOT_DRAWABLE -> R.string.error_lottery_not_drawable

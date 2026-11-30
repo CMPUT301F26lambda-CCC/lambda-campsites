@@ -10,6 +10,10 @@
  * helped write the [Lottery.lastDayToJoin] tests; human review pending.
  * Issue #194: DeepSeek V4.1 Flash Free (DeepSeek), through OpenCode, helped test
  * multi-owner membership and the co-owner edit lock; human review pending.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki change the close-during-the-day test to expect that same day, and
+ * add the draw-now case, on November 29, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.model
 
@@ -136,13 +140,25 @@ class LotteryTest {
     }
 
     @Test
-    fun `a close timestamp later in its day still reports the day before as last join day`() {
-        // Every screen reads the day through lastDayToJoin, not the timestamp
-        // directly, so the hour the close is set to can't shift the date shown.
+    fun `a close during the day reports that day as the last join day`() {
+        // Joining stays open until 9 am on June 1, so June 1 is still a day
+        // an entrant can join.
         assertEquals(
-            date("2027-05-31"),
+            date("2027-06-01"),
             lottery.lastDayToJoin(EDMONTON),
         )
+    }
+
+    @Test
+    fun `closing registration early to draw shows the day it closed, not the day before`() {
+        // Draw now stores the moment the owner pressed it. Opened Nov 30 and
+        // closed early later that day must never read as closing on Nov 29.
+        val drawnEarly = lottery.copy(
+            registrationOpens = time("2026-11-30T00:00"),
+            registrationCloses = time("2026-11-30T17:10"),
+            status = LotteryStatus.DRAWN,
+        )
+        assertEquals(date("2026-11-30"), drawnEarly.lastDayToJoin(EDMONTON))
     }
 
     @Test
