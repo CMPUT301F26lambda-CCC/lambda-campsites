@@ -6,6 +6,9 @@
  * (US 02.07.01 to 02.07.03). Human review is pending.
  * AI use: GPT-6 (OpenAI), through Codex, assisted with the rejection
  * confirmation and error state for US 02.08.01. Human review is pending.
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki add the campsite photo lookup on November 30, 2026. Sashreek
+ * Addanki reviewed it.
  */
 package com.lambda.campsite.controller
 
@@ -17,6 +20,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.lambda.campsite.LambdaApplication
 import com.lambda.campsite.model.Reservation
 import com.lambda.campsite.model.ReservationStatus
+import com.lambda.campsite.model.repository.CampsiteRepository
+import com.lambda.campsite.model.repository.ImageRepository
 import com.lambda.campsite.model.repository.ReservationException
 import com.lambda.campsite.model.repository.ReservationRepository
 import java.time.LocalDate
@@ -48,6 +53,8 @@ enum class OwnerRejectionError { NOT_ALLOWED, NOT_FOUND, SAVE_FAILED }
  * @property rejectError a failure the details screen can explain.
  * @property isLoading whether the first repository result is still pending.
  * @property loadFailed whether the live listener failed.
+ * @property photoUrls each campsite's photo download URL, by campsite ID. A
+ * campsite without a photo, or whose photo hasn't loaded, isn't in it.
  */
 data class OwnerReservationsUiState(
     val reservations: List<Reservation> = emptyList(),
@@ -60,6 +67,7 @@ data class OwnerReservationsUiState(
     val rejectError: OwnerRejectionError? = null,
     val isLoading: Boolean = true,
     val loadFailed: Boolean = false,
+    val photoUrls: Map<String, String> = emptyMap(),
 ) {
     /** Reservations still ahead or under way, in check-in order. */
     val active: List<Reservation>
@@ -97,12 +105,17 @@ data class OwnerReservationsUiState(
  */
 class OwnerReservationsController(
     private val repository: ReservationRepository,
+    campsites: CampsiteRepository? = null,
+    images: ImageRepository? = null,
     private val currentDate: () -> LocalDate = LocalDate::now,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(OwnerReservationsUiState(today = currentDate()))
     /** State read by the owner reservations screen. */
     val state: StateFlow<OwnerReservationsUiState> = mutableState.asStateFlow()
     private var listener: Job? = null
+    private val photos = CampsitePhotoLoader(viewModelScope, campsites, images) { campsiteId, url ->
+        mutableState.update { it.copy(photoUrls = it.photoUrls + (campsiteId to url)) }
+    }
 
     init { observe() }
 
@@ -194,6 +207,7 @@ class OwnerReservationsController(
                     mutableState.update {
                         it.copy(reservations = all, isLoading = false, loadFailed = false)
                     }
+                    photos.load(all.map { it.campsiteId })
                 }
         }
     }
@@ -203,7 +217,8 @@ class OwnerReservationsController(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as LambdaApplication
-                OwnerReservationsController(app.container.reservationRepository)
+                OwnerReservationsController(app.container.reservationRepository,
+                    app.container.campsiteRepository, app.container.imageRepository)
             }
         }
     }

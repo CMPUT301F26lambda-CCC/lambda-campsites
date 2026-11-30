@@ -10,10 +10,16 @@
  * Addanki hide the photo placeholder from TalkBack and announce a failed
  * cancellation (#76, #79), on November 28, 2026. Sashreek Addanki reviewed
  * it.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki show the campsite's photo in place of the placeholder, on November
+ * 29, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
 import androidx.activity.result.contract.ActivityResultContracts
 import android.content.ActivityNotFoundException
 import androidx.compose.foundation.Image
@@ -112,7 +118,8 @@ fun EntrantReservationDetailsScreen(
     onMessage: () -> Unit = {},
 ) {
     val state by controller.state.collectAsStateWithLifecycle()
-    val location = campsiteController?.state?.collectAsStateWithLifecycle()?.value?.campsite?.location
+    val campsite = campsiteController?.state?.collectAsStateWithLifecycle()?.value
+    val location = campsite?.campsite?.location
     val snackbar = remember { SnackbarHostState() }
     val cancelledMessage = stringResource(R.string.flow10_cancelled_message)
     val reservation = state.reservation(reservationId)
@@ -177,7 +184,7 @@ fun EntrantReservationDetailsScreen(
     }
     EntrantReservationDetailsContent(reservationId, state, location,
         controller::onCancelRequested, controller::onCancelDismissed, controller::onCancelConfirmed,
-        onBack, controller::onRetry, snackbar, onExport, exportInProgress, onMessage)
+        onBack, controller::onRetry, snackbar, onExport, exportInProgress, onMessage, campsite?.photoUrl)
 }
 
 /** Full-height Figma detail screen, with the shared navigation bar outside it. */
@@ -196,6 +203,7 @@ fun EntrantReservationDetailsContent(
     onExport: (() -> Unit)? = null,
     exportInProgress: Boolean = false,
     onMessage: () -> Unit = {},
+    photoUrl: String? = null,
 ) {
     StatusBarIconStyle(darkIcons = false)
     val reservation = state.reservation(reservationId)
@@ -209,8 +217,12 @@ fun EntrantReservationDetailsContent(
                 navigationIconContentColor = Color.White))
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            // The placeholder isn't a photo, so TalkBack skips it (US 04.03.01).
-            Box(Modifier.fillMaxWidth().height(168.dp).background(ForestGreen).clearAndSetSemantics {},
+            // TalkBack names the campsite's photo, and skips the placeholder,
+            // which isn't a photo (US 04.03.01).
+            if (photoUrl != null && reservation != null) AsyncImage(photoUrl,
+                contentDescription = stringResource(R.string.entrant_campsite_photo, reservation.campsiteName),
+                modifier = Modifier.fillMaxWidth().height(168.dp), contentScale = ContentScale.Crop)
+            else Box(Modifier.fillMaxWidth().height(168.dp).background(ForestGreen).clearAndSetSemantics {},
                 contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {

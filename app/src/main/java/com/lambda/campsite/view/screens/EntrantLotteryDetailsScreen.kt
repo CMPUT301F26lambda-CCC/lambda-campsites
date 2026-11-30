@@ -9,6 +9,9 @@
  * or its regression checks. Follow-up human review remains pending.
  * #169 follow-up, 2026-11-04: Raghav Sethi. GLM 5.3 Flash (Z.ai), through OpenCode,
  * helped switch the registration dates to [Lottery.lastDayToJoin]; human review pending.
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek Addanki
+ * show the campsite's photo at the top on November 30, 2026. Sashreek Addanki
+ * reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -25,14 +28,17 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
 import com.google.firebase.Timestamp
 import com.lambda.campsite.R
 import com.lambda.campsite.controller.*
@@ -126,6 +132,13 @@ fun EntrantLotteryDetailsScreen(controller: LotteryController, campsiteControlle
                 } else if (!campsite.isLoading && campsite.campsite == null) {
                     Text(stringResource(R.string.entrant_campsite_not_available))
                 } else {
+                    campsite.photoUrl?.let { url ->
+                        AsyncImage(url, contentDescription = stringResource(R.string.entrant_campsite_photo,
+                                campsite.campsite?.name.orEmpty()),
+                            modifier = Modifier.fillMaxWidth().height(168.dp).clip(RoundedCornerShape(16.dp)),
+                            contentScale = ContentScale.Crop)
+                        Spacer(Modifier.height(16.dp))
+                    }
                     LotteryContent(state.copy(lotteries = state.lotteries.filter { it.id == lotteryId }),
                         controller::onJoin, controller::onLeave, controller::onRetry, controller::onErrorShown,
                         controller::onNoticeShown, showTitle = false, showNotice = false, campsite = campsite.campsite, feedback = { SnackbarHost(snackbar) })

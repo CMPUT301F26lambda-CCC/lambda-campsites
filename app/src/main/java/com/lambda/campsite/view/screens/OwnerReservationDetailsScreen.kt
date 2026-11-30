@@ -4,6 +4,9 @@
  * Outstanding issues: None known.
  * AI use: GPT-6 (OpenAI), through Codex, assisted with this screen using the
  * read-only Figma rejection mockups. Human review is pending.
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki show the campsite's photo at the top on November 30, 2026.
+ * Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -47,6 +50,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -120,6 +125,12 @@ fun OwnerReservationDetailsScreen(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
+                state.photoUrls[reservation.campsiteId]?.let { url ->
+                    coil3.compose.AsyncImage(url,
+                        contentDescription = stringResource(R.string.entrant_campsite_photo, reservation.campsiteName),
+                        modifier = Modifier.fillMaxWidth().height(168.dp).clip(RoundedCornerShape(16.dp)),
+                        contentScale = ContentScale.Crop)
+                }
                 CampsiteHeading(reservation.campsiteName)
                 DetailSection(stringResource(R.string.owner_reservation_entrant)) {
                     Row(verticalAlignment = Alignment.CenterVertically,

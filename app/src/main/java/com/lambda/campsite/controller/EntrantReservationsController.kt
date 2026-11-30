@@ -4,6 +4,10 @@
  * Feature owner: Sreeman Reddy, Flow 10 (#127), November 2026.
  * AI use: GPT-6 (OpenAI), through Codex, assisted me with the entrant reservation
  * list state and cancellation actions. Human review is pending.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki add the campsite photo lookup on November 30, 2026. Sashreek
+ * Addanki reviewed it.
  */
 package com.lambda.campsite.controller
 
@@ -15,6 +19,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.lambda.campsite.LambdaApplication
 import com.lambda.campsite.model.Reservation
 import com.lambda.campsite.model.ReservationStatus
+import com.lambda.campsite.model.repository.CampsiteRepository
+import com.lambda.campsite.model.repository.ImageRepository
 import com.lambda.campsite.model.repository.ReservationException
 import com.lambda.campsite.model.repository.ReservationRepository
 import java.time.LocalDate
@@ -40,6 +46,8 @@ enum class EntrantCancellationError { NOT_ALLOWED, NOT_FOUND, LOAD_FAILED }
  * @property confirmingId the reservation awaiting the entrant's confirmation.
  * @property cancellingId the reservation whose cancellation transaction is running.
  * @property cancelledId the most recently cancelled reservation, for one result announcement.
+ * @property photoUrls each campsite's photo download URL, by campsite ID. A
+ * campsite without a photo, or whose photo hasn't loaded, isn't in it.
  */
 data class EntrantReservationsUiState(
     val reservations: List<Reservation> = emptyList(),
@@ -51,6 +59,7 @@ data class EntrantReservationsUiState(
     val cancelError: EntrantCancellationError? = null,
     val isLoading: Boolean = true,
     val loadFailed: Boolean = false,
+    val photoUrls: Map<String, String> = emptyMap(),
 ) {
     /** Confirmed current and future stays, soonest check-in first. */
     val active: List<Reservation>
@@ -83,12 +92,17 @@ data class EntrantReservationsUiState(
  */
 class EntrantReservationsController(
     private val repository: ReservationRepository,
+    private val campsites: CampsiteRepository? = null,
+    private val images: ImageRepository? = null,
     private val currentDate: () -> LocalDate = LocalDate::now,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(EntrantReservationsUiState(today = currentDate()))
     /** Live state shared by the tab root and pushed details route. */
     val state: StateFlow<EntrantReservationsUiState> = mutableState.asStateFlow()
     private var listener: Job? = null
+    private val photos = CampsitePhotoLoader(viewModelScope, campsites, images) { campsiteId, url ->
+        mutableState.update { it.copy(photoUrls = it.photoUrls + (campsiteId to url)) }
+    }
 
     init { observe() }
 
@@ -169,6 +183,7 @@ class EntrantReservationsController(
                 .collect { reservations ->
                     mutableState.update { it.copy(reservations = reservations,
                         isLoading = false, loadFailed = false) }
+                    photos.load(reservations.map { it.campsiteId })
                 }
         }
     }
@@ -178,7 +193,8 @@ class EntrantReservationsController(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as LambdaApplication
-                EntrantReservationsController(app.container.reservationRepository)
+                EntrantReservationsController(app.container.reservationRepository,
+                    app.container.campsiteRepository, app.container.imageRepository)
             }
         }
     }

@@ -4,12 +4,20 @@
  * Feature owner: Sreeman Reddy, Flow 10 (#127), November 2026.
  * AI use: GPT-6 (OpenAI), through Codex, assisted me with these regression tests.
  * Human review is pending.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki write the campsite photo tests on November 30, 2026. Sashreek
+ * Addanki reviewed them.
  */
 package com.lambda.campsite.controller
 
 import com.google.firebase.Timestamp
+import com.lambda.campsite.model.Campsite
+import com.lambda.campsite.model.Image
 import com.lambda.campsite.model.Reservation
 import com.lambda.campsite.model.ReservationStatus
+import com.lambda.campsite.model.repository.FakeCampsiteRepository
+import com.lambda.campsite.model.repository.FakeImageRepository
 import com.lambda.campsite.model.repository.FakeReservationRepository
 import com.lambda.campsite.model.repository.ReservationException
 import com.lambda.campsite.testutil.MainDispatcherRule
@@ -46,6 +54,29 @@ class EntrantReservationsControllerTest {
         assertEquals(setOf("completed", "cancelled", "rejected"),
             controller.state.value.visibleReservations.map { it.id }.toSet())
         assertFalse(controller.state.value.reservations.any { it.id == "another-guest" })
+    }
+
+    @Test fun `each booked campsite gets its photo URL`() {
+        val campsites = FakeCampsiteRepository(initial = listOf(
+            Campsite("site-1", "owner-1", "Aspen Hollow", "Alberta", imageId = "photo-1"),
+            Campsite("site-2", "owner-1", "Birch Bay", "Alberta")))
+        val images = FakeImageRepository(initial = listOf(Image("photo-1", "owner-1")))
+        val stays = listOf(stay("one", 1, 3), stay("two", -5, -2), stay("three", 4, 6).copy(campsiteId = "site-2"))
+        val controller = EntrantReservationsController(
+            FakeReservationRepository(myUserId = "entrant-1", initial = stays), campsites, images) { today }
+
+        assertEquals(mapOf("site-1" to "fake://images/photo-1.jpg"), controller.state.value.photoUrls)
+    }
+
+    @Test fun `a photo whose file is missing keeps the tent`() {
+        val campsites = FakeCampsiteRepository(initial = listOf(
+            Campsite("site-1", "owner-1", "Aspen Hollow", "Alberta", imageId = "photo-1")))
+        val images = FakeImageRepository(initial = listOf(Image("photo-1", "owner-1"))).apply { missingFiles += "photo-1" }
+        val controller = EntrantReservationsController(
+            FakeReservationRepository(myUserId = "entrant-1", initial = listOf(stay("one", 1, 3))), campsites, images) { today }
+
+        assertTrue(controller.state.value.photoUrls.isEmpty())
+        assertEquals(1, controller.state.value.active.size)
     }
 
     @Test fun `cancellation needs confirmation and moves stay into past with nights freed`() {

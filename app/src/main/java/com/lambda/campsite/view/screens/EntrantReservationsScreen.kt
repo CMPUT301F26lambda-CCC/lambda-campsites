@@ -7,6 +7,9 @@
  */
 // Booking integration: Lalith Valluru, 2026-11-04. OpenAI GPT-6 through Codex assisted
 // with the winner-offers entry point while preserving Flow 10 history. Review pending.
+// Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek Addanki
+// show each campsite's photo on the cards on November 30, 2026. Sashreek Addanki
+// reviewed it.
 package com.lambda.campsite.view.screens
 
 import androidx.compose.foundation.Image
@@ -46,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -59,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
 import com.lambda.campsite.R
 import com.lambda.campsite.controller.EntrantReservationTab
 import com.lambda.campsite.controller.EntrantReservationsController
@@ -142,7 +147,9 @@ fun EntrantReservationsContent(
                     else -> LazyColumn(contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(visible, key = Reservation::id) { reservation ->
-                            EntrantReservationCard(reservation, state.today) { onReservationClick(reservation.id) }
+                            EntrantReservationCard(reservation, state.today, state.photoUrls[reservation.campsiteId]) {
+                                onReservationClick(reservation.id)
+                            }
                         }
                     }
                 }
@@ -176,16 +183,22 @@ private fun EntrantReservationSegments(selected: EntrantReservationTab,
     }
 }
 
-/** Reservation card; the tent and chevron are exact shared Figma assets. */
+/**
+ * Reservation card; the tent and chevron are exact shared Figma assets. The
+ * campsite's photo takes the tent's place once it has loaded. It's
+ * decorative, since the campsite's name is right next to it.
+ */
 @Composable
 private fun EntrantReservationCard(reservation: Reservation, today: java.time.LocalDate,
-    onClick: () -> Unit) {
+    photoUrl: String?, onClick: () -> Unit) {
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = CampSurfaceHigh)) {
         Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)).background(CampField),
                 contentAlignment = Alignment.Center) {
-                Image(painterResource(R.drawable.flow11_tent), null, Modifier.size(24.dp))
+                if (photoUrl != null) AsyncImage(photoUrl, contentDescription = null,
+                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                else Image(painterResource(R.drawable.flow11_tent), null, Modifier.size(24.dp))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(reservation.campsiteName, style = MaterialTheme.typography.titleMedium)
