@@ -41,6 +41,8 @@ class AdminMessageLogControllerTest {
     private val fromOwner = Message(id = "m1", senderId = "owner-1", text = "Hi there", sentAt = Timestamp(1, 0))
     private val fromGuest = Message(id = "m2", senderId = "guest-1", text = "On my way", sentAt = Timestamp(2, 0))
 
+    private val laterFromOwner = Message(id = "m3", senderId = "owner-1", text = "Gate code is 1234", sentAt = Timestamp(3, 0))
+
     private fun profiles() = FakeProfileRepository(Profile(deviceId = "admin-1", name = "Admin", email = "")).also {
         it.otherProfiles.value = listOf(
             Profile(deviceId = "owner-1", name = "Alex Kim", email = ""),
@@ -54,15 +56,13 @@ class AdminMessageLogControllerTest {
 
     private fun AdminMessageLogController.ids() = state.value.rows.map { it.id }
 
-    @Test fun `the log lists every message with resolved names newest first`() {
-        val control = AdminMessageLogController(conversations(fromOwner, fromGuest), profiles())
+    @Test fun `the log lists only owner-to-entrant messages with resolved names newest first`() {
+        val control = AdminMessageLogController(conversations(fromOwner, fromGuest, laterFromOwner), profiles())
 
         val rows = control.state.value.rows
-        assertEquals(listOf("res-1/m2", "res-1/m1"), rows.map { it.id })
-        assertEquals("Jordan Lee", rows[0].senderName)
-        assertEquals("Alex Kim", rows[0].recipientName)
-        assertEquals("Alex Kim", rows[1].senderName)
-        assertEquals("Jordan Lee", rows[1].recipientName)
+        assertEquals(listOf("res-1/m3", "res-1/m1"), rows.map { it.id })
+        assertEquals("Alex Kim", rows[0].senderName)
+        assertEquals("Jordan Lee", rows[0].recipientName)
         assertFalse(control.state.value.isLoading)
     }
 
@@ -71,8 +71,8 @@ class AdminMessageLogControllerTest {
         val control = AdminMessageLogController(repository, profiles())
 
         repository.receiveElsewhere("res-1", fromGuest)
-
-        assertEquals(listOf("res-1/m2", "res-1/m1"), control.ids())
+        repository.receiveElsewhere("res-1", laterFromOwner)
+        assertEquals(listOf("res-1/m3", "res-1/m1"), control.ids())
     }
 
     @Test fun `a name that cant be resolved falls back to the ID`() {
@@ -86,23 +86,20 @@ class AdminMessageLogControllerTest {
     }
 
     @Test fun `searching by sender or recipient name shows only matches, and clearing shows them all`() {
-        val control = AdminMessageLogController(conversations(fromOwner, fromGuest), profiles())
+        val control = AdminMessageLogController(conversations(fromOwner, fromGuest, laterFromOwner), profiles())
 
-        // Typing alone doesn't change the list.
         control.onQueryChanged("JORDAN")
-        assertEquals(listOf("res-1/m2", "res-1/m1"), control.ids())
+        assertEquals(listOf("res-1/m3", "res-1/m1"), control.ids())
 
-        // Pressing search applies it, ignoring capital letters.
         control.onSearch()
-        assertEquals(listOf("res-1/m1", "res-1/m2"), control.ids().sorted())
+        assertEquals(listOf("res-1/m3", "res-1/m1"), control.ids())
 
-        // A search with no match shows nothing.
         control.onQueryChanged("nobody")
         control.onSearch()
         assertTrue(control.ids().isEmpty())
 
         control.onClearSearch()
-        assertEquals(listOf("res-1/m2", "res-1/m1"), control.ids())
+        assertEquals(listOf("res-1/m3", "res-1/m1"), control.ids())
         assertEquals("", control.state.value.query)
     }
 

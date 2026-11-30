@@ -1,6 +1,6 @@
 /*
- * Purpose: the admin's message log (US 03.12.01, #50). It listens to every
- * message across every conversation, newest first, resolves each one's
+ * Purpose: the admin's message log (US 03.12.01, #50). It listens to every message an owner sent
+ * to an entrant, newest first, resolves each one's
  * sender and recipient to their profile name, and lets the admin search by
  * either, applied on search like the notification log's recipient search.
  *
@@ -9,6 +9,10 @@
  * AI use: Claude Sonnet 5 (Anthropic), used through Claude Code, helped
  * write this file in November 2026, following AdminNotificationLogController's
  * pattern.
+ *
+ * Harmanjoth Kaur, November 2026: Claude Opus 5.5 (Anthropic), through Claude
+ * Code, helped limit the log to owner-to-entrant messages (US 03.12.01), from
+ * review feedback on #220.
  */
 package com.lambda.campsite.controller
 
@@ -68,13 +72,13 @@ data class AdminMessageLogUiState(
 )
 
 /**
- * Shows the admin every message across every conversation, with each
+ * Shows the admin every message an owner sent to an entrant, with each
  * side's name instead of their ID, and lets them search it by sender or
  * recipient (US 03.12.01).
  *
  * The list is live, so a message sent while the log is open appears
- * straight away. A message's recipient is worked out from its
- * conversation: whichever of the owner or guest didn't send it.
+ * straight away. Only messages the campsite's owner sent are shown, so each one's recipient
+ * is the conversation's guest, the entrant.
  *
  * @param conversationRepository where every conversation and message comes from.
  * @param profileRepository where every profile's name comes from.
@@ -127,8 +131,8 @@ class AdminMessageLogController(
                 messages.mapNotNull { entry ->
                     val conversation = conversationsById[entry.reservationId] ?: return@mapNotNull null
                     val senderId = entry.message.senderId
-                    val recipientId =
-                        if (senderId == conversation.ownerId) conversation.guestId else conversation.ownerId
+                    if (senderId != conversation.ownerId) return@mapNotNull null
+                    val recipientId = conversation.guestId
                     AdminMessageLogRow(
                         id = "${entry.reservationId}/${entry.message.id}",
                         senderName = namesById[senderId]?.takeIf { it.isNotBlank() } ?: senderId,

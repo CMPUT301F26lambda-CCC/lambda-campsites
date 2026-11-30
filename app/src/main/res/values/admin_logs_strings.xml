@@ -42,7 +42,7 @@
     <string name="admin_logs_messages_no_match_title">No matching messages</string>
     <string name="admin_logs_messages_no_match_body">Nothing matches “%1$s”. Try another sender or recipient.</string>
     <string name="admin_logs_messages_live">New messages appear as they are sent.</string>
-    <string name="admin_logs_type_message">Message</string>
+    <string name="admin_logs_type_message">Owner message</string>
     <string name="admin_logs_sender_to_recipient">%1$s → %2$s</string>
     <plurals name="admin_logs_message_count">
         <item quantity="one">%d message · newest first</item>
