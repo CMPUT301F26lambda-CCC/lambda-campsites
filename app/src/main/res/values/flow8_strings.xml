@@ -32,6 +32,13 @@
     <string name="flow8_count">Unread notifications: %1$d</string>
     <string name="flow8_today">Today</string>
     <string name="flow8_earlier">Earlier</string>
+    <!-- Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek Addanki with
+         the unread and read sections on November 30, 2026. Sashreek Addanki reviewed them. -->
+    <string name="flow8_section_unread">Unread</string>
+    <string name="flow8_section_read">Read</string>
+    <string name="flow8_message_heading">Message</string>
+    <string name="flow8_campsites_heading">Campsites</string>
+    <string name="flow8_received">Received %1$s</string>
     <string name="flow8_result_title">Lottery result</string>
     <string name="flow8_result_failed">Could not load this lottery. Retry to see its booking options.</string>
     <string name="flow8_stay_period">Stay dates you can book</string>

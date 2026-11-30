@@ -4,6 +4,9 @@
  */
 // Flow 8 update: Lalith Valluru, 2026-11-03.
 // Outstanding issues: manual TalkBack and deployed push delivery checks remain.
+// Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek Addanki
+// change the grouping test to the unread and read sections on November 30, 2026.
+// Sashreek Addanki reviewed it.
 package com.lambda.campsite.view.screens
 
 import androidx.compose.runtime.mutableStateOf
@@ -131,12 +134,12 @@ class InboxScreenTest {
         }
     }
 
-    @Test fun inboxGroupsActualTodayAndEarlierDatesWithoutShowingEmptyGroups() {
+    @Test fun inboxPutsUnreadFirstAndReadBelowWithoutShowingEmptyGroups() {
         launch()
-        compose.onNodeWithText(text(R.string.flow8_today)).assertIsDisplayed()
-        compose.onNodeWithText(text(R.string.flow8_earlier)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.flow8_section_unread)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.flow8_section_read)).assertIsDisplayed()
         compose.runOnIdle { state.value = state.value.copy(notifications = listOf(lose)) }
-        compose.onNodeWithText(text(R.string.flow8_today)).assertDoesNotExist()
-        compose.onNodeWithText(text(R.string.flow8_earlier)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.flow8_section_unread)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.flow8_section_read)).assertIsDisplayed()
     }
 }

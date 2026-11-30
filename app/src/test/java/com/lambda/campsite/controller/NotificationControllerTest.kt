@@ -7,7 +7,8 @@
 //
 // Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
 // Addanki add the tests for marking a notice read from the list (#83), on
-// November 28, 2026. Sashreek Addanki reviewed them.
+// November 28, 2026, and the unread-first test on November 30, 2026.
+// Sashreek Addanki reviewed them.
 package com.lambda.campsite.controller
 
 import com.google.firebase.Timestamp
@@ -36,6 +37,18 @@ class NotificationControllerTest {
         assertEquals(listOf(win, lose), control.state.value.notifications)
         assertEquals(2, control.state.value.unreadCount)
         assertFalse(control.state.value.isLoading)
+    }
+
+    @Test fun `unread notices come first, and opening one moves it to read`() {
+        val older = win.copy(id = "older", sentAt = Timestamp(500, 0))
+        val seen = lose.copy(id = "seen", sentAt = Timestamp(3000, 0), read = true)
+        val control = NotificationController(FakeNotificationRepository(initial = listOf(older, seen, win, lose)))
+        assertEquals(listOf("win", "lose", "older"), control.state.value.unread.map { it.id })
+        assertEquals(listOf("seen"), control.state.value.read.map { it.id })
+
+        control.onOpen("lose")
+        assertEquals(listOf("win", "older"), control.state.value.unread.map { it.id })
+        assertEquals(listOf("seen", "lose"), control.state.value.read.map { it.id })
     }
 
     @Test fun `empty inbox completes loading and new notices arrive live`() {
