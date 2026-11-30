@@ -31,6 +31,10 @@
 // Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
 // Addanki name the campsite and its season when the stay misses it, on
 // November 29, 2026. Sashreek Addanki reviewed it.
+//
+// Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+// Addanki let the owner type the number of winners and the waiting-list
+// capacity, on November 30, 2026. Sashreek Addanki reviewed it.
 package com.lambda.campsite.view.screens
 
 import androidx.compose.foundation.background
@@ -49,11 +53,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -61,7 +63,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -90,6 +91,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lambda.campsite.R
+import com.lambda.campsite.view.components.NumberStepperField
 import com.lambda.campsite.controller.NewLotteryController
 import com.lambda.campsite.controller.NewLotteryError
 import com.lambda.campsite.controller.NewLotteryUiState
@@ -513,13 +515,14 @@ private fun SettingsStep(controller: NewLotteryController, state: NewLotteryUiSt
         modifier = Modifier.fillMaxWidth(),
     )
 
-    StepperCard(
+    NumberStepperField(
         label = stringResource(R.string.new_lottery_number_of_winners),
         value = state.numberOfWinners,
+        onValueChange = controller::onWinnersChange,
         decreaseLabel = stringResource(R.string.new_lottery_fewer_winners),
         increaseLabel = stringResource(R.string.new_lottery_more_winners),
-        onDecrease = { controller.onWinnersChange(state.numberOfWinners - 1) },
-        onIncrease = { controller.onWinnersChange(state.numberOfWinners + 1) },
+        maxDigits = 3,
+        modifier = Modifier.fillMaxWidth(),
     )
 
     OutlinedCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(8.dp)) {
@@ -539,14 +542,15 @@ private fun SettingsStep(controller: NewLotteryController, state: NewLotteryUiSt
     }
 
     if (state.limitWaitingList) {
-        StepperCard(
+        NumberStepperField(
             label = stringResource(R.string.new_lottery_waiting_list_capacity),
             value = state.capacity,
+            onValueChange = controller::onCapacityChange,
             decreaseLabel = stringResource(R.string.new_lottery_lower_capacity),
             increaseLabel = stringResource(R.string.new_lottery_raise_capacity),
             decreaseEnabled = state.capacity > state.joinedEntrants,
-            onDecrease = { controller.onCapacityChange(state.capacity - 1) },
-            onIncrease = { controller.onCapacityChange(state.capacity + 1) },
+            lockedLabel = stringResource(R.string.new_lottery_locked_icon),
+            modifier = Modifier.fillMaxWidth(),
         )
         if (state.hasJoinedEntrants()) {
             // US 02.04.06: the capacity stays above the entrants already joined.
@@ -557,54 +561,6 @@ private fun SettingsStep(controller: NewLotteryController, state: NewLotteryUiSt
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        }
-    }
-}
-
-/**
- * A "+ / -" number stepper, like the campsite form's max occupancy card. While
- * [decreaseEnabled] is `false`, going down is refused and shown locked
- * (US 02.04.06).
- */
-@Composable
-private fun StepperCard(
-    label: String,
-    value: Int,
-    decreaseLabel: String,
-    increaseLabel: String,
-    onDecrease: () -> Unit,
-    onIncrease: () -> Unit,
-    decreaseEnabled: Boolean = true,
-) {
-    OutlinedCard(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(8.dp),
-    ) {
-        Row(
-            Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // TalkBack reads the label and value as one stop, and reads the new
-            // value after each tap (US 04.07.01).
-            Column(Modifier.weight(1f).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
-                Text(label, style = MaterialTheme.typography.labelMedium)
-                Text(value.toString(), style = MaterialTheme.typography.titleMedium)
-            }
-            if (decreaseEnabled) {
-                FilledTonalIconButton(onClick = onDecrease) {
-                    Icon(Icons.Default.Remove, contentDescription = decreaseLabel)
-                }
-            } else {
-                Icon(
-                    Icons.Default.Lock,
-                    contentDescription = stringResource(R.string.new_lottery_locked_icon),
-                    modifier = Modifier.size(40.dp),
-                )
-            }
-            Spacer(Modifier.width(4.dp))
-            FilledTonalIconButton(onClick = onIncrease) {
-                Icon(Icons.Default.Add, contentDescription = increaseLabel)
-            }
         }
     }
 }
