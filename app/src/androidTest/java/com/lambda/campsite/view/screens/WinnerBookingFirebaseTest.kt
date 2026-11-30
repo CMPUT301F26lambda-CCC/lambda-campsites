@@ -3,6 +3,9 @@
  * Feature owner: Lalith Valluru. Last updated: 2026-11-03.
  * Outstanding issues: manual TalkBack/device review remains pending (#126).
  * AI use: OpenAI GPT-6 (OpenAI), through Codex, assisted with emulator fixtures and assertions; human review pending.
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek Addanki
+ * tap the wins screen's new Choose your dates button on November 30, 2026.
+ * Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -56,7 +59,7 @@ class WinnerBookingFirebaseTest {
         awaitText(text(R.string.flow9_wins_title))
         compose.onNodeWithText(text(R.string.flow9_wins_title)).performClick()
         awaitText(lottery.name)
-        compose.onNodeWithText(text(R.string.flow9_open_win)).performClick()
+        compose.onNodeWithText(text(R.string.flow9_choose_dates)).performClick()
         awaitText(text(R.string.flow9_dates_heading))
     }
     private fun server(path: String) = runBlocking { withTimeout(15_000) {
