@@ -25,6 +25,9 @@
 # - A lottery the draw can't finish is logged and left OPEN instead of
 #   being marked failed. That way nothing about it changes until someone
 #   reads the log and fixes its document, and the next run tries again.
+# - Notice dates are read in Alberta time, where every campsite is. On a
+#   phone in another time zone, the lottery screen can show a last day to
+#   join one day off from the notice.
 #
 # AI use: Claude Opus 5.5 (Anthropic), used through Claude Code, helped write
 # this file in October 2026, starting from the file `firebase init` creates.
@@ -66,6 +69,12 @@
 # Sashreek Addanki add draw_lottery_now, which lets an owner close
 # registration and draw at once, and share the draw between it and
 # draw_lotteries, on November 29, 2026. Sashreek Addanki reviewed it.
+#
+# Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
+# Sashreek Addanki write notice dates like "Sep 17, 2027" instead of ISO
+# text, show a lottery's last day to join instead of the instant it closes,
+# and leave the long reservation ID out of pushes, on November 30, 2026.
+# Sashreek Addanki reviewed it.
 """Cloud Functions for Lambda Campsite.
 
 docs/architecture.md section 4 lists every function: drawLotteries,
@@ -74,10 +83,12 @@ cleanUpProfile and cleanUpImage. Each one gets added here by its own issue.
 """
 
 import random
+import re
 from uuid import UUID
 from hashlib import sha256
 from datetime import date, datetime, timedelta, timezone
 from time import sleep
+from zoneinfo import ZoneInfo
 
 from firebase_admin import firestore, initialize_app, messaging, storage
 from firebase_functions import firestore_fn, logger, scheduler_fn, https_fn
@@ -93,6 +104,30 @@ from google.cloud.firestore_v1.base_query import FieldFilter
 set_global_options(max_instances=10)
 
 initialize_app()
+
+# A push shows its text exactly as written, so notices spell dates out the
+# way the app does, like "Sep 17, 2027", instead of leaving ISO text for the
+# phone. Times are read in Alberta time, where every campsite is.
+NOTICE_ZONE = ZoneInfo("America/Edmonton")
+
+
+def _notice_date(value) -> str:
+    """`value` as a date like "Sep 17, 2027".
+
+    `value` is a date, an ISO date string like the ones reservations store,
+    or a datetime with a time zone, which is read in Alberta time. Anything
+    else comes back as plain text, so a bad value never stops a notice.
+    """
+    if isinstance(value, datetime):
+        value = value.astimezone(NOTICE_ZONE).date()
+    elif isinstance(value, str):
+        try:
+            value = date.fromisoformat(value)
+        except ValueError:
+            return value
+    if not isinstance(value, date):
+        return str(value)
+    return f"{value:%b} {value.day}, {value.year}"
 
 
 # Flow 12 feature owner: Lalith Valluru. OpenAI GPT-6 through Codex assisted
@@ -434,7 +469,11 @@ def _lottery_notification(recipient_id, lottery_name, won, lottery_id, campsite_
         body = f"You weren't selected in the lottery for {lottery_name}."
         notification_type = "LOSE"
     # Keep public campsite labels and the registration period readable even after a lottery is removed.
-    body += f" Campsites: {', '.join(campsite_names)}. Registration: {registration_opens.isoformat()} to {registration_closes.isoformat()}."
+    # Registration closes at the start of the day after its last day, so the
+    # notice ends on the day before, the last day anyone could join.
+    last_day = registration_closes - timedelta(microseconds=1)
+    body += (f" Campsites: {', '.join(campsite_names)}."
+             f" Registration: {_notice_date(registration_opens)} to {_notice_date(last_day)}.")
     return {
         "recipientId": recipient_id,
         "lotteryId": lottery_id,
@@ -476,7 +515,7 @@ def create_confirmation_notification(db, reservation_id, reservation):
         "type": "RESERVATION_CONFIRMED",
         "title": "Reservation confirmed",
         "body": (f"Your reservation at {campsite} is confirmed. "
-                 f"Stay: {reservation.get('checkIn')} to {reservation.get('checkOut')}. "
+                 f"Stay: {_notice_date(reservation.get('checkIn'))} to {_notice_date(reservation.get('checkOut'))}. "
                  f"Reservation number: {number}. Reservation ID: {reservation_id}."),
         "sentAt": firestore.SERVER_TIMESTAMP,
         "read": False,
@@ -687,8 +726,20 @@ def push_for_notification(db, notification):
     # on the token they actually share.
     return messaging.Message(
         token=profile["pushToken"],
-        notification=messaging.Notification(title=notification["title"], body=notification["body"]),
+        notification=messaging.Notification(title=notification["title"],
+                                            body=_push_body(notification["body"])),
     )
+
+
+# The full reservation ID stays in the stored notice, where the app hides
+# it, but it means nothing on a lock screen. The short reservation number
+# before it is what a guest quotes.
+_RESERVATION_ID = re.compile(r"\s*Reservation ID: [^\s.]+\.?")
+
+
+def _push_body(body):
+    """The text a push shows for a notice `body`, without its full reservation ID."""
+    return _RESERVATION_ID.sub("", body).strip()
 
 
 # Clean-up (#113). Firestore never deletes a document's subcollections, or
@@ -799,7 +850,8 @@ def _campsite_removal_notices(db, campsite_id, campsite, today):
             continue
         if data.get("guestId"):
             notices[data["guestId"]] = (f"{name} was removed by an admin, so your reservation from "
-                                        f"{data.get('checkIn')} to {data.get('checkOut')} was cancelled.")
+                                        f"{_notice_date(data.get('checkIn'))} to {_notice_date(data.get('checkOut'))} "
+                                        f"was cancelled.")
 
     record_ref.set({"notices": notices})
     return notices

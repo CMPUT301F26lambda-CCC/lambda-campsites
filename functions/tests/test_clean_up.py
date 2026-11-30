@@ -14,6 +14,10 @@
 # Python syntax. Sashreek Addanki reviewed it. It also helped Sashreek
 # Addanki add the shared-lottery ownerIds test, on November 28, 2026.
 # Sashreek Addanki reviewed it.
+#
+# Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
+# Sashreek Addanki check the cancelled stay's dates as written out, like Dec 10, 2026, on November 30, 2026. Sashreek Addanki
+# reviewed it.
 """Run against the Firestore emulator, like the other Cloud Functions tests."""
 
 from types import SimpleNamespace
@@ -152,7 +156,7 @@ def test_campsite_cleanup_cancels_upcoming_reservations_and_tells_the_guests(db)
     assert status("past") == "CONFIRMED"
     assert status("rejected") == "REJECTED"
     assert db.document("reservations/upcoming").get().to_dict()["cancelledAt"] is not None
-    assert "2026-12-10" in notices_for(db, "guest-1")[0]["body"]
+    assert "from Dec 10, 2026 to Dec 12, 2026" in notices_for(db, "guest-1")[0]["body"]
     assert notices_for(db, "guest-3") == []
     assert notices_for(db, "guest-4") == []
 
@@ -199,7 +203,7 @@ def test_campsite_cleanup_recovers_every_notice_after_a_failed_first_run(db, mon
 
     assert second == ["entrant-1", "guest-1", "owner-1"]
     assert "still in the lottery" in notices_for(db, "entrant-1")[0]["body"]
-    assert "2026-12-10" in notices_for(db, "guest-1")[0]["body"]
+    assert "from Dec 10, 2026 to Dec 12, 2026" in notices_for(db, "guest-1")[0]["body"]
     assert "removed your campsite" in notices_for(db, "owner-1")[0]["body"]
 
 

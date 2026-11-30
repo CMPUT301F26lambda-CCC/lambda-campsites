@@ -14,6 +14,10 @@
 # Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
 # Sashreek Addanki add the deliver_push tests for keeping and clearing a
 # push token, on November 1, 2026. Sashreek Addanki reviewed them.
+#
+# Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
+# Sashreek Addanki add the test that a push leaves out the full reservation ID, on November 30, 2026. Sashreek Addanki
+# reviewed it.
 """Tests for push_for_notification and deliver_push, against the Firestore
 emulator (US 01.10.01).
 
@@ -41,6 +45,17 @@ def test_sends_a_push_when_notifications_are_on(db):
     assert message.token == "token-1"
     assert message.notification.title == notification["title"]
     assert message.notification.body == notification["body"]
+
+
+def test_a_push_leaves_out_the_full_reservation_id(db):
+    _create_profile(db, "alice", push_token="token-1", notifications_on=True)
+    notification = {**_notification(recipient_id="alice"),
+                    "body": "Stay: Jul 2, 2027 to Jul 4, 2027. Reservation number: ABCD1234. Reservation ID: abcd1234xyz."}
+
+    message = main.push_for_notification(db, notification)
+
+    assert message.notification.body == "Stay: Jul 2, 2027 to Jul 4, 2027. Reservation number: ABCD1234."
+    assert "Reservation ID: abcd1234xyz." in notification["body"]
 
 
 def test_skips_when_notifications_are_off(db):
