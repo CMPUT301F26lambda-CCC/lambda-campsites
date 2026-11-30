@@ -9,8 +9,9 @@
  *
  * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
  * Addanki add the draw now tests (US 02.05.01), including a lottery drawn
- * some other way while the confirmation is open, on November 29, 2026.
- * Sashreek Addanki reviewed them.
+ * some other way while the confirmation is open, on November 29, 2026,
+ * and the campsite photo test on November 30, 2026. Sashreek Addanki
+ * reviewed them.
  */
 package com.lambda.campsite.controller
 
@@ -24,6 +25,7 @@ import com.lambda.campsite.testutil.MainDispatcherRule
 import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -67,6 +69,20 @@ class OwnerLotteryDetailsControllerTest {
             campsiteRepository = FakeCampsiteRepository(myUserId = "user-1", initial = listOf(aspen, cedar)),
             drawRepository = draw,
         )
+
+    @Test
+    fun `each campsite in the lottery gets its photo URL`() {
+        val withPhoto = aspen.copy(imageId = "photo-aspen")
+        val controller = OwnerLotteryDetailsController(
+            lotteryId = lottery.id,
+            lotteryRepository = FakeLotteryRepository(myUserId = "user-1", initial = listOf(lottery)),
+            campsiteRepository = FakeCampsiteRepository(myUserId = "user-1", initial = listOf(withPhoto, cedar)),
+            images = com.lambda.campsite.model.repository.FakeImageRepository(
+                initial = listOf(com.lambda.campsite.model.Image("photo-aspen", "user-1"))),
+        )
+        assertEquals("fake://images/photo-aspen.jpg", controller.state.value.photoUrl(withPhoto))
+        assertNull(controller.state.value.photoUrl(cedar))
+    }
 
     @Test
     fun `state shows the lottery, its campsites and its waiting list`() {

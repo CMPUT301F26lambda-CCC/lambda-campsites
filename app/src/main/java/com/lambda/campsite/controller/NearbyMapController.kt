@@ -8,7 +8,8 @@
  * AI use: Claude Opus 5.5 (Anthropic), used through Claude Code, helped
  * Sashreek Addanki write this file on November 29, 2026, following
  * MapLocationController. It helped with the Kotlin code, the state and KDoc.
- * Sashreek Addanki reviewed it.
+ * Sashreek Addanki reviewed it. On November 30, 2026 it helped add each
+ * campsite's photo.
  */
 package com.lambda.campsite.controller
 
@@ -24,6 +25,7 @@ import com.lambda.campsite.model.NearbyCampsites
 import com.lambda.campsite.model.PlaceLocation
 import com.lambda.campsite.model.repository.CampsiteRepository
 import com.lambda.campsite.model.repository.DeviceLocationRepository
+import com.lambda.campsite.model.repository.ImageRepository
 import com.lambda.campsite.model.repository.PlaceSearchRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -54,6 +56,7 @@ import kotlinx.coroutines.launch
  * @property selectedId the campsite whose pin was tapped, or `null`.
  * @property cameraMoves goes up each time the map should move to show the
  *   centre and radius.
+ * @property photoUrls each campsite photo's download URL, by image ID.
  */
 data class NearbyMapUiState(
     val center: PlaceLocation? = null,
@@ -70,7 +73,11 @@ data class NearbyMapUiState(
     val noResults: Boolean = false,
     val selectedId: String? = null,
     val cameraMoves: Int = 0,
+    val photoUrls: Map<String, String> = emptyMap(),
 ) {
+    /** [campsite]'s photo URL, once it has loaded. */
+    fun photoUrl(campsite: Campsite): String? = campsite.imageId?.let(photoUrls::get)
+
     /** The campsite whose pin was tapped, if it's still within the radius. */
     val selected: NearbyCampsite? get() = results.firstOrNull { it.campsite.id == selectedId }
 }
@@ -84,11 +91,13 @@ data class NearbyMapUiState(
  * @param deviceLocation finds the phone's location.
  * @param places looks up the towns and addresses the entrant searches for,
  *   or `null` to offer only the phone's location.
+ * @param images looks up campsite photos, or `null` to show none.
  */
 class NearbyMapController(
     private val campsiteRepository: CampsiteRepository,
     private val deviceLocation: DeviceLocationRepository,
     private val places: PlaceSearchRepository? = null,
+    images: ImageRepository? = null,
 ) : ViewModel() {
 
     private val mutableState = MutableStateFlow(NearbyMapUiState())
@@ -100,6 +109,9 @@ class NearbyMapController(
     private var listener: Job? = null
     private var locating: Job? = null
     private var search: Job? = null
+    private val photos = PhotoUrlLoader(viewModelScope, images) { imageId, url ->
+        mutableState.update { it.copy(photoUrls = it.photoUrls + (imageId to url)) }
+    }
 
     init { observe() }
 
@@ -217,6 +229,7 @@ class NearbyMapController(
             current.copy(results = results,
                 selectedId = current.selectedId?.takeIf { id -> results.any { it.campsite.id == id } })
         }
+        photos.load(mutableState.value.results.map { it.campsite })
     }
 
     companion object {
@@ -229,6 +242,7 @@ class NearbyMapController(
                     application.container.campsiteRepository,
                     application.container.deviceLocationRepository,
                     application.container.placeSearchRepository,
+                    application.container.imageRepository,
                 )
             }
         }

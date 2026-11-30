@@ -11,7 +11,8 @@
  * Addanki add closing registration and drawing now, keep the screen's own
  * state when the listeners send new data, and close the confirmation once
  * the lottery is drawn some other way, on November 29, 2026. Sashreek
- * Addanki reviewed it.
+ * Addanki reviewed it. On November 30, 2026 it helped add each campsite's
+ * photo.
  */
 package com.lambda.campsite.controller
 
@@ -25,6 +26,7 @@ import com.lambda.campsite.model.Campsite
 import com.lambda.campsite.model.Lottery
 import com.lambda.campsite.model.LotteryEntry
 import com.lambda.campsite.model.repository.CampsiteRepository
+import com.lambda.campsite.model.repository.ImageRepository
 import com.lambda.campsite.model.repository.LotteryRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -65,6 +67,7 @@ enum class LotteryDetailsError {
  * @property drawFailed `true` if the last draw now failed and can be tried again.
  * @property drawnNow `true` once this screen's draw now has finished, for the
  *   announcement.
+ * @property photoUrls each campsite photo's download URL, by image ID.
  */
 data class OwnerLotteryDetailsUiState(
     val lottery: Lottery? = null,
@@ -76,7 +79,11 @@ data class OwnerLotteryDetailsUiState(
     val isDrawing: Boolean = false,
     val drawFailed: Boolean = false,
     val drawnNow: Boolean = false,
-)
+    val photoUrls: Map<String, String> = emptyMap(),
+) {
+    /** [campsite]'s photo URL, once it has loaded. */
+    fun photoUrl(campsite: Campsite): String? = campsite.imageId?.let(photoUrls::get)
+}
 
 /**
  * Controller for viewing one lottery's details for its owner (US 02.04.06).
@@ -91,6 +98,7 @@ data class OwnerLotteryDetailsUiState(
  * @param campsiteRepository where each campsite's name comes from.
  * @param drawRepository closes registration and draws the lottery now, or
  *   `null` where drawing now isn't offered.
+ * @param images looks up the campsites' photos, or `null` to show none.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class OwnerLotteryDetailsController(
@@ -98,12 +106,17 @@ class OwnerLotteryDetailsController(
     private val lotteryRepository: LotteryRepository,
     private val campsiteRepository: CampsiteRepository,
     private val drawRepository: LotteryDrawRepository? = null,
+    images: ImageRepository? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(OwnerLotteryDetailsUiState())
 
     /** The current UI state. The screen reads it with `collectAsStateWithLifecycle()`. */
     val state: StateFlow<OwnerLotteryDetailsUiState> = _state.asStateFlow()
+
+    private val photos = PhotoUrlLoader(viewModelScope, images) { imageId, url ->
+        _state.update { it.copy(photoUrls = it.photoUrls + (imageId to url)) }
+    }
 
     init {
         viewModelScope.launch {
@@ -141,6 +154,7 @@ class OwnerLotteryDetailsController(
                         drawFailed = it.drawFailed && stillOpen,
                     )
                 }
+                photos.load(campsites)
             }
         }
     }
@@ -202,6 +216,7 @@ class OwnerLotteryDetailsController(
                     application.container.lotteryRepository,
                     application.container.campsiteRepository,
                     application.container.lotteryDrawRepository,
+                    application.container.imageRepository,
                 )
             }
         }

@@ -27,6 +27,10 @@
 // Addanki refuse stay dates that miss a campsite's season, and read the close
 // day through Lottery.lastDayToJoin, on November 29, 2026. Sashreek Addanki
 // reviewed it.
+//
+// Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+// Addanki look up each campsite's photo for the campsite step, on November 30, 2026.
+// Sashreek Addanki reviewed it.
 package com.lambda.campsite.controller
 
 import androidx.lifecycle.ViewModel
@@ -43,6 +47,7 @@ import com.lambda.campsite.model.repository.LotteryEditException
 import com.lambda.campsite.model.repository.LotteryNotAllowedException
 import com.lambda.campsite.model.LotteryStatus
 import com.lambda.campsite.model.repository.CampsiteRepository
+import com.lambda.campsite.model.repository.ImageRepository
 import com.lambda.campsite.model.repository.LotteryRepository
 import com.lambda.campsite.model.repository.ProfileRepository
 import java.time.LocalDate
@@ -143,6 +148,7 @@ enum class NewLotteryError {
  * @property capacity the waiting-list limit, used only when [limitWaitingList] is `true`.
  * @property error why the last action was refused, or `null` if it was allowed.
  * @property isLoadingCampsites `true` while the owner's campsites are still loading.
+ * @property photoUrls each campsite photo's download URL, by image ID.
  * @property isSaving `true` while the lottery is being saved to Firestore.
  * @property saveFailed `true` if saving the lottery failed.
  */
@@ -172,6 +178,7 @@ data class NewLotteryUiState(
     /** The campsite behind an [NewLotteryError.OUTSIDE_SEASON] error. */
     val offSeason: OffSeasonCampsite? = null,
     val isLoadingCampsites: Boolean = true,
+    val photoUrls: Map<String, String> = emptyMap(),
     val isSaving: Boolean = false,
     val saveFailed: Boolean = false,
     /** True when this wizard is editing an existing, still-open lottery. */
@@ -210,12 +217,14 @@ data class NewLotteryUiState(
  * @param lotteryRepository where the lottery is saved.
  * @param campsiteRepository where the selectable campsites are loaded from.
  * @param profileRepository where the owner's ID comes from for the new lottery.
+ * @param images looks up the campsites' photos, or `null` to show none.
  */
 class NewLotteryController(
     private val lotteryRepository: LotteryRepository,
     private val campsiteRepository: CampsiteRepository,
     private val profileRepository: ProfileRepository,
     private val lotteryIdToEdit: String? = null,
+    images: ImageRepository? = null,
 ) : ViewModel() {
 
     /** A lottery covers at most five campsites (see docs/architecture.md, section 3). */
@@ -234,6 +243,9 @@ class NewLotteryController(
      * here and merged into the choices (US 02.04.08).
      */
     private var editCampsites: List<Campsite> = emptyList()
+    private val photos = PhotoUrlLoader(viewModelScope, images) { imageId, url ->
+        _state.update { it.copy(photoUrls = it.photoUrls + (imageId to url)) }
+    }
 
     init {
         viewModelScope.launch {
@@ -253,6 +265,7 @@ class NewLotteryController(
                     _state.update {
                         it.copy(campsites = mergeEditCampsites(campsites), isLoadingCampsites = false)
                     }
+                    photos.load(_state.value.campsites)
                 }
         }
         lotteryIdToEdit?.let { lotteryId ->
@@ -618,6 +631,7 @@ class NewLotteryController(
                     lotteryRepository = application.container.lotteryRepository,
                     campsiteRepository = application.container.campsiteRepository,
                     profileRepository = application.container.profileRepository,
+                    images = application.container.imageRepository,
                 )
             }
         }
@@ -632,6 +646,7 @@ class NewLotteryController(
                     campsiteRepository = application.container.campsiteRepository,
                     profileRepository = application.container.profileRepository,
                     lotteryIdToEdit = lotteryId,
+                    images = application.container.imageRepository,
                 )
             }
         }

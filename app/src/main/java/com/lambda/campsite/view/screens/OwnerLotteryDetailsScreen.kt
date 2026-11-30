@@ -10,6 +10,10 @@
  * Addanki add the "Close registration and draw now" button, its confirmation
  * and its announcement (US 02.05.01), on November 29, 2026. Sashreek Addanki
  * reviewed it.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki show each campsite's photo beside its name, on November 30, 2026.
+ * Sashreek Addanki reviewed it.
  */
 
  /**
@@ -76,6 +80,7 @@ import com.lambda.campsite.controller.OwnerLotteryDetailsController
 import com.lambda.campsite.model.EntryStatus
 import com.lambda.campsite.model.Lottery
 import com.lambda.campsite.model.LotteryStatus
+import com.lambda.campsite.view.components.CampsiteThumbnail
 import com.lambda.campsite.view.theme.StatusBarIconStyle
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -201,8 +206,14 @@ fun OwnerLotteryDetailsScreen(
                     }
 
                     SummaryCard(stringResource(R.string.heading_lottery_campsites)) {
-                        state.campsites.forEach { campsite ->
-                            Text(campsite.name, style = MaterialTheme.typography.bodyMedium)
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            state.campsites.forEach { campsite ->
+                                Row(verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    CampsiteThumbnail(state.photoUrl(campsite), size = 44.dp)
+                                    Text(campsite.name, style = MaterialTheme.typography.bodyMedium)
+                                }
+                            }
                         }
                     }
 
