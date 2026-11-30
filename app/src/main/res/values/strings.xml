@@ -468,6 +468,14 @@
     <string name="entrant_lotteries_multi_only">More than one campsite</string>
     <string name="entrant_lotteries_join_until">Join until %1$s</string>
     <string name="entrant_lotteries_empty">No lotteries match. Try another campsite.</string>
+    <plurals name="entrant_campsite_lotteries_open_here">
+        <item quantity="one">%d lottery is open here.</item>
+        <item quantity="other">%d lotteries are open here. Pick one to join.</item>
+    </plurals>
+    <plurals name="entrant_campsite_show_all_lotteries">
+        <item quantity="one">Show %d lottery</item>
+        <item quantity="other">Show all %d lotteries</item>
+    </plurals>
     <string name="entrant_lotteries_load_failed">Couldn\'t load the lotteries.</string>
     <string name="campsite_status_loading">Checking lottery status…</string>
     <string name="campsite_status_unknown">Lottery status unavailable</string>
