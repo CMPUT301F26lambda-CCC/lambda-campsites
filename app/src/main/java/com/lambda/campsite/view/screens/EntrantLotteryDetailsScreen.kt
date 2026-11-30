@@ -10,7 +10,8 @@
  * #169 follow-up, 2026-11-04: Raghav Sethi. GLM 5.3 Flash (Z.ai), through OpenCode,
  * helped switch the registration dates to [Lottery.lastDayToJoin]; human review pending.
  * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek Addanki
- * show the campsite's photo at the top on November 30, 2026. Sashreek Addanki
+ * show the campsite's photo at the top on November 30, 2026, and show how
+ * many lotteries are open on the badge the same day. Sashreek Addanki
  * reviewed it.
  */
 package com.lambda.campsite.view.screens
@@ -32,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
@@ -54,15 +56,18 @@ import java.util.Locale
 fun CampsiteLotteryBadge(controller: LotteryController, showNoActiveHint: Boolean = false) {
     val state by controller.state.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { controller.onRefreshTime() }
-    val active = state.lotteries.any { it.isRegistrationOpen(state.observedAt) }
+    val openCount = state.lotteries.count { it.isRegistrationOpen(state.observedAt) }
+    val active = openCount > 0
+    // A campsite can be in more than one lottery at once, so the badge says how many.
     val label = when {
-        state.isLoading -> R.string.campsite_status_loading
-        state.error == LotteryError.LOAD_FAILED -> R.string.campsite_status_unknown
-        active -> R.string.campsite_open_badge
-        else -> R.string.campsite_no_active_badge
+        state.isLoading -> stringResource(R.string.campsite_status_loading)
+        state.error == LotteryError.LOAD_FAILED -> stringResource(R.string.campsite_status_unknown)
+        openCount > 1 -> pluralStringResource(R.plurals.campsite_open_lotteries_badge, openCount, openCount)
+        active -> stringResource(R.string.campsite_open_badge)
+        else -> stringResource(R.string.campsite_no_active_badge)
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        com.lambda.campsite.view.components.CampsiteStatusChip(stringResource(label), positive = active)
+        com.lambda.campsite.view.components.CampsiteStatusChip(label, positive = active)
         if (showNoActiveHint && !state.isLoading && state.error != LotteryError.LOAD_FAILED && !active)
             Text(stringResource(R.string.entrant_campsite_no_active), style = MaterialTheme.typography.bodyMedium, color = CampSecondaryText)
     }

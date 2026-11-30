@@ -49,6 +49,9 @@
 // pending.
 // Follow-up #172: Lalith Valluru, 2026-11-04. OpenAI GPT-6 (OpenAI), through Codex,
 // assisted with edit guards, race handling and merge preservation. Human review pending.
+// Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek Addanki
+// open a lottery from the Home Lotteries list on November 30, 2026. Sashreek
+// Addanki reviewed it.
 /*
 * Flow 14: Harmanjoth Kaur, November 2026. Claude Opus 5.5 (Anthropic), through
 * Claude Code, helped add the Settings, Edit Profile and First Launch routes
@@ -449,6 +452,9 @@ fun LambdaCampsiteApp(
                                     onNearbyClick = { navController.navigate(ENTRANT_NEARBY_ROUTE) { launchSingleTop = true } },
                                     unreadCount = notices.unreadCount, onCampsiteClick = { campsiteId ->
                                     navController.navigate("entrant/home/details/${Uri.encode(campsiteId)}")
+                                }, onLotteryClick = { campsiteId, lotteryId ->
+                                    navController.navigate(
+                                        "entrant/home/details/${Uri.encode(campsiteId)}/lottery/${Uri.encode(lotteryId)}")
                                 })
                             }
                             AppTab.PROFILE -> {

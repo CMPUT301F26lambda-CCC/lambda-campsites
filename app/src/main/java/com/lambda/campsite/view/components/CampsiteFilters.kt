@@ -34,6 +34,10 @@
 // handle touch target (#74, #80), and add the Nearby chip that opens the
 // nearby map (WOW factor: map view), on November 28, 2026. Sashreek Addanki
 // reviewed it.
+//
+// Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+// Addanki add the Lotteries chip on November 30, 2026. Sashreek Addanki
+// reviewed it.
 package com.lambda.campsite.view.components
 
 import androidx.compose.foundation.BorderStroke
@@ -138,6 +142,8 @@ fun CampsiteFilterChips(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onNearbyClick: (() -> Unit)? = null,
+    onLotteriesClick: (() -> Unit)? = null,
+    lotteriesSelected: Boolean = false,
 ) {
     val shortDate = remember { DateTimeFormatter.ofPattern("MMM d") }
     val locationLabel = stringResource(R.string.flow15_location)
@@ -172,6 +178,17 @@ fun CampsiteFilterChips(
             selected = guests != null,
             onClick = onClick,
         )
+        // Opens its own list of lotteries, not the Filters sheet.
+        if (onLotteriesClick != null) {
+            val lotteriesLabel = stringResource(R.string.entrant_lotteries_chip)
+            FilterDropDownChip(
+                text = lotteriesLabel,
+                name = lotteriesLabel,
+                selected = lotteriesSelected,
+                onClick = onLotteriesClick,
+                description = stringResource(R.string.entrant_lotteries_chip_description),
+            )
+        }
     }
 }
 /** The chip that opens the nearby map. It's a button, not a filter, so it has no drop-down arrow. */
@@ -196,11 +213,15 @@ private fun NearbyChip(onClick: () -> Unit) {
 // Draws one filter chip. All three chips (Location, Dates and Guests) look and
 // behave the same, with only the text and selected state changing, so this
 // function will be reused 3 times(Code Reusability
-/** One chip with a drop-down arrow. [name] tells TalkBack which filter it opens. */
+/**
+ * One chip with a drop-down arrow. [name] tells TalkBack which filter it
+ * opens, unless [description] says what it opens instead.
+ */
 @Composable
-private fun FilterDropDownChip(text: String, name: String, selected: Boolean, onClick: () -> Unit) {
+private fun FilterDropDownChip(text: String, name: String, selected: Boolean, onClick: () -> Unit,
+    description: String? = null) {
     // TalkBack reads "Open filters, Location" or "Open filters, Location: Banff".
-    val description = stringResource(R.string.flow15_open_filters, if (selected) "$name: $text" else name)
+    val spoken = description ?: stringResource(R.string.flow15_open_filters, if (selected) "$name: $text" else name)
     FilterChip(
         selected = selected,
         onClick = onClick,
@@ -222,7 +243,7 @@ private fun FilterDropDownChip(text: String, name: String, selected: Boolean, on
             selectedBorderColor = ForestGreen,
         ),
         modifier = Modifier
-            .semantics { contentDescription = description },
+            .semantics { contentDescription = spoken },
     )
 }
 

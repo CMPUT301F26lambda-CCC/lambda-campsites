@@ -6,7 +6,8 @@
  *
  * Claude Opus 5.5 (Anthropic), used through Claude Code, also helped
  * Sashreek Addanki add allProfiles to ScreenFakeProfile, on November 28,
- * 2026. Sashreek Addanki reviewed it.
+ * 2026, and openLotteries to ScreenFakeLotteries, on November 30, 2026.
+ * Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.testutil
 
@@ -14,6 +15,7 @@ import com.lambda.campsite.model.Availability
 import com.lambda.campsite.model.Campsite
 import com.lambda.campsite.model.Lottery
 import com.lambda.campsite.model.LotteryEntry
+import com.lambda.campsite.model.LotteryStatus
 import com.lambda.campsite.model.Profile
 import com.lambda.campsite.model.repository.CampsiteRepository
 import com.lambda.campsite.model.repository.LotteryRepository
@@ -84,6 +86,9 @@ class ScreenFakeLotteries(
 
     override fun lotteriesFor(campsiteId: String): Flow<List<Lottery>> =
         stored.map { lotteries -> lotteries.values.filter { campsiteId in it.campsiteIds } }
+
+    override fun openLotteries(): Flow<List<Lottery>> =
+        stored.map { lotteries -> lotteries.values.filter { it.status == LotteryStatus.OPEN } }
 
     override fun myLotteries(): Flow<List<Lottery>> = stored.map { it.values.toList() }
 
