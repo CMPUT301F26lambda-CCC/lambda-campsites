@@ -1,6 +1,6 @@
 /*
- * Purpose: the admin's message log (US 03.12.01, #50). It listens to every
- * message across every conversation, newest first, resolves each one's
+ * Purpose: the admin's message log (US 03.12.01, #50). It listens to every message an owner sent
+ * to an entrant, newest first, resolves each one's
  * sender and recipient to their profile name, and lets the admin search by
  * either, applied on search like the notification log's recipient search.
  *
@@ -72,7 +72,7 @@ data class AdminMessageLogUiState(
 )
 
 /**
- * Shows the admin every message across every conversation, with each
+ * Shows the admin every message an owner sent to an entrant, with each
  * side's name instead of their ID, and lets them search it by sender or
  * recipient (US 03.12.01).
  *
