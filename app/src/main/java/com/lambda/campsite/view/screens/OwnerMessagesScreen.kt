@@ -8,9 +8,20 @@
  * AI use: Claude Opus 5.5 (Anthropic), used through Claude Code, helped
  * Sashreek Addanki write this file on November 29, 2026. Sashreek Addanki
  * reviewed it.
+ *
+ * On November 30, 2026 it also helped Sashreek Addanki give each row its
+ * campsite and stay on their own lines with icons, readable dates like
+ * "Jul 14 – Jul 30, 2027", a larger avatar and more room. Sashreek Addanki
+ * reviewed it.
  */
 package com.lambda.campsite.view.screens
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.Event
+import com.lambda.campsite.view.components.NoticeText
+import java.util.Locale
+import com.lambda.campsite.view.theme.CampPositive
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -151,9 +162,9 @@ private fun EmptyMessages() {
 @Composable
 private fun OwnerMessageRow(thread: OwnerMessageThread, onClick: () -> Unit) {
     val unread = thread.unreadCount > 0
-    val dates = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+    val longDate = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault())
     val stay = stringResource(R.string.owner_messages_stay, thread.campsiteName,
-        dates.format(thread.checkIn), dates.format(thread.checkOut))
+        longDate.format(thread.checkIn), longDate.format(thread.checkOut))
     val sentAt = sentLabel(thread.lastMessageAt)
     val unreadLabel = if (unread) pluralStringResource(R.plurals.owner_messages_unread_badge,
         thread.unreadCount, thread.unreadCount) + "." else ""
@@ -161,25 +172,25 @@ private fun OwnerMessageRow(thread: OwnerMessageThread, onClick: () -> Unit) {
         unreadLabel, sentAt, thread.lastMessage)
 
     // One TalkBack stop that reads the guest, stay, unread count and last message.
-    Row(Modifier.fillMaxWidth().background(CampSurfaceHigh, RoundedCornerShape(16.dp))
-        .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp)
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CampSurfaceHigh)
+        .clickable(onClick = onClick).padding(16.dp)
         .semantics(mergeDescendants = true) { contentDescription = description },
-        verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(44.dp).background(Mint, CircleShape), contentAlignment = Alignment.Center) {
-            Text(initials(thread.guestName), style = MaterialTheme.typography.titleSmall, color = DeepGreen)
+        horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Box(Modifier.size(48.dp).background(if (unread) CampPositive else Mint, CircleShape),
+            contentAlignment = Alignment.Center) {
+            Text(initials(thread.guestName), style = MaterialTheme.typography.titleMedium, color = DeepGreen)
         }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(thread.guestName, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
+                Text(thread.guestName, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
                     fontWeight = if (unread) FontWeight.Bold else FontWeight.Medium,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(sentAt, style = MaterialTheme.typography.labelSmall,
+                Text(sentAt, style = MaterialTheme.typography.labelMedium,
                     color = if (unread) ForestGreen else CampSecondaryText)
             }
-            Text(stay, style = MaterialTheme.typography.bodySmall, color = CampSecondaryText,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            MessageInfoLine(Icons.Outlined.Place, thread.campsiteName)
+            MessageInfoLine(Icons.Outlined.Event, NoticeText.dateRange(thread.checkIn, thread.checkOut))
+            Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(thread.lastMessage, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
                     color = if (unread) CampOnSurface else CampSecondaryText,
                     fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Normal,
@@ -193,6 +204,16 @@ private fun OwnerMessageRow(thread: OwnerMessageThread, onClick: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+/** A small icon and one line of text under the guest's name. */
+@Composable
+private fun MessageInfoLine(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Icon(icon, contentDescription = null, tint = CampSecondaryText, modifier = Modifier.size(16.dp))
+        Text(text, style = MaterialTheme.typography.bodySmall, color = CampSecondaryText,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

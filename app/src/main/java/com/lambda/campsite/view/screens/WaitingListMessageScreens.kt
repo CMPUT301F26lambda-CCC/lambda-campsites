@@ -6,9 +6,29 @@
  * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
  * Addanki mark the titles as headings (#82), on November 28, 2026. Sashreek
  * Addanki reviewed it.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki redesign the sent notifications on November 30, 2026: the app's
+ * green header and rounded panel, a card per notice with an icon, readable
+ * date, the message and who it reached, and a detail view with the message
+ * and its recipients in cards. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
+import com.lambda.campsite.view.components.initials
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.outlined.Campaign
+import androidx.compose.ui.Alignment
+import com.lambda.campsite.view.components.NoticeText
+import com.lambda.campsite.view.theme.CampOnSurface
+import com.lambda.campsite.view.theme.CampOutline
+import com.lambda.campsite.view.theme.CampPositive
+import com.lambda.campsite.view.theme.CampSecondaryText
+import com.lambda.campsite.view.theme.CampSurfaceHigh
+import com.lambda.campsite.view.theme.DeepGreen
+import com.lambda.campsite.view.theme.StatusBarIconStyle
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -32,7 +52,6 @@ import com.lambda.campsite.controller.WaitingListSendError
 import com.lambda.campsite.view.theme.ForestGreen
 import com.lambda.campsite.view.theme.Mint
 import androidx.compose.ui.graphics.Color
-import java.text.DateFormat
 import androidx.compose.ui.semantics.heading
 
 /** Composes a message for the lottery selected on the owner lottery screen. */
@@ -112,56 +131,93 @@ fun SentWaitingListMessages(controller: WaitingListMessagesController, onBack: (
     }
     BackHandler(selected != null) { selectedId = null }
     MessageScreen(R.string.waitlist_message_history, { if (selected != null) selectedId = null else onBack() }) { padding ->
-        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            val history = state.history
-            when {
-                state.historyFailed -> item {
-                    Text(stringResource(R.string.waitlist_message_history_failed))
-                    TextButton(onClick = controller::loadHistory) { Text(stringResource(R.string.retry_button)) }
-                }
-                history == null -> item { CircularProgressIndicator() }
-                selected != null -> {
-                    item {
-                        Text(selected.lotteryName, style = MaterialTheme.typography.titleLarge,
-                            modifier = Modifier.semantics { heading() })
-                        Text(DateFormat.getDateTimeInstance().format(selected.sentAt.toDate()))
-                        Text(selected.message)
-                        if (!selected.complete) {
-                            PartialSendStatus(selected.recipientCount)
-                            Button(onClick = { controller.resume(selected) },
-                                enabled = state.resumingId == null && selected.lotteryId.isNotBlank()) {
-                                Text(stringResource(if (state.resumingId == selected.id)
-                                    R.string.waitlist_message_sending else R.string.waitlist_message_resume))
-                            }
-                            if (state.resumeFailedId == selected.id) {
-                                Text(stringResource(R.string.waitlist_message_resume_failed),
-                                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                            }
-                        }
-                        Text(stringResource(R.string.waitlist_message_recipients),
-                            style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-                    }
-                    val recipients = recipientNames
-                    when {
-                        recipients == null -> item { CircularProgressIndicator() }
-                        recipients.isFailure -> item {
-                            Text(stringResource(R.string.waitlist_message_recipients_failed))
-                            TextButton(onClick = { retryRecipients++ }) {
-                                Text(stringResource(R.string.retry_button))
-                            }
-                        }
-                        else -> items(recipients.getOrThrow()) { name -> Text(name) }
+        val history = state.history
+        when {
+            state.historyFailed -> Column(Modifier.fillMaxSize().padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
+                Text(stringResource(R.string.waitlist_message_history_failed),
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                Button(onClick = controller::loadHistory) { Text(stringResource(R.string.retry_button)) }
+            }
+            history == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = ForestGreen)
+            }
+            selected != null -> LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                item { SentNoticeHeader(selected.lotteryName, selected.sentAt, big = true) }
+                item {
+                    SentCard {
+                        Text(selected.message, style = MaterialTheme.typography.bodyLarge)
                     }
                 }
-                history.isEmpty() -> item { Text(stringResource(R.string.waitlist_message_history_empty)) }
-                else -> items(history, key = { it.id }) { message ->
-                    Card(onClick = { selectedId = message.id }, modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(message.lotteryName, style = MaterialTheme.typography.titleMedium)
-                            Text(DateFormat.getDateTimeInstance().format(message.sentAt.toDate()))
+                if (!selected.complete) item {
+                    SentCard {
+                        PartialSendStatus(selected.recipientCount)
+                        Button(onClick = { controller.resume(selected) },
+                            enabled = state.resumingId == null && selected.lotteryId.isNotBlank()) {
+                            Text(stringResource(if (state.resumingId == selected.id)
+                                R.string.waitlist_message_sending else R.string.waitlist_message_resume))
+                        }
+                        if (state.resumeFailedId == selected.id) {
+                            Text(stringResource(R.string.waitlist_message_resume_failed),
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                        }
+                    }
+                }
+                item {
+                    Text(stringResource(R.string.waitlist_message_recipients),
+                        style = MaterialTheme.typography.titleMedium, color = ForestGreen,
+                        modifier = Modifier.padding(top = 8.dp).semantics { heading() })
+                }
+                val recipients = recipientNames
+                when {
+                    recipients == null -> item { CircularProgressIndicator(color = ForestGreen) }
+                    recipients.isFailure -> item {
+                        Text(stringResource(R.string.waitlist_message_recipients_failed))
+                        TextButton(onClick = { retryRecipients++ }) { Text(stringResource(R.string.retry_button)) }
+                    }
+                    else -> item {
+                        SentCard {
+                            recipients.getOrThrow().forEachIndexed { index, name ->
+                                if (index > 0) HorizontalDivider(color = CampOutline)
+                                Row(verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Box(Modifier.size(36.dp).background(Mint, CircleShape), contentAlignment = Alignment.Center) {
+                                        Text(initials(name), style = MaterialTheme.typography.labelLarge, color = DeepGreen)
+                                    }
+                                    Text(name, style = MaterialTheme.typography.bodyLarge)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            history.isEmpty() -> Column(Modifier.fillMaxSize().padding(32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
+                Box(Modifier.size(64.dp).background(CampSurfaceHigh, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Outlined.Campaign, contentDescription = null, tint = ForestGreen, modifier = Modifier.size(32.dp))
+                }
+                Text(stringResource(R.string.waitlist_message_history_empty), style = MaterialTheme.typography.titleMedium)
+            }
+            else -> LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(history, key = { it.id }) { message ->
+                    Card(onClick = { selectedId = message.id }, modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = CampSurfaceHigh, contentColor = CampOnSurface)) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            SentNoticeHeader(message.lotteryName, message.sentAt, big = false)
+                            Surface(shape = RoundedCornerShape(12.dp), color = Mint, modifier = Modifier.fillMaxWidth()) {
+                                Text(message.message, style = MaterialTheme.typography.bodyMedium, maxLines = 3,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(12.dp))
+                            }
                             if (!message.complete) PartialSendStatus(message.recipientCount)
-                            Text(message.message, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            else Text(pluralStringResource(R.plurals.waitlist_message_sent_to, message.recipientCount,
+                                message.recipientCount), style = MaterialTheme.typography.labelMedium, color = CampSecondaryText)
                         }
                     }
                 }
@@ -170,20 +226,57 @@ fun SentWaitingListMessages(controller: WaitingListMessagesController, onBack: (
     }
 }
 
+/** The notice's icon, its lottery's name and when it was sent. */
+@Composable
+private fun SentNoticeHeader(lotteryName: String, sentAt: com.google.firebase.Timestamp, big: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(if (big) 48.dp else 40.dp).background(CampPositive, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.Campaign, contentDescription = null, tint = ForestGreen,
+                modifier = Modifier.size(if (big) 26.dp else 22.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(lotteryName, style = if (big) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
+                modifier = if (big) Modifier.semantics { heading() } else Modifier)
+            Text(NoticeText.dateTime(sentAt.toDate().toInstant()), style = MaterialTheme.typography.labelMedium,
+                color = CampSecondaryText)
+        }
+    }
+}
+
+/** A rounded card for one part of a sent notice. */
+@Composable
+private fun SentCard(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    Surface(shape = RoundedCornerShape(16.dp), color = CampSurfaceHigh, contentColor = CampOnSurface,
+        modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+    }
+}
+
 @Composable
 private fun PartialSendStatus(count: Int) {
-    Text(pluralStringResource(R.plurals.waitlist_message_partial, count, count))
+    Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.errorContainer) {
+        Text(pluralStringResource(R.plurals.waitlist_message_partial, count, count),
+            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onErrorContainer,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MessageScreen(title: Int, onBack: () -> Unit, content: @Composable (PaddingValues) -> Unit) {
-    Scaffold(containerColor = Mint, topBar = {
+    StatusBarIconStyle(darkIcons = false)
+    Scaffold(containerColor = ForestGreen, topBar = {
         TopAppBar(title = { Text(stringResource(title), Modifier.semantics { heading() }) }, navigationIcon = {
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back_button))
             }
         }, colors = TopAppBarDefaults.topAppBarColors(containerColor = ForestGreen,
             titleContentColor = Color.White, navigationIconContentColor = Color.White))
-    }, content = content)
+    }) { padding ->
+        // The app's rounded light panel under the green header.
+        Surface(Modifier.fillMaxSize().padding(padding), color = Mint, contentColor = CampOnSurface,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
+            content(PaddingValues(0.dp))
+        }
+    }
 }

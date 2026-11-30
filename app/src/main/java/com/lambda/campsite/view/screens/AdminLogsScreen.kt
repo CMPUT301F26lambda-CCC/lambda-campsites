@@ -15,9 +15,18 @@
  * AI use: Claude Opus 5.5 (Anthropic), used through Claude Code in November
  * 2026, helped Harmanjoth Kaur build this screen from the Figma mockup, with
  * the Compose layout and the KDoc. Harmanjoth Kaur reviewed and committed it.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki turn each log entry into a card on November 30, 2026: a type chip
+ * and time on top, the people, and the message with readable dates and no
+ * reservation ID, three lines until tapped. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
+import com.lambda.campsite.view.theme.CampSurfaceHigh
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.text.style.TextOverflow
+import com.lambda.campsite.view.components.NoticeText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -436,64 +445,77 @@ private fun AdminLogSearch(
 
 @Composable
 private fun AdminNotificationRow(notification: Notification, recipientName: String) {
-    // Read as one item by TalkBack: type and time, recipient, then the message.
-    Row(
-        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Surface(
-            shape = CircleShape,
-            color = if (notification.type == NotificationType.WIN) InboxWinIconSurface else CampSurfaceContainer,
-            modifier = Modifier.size(40.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(typeIcon(notification.type), contentDescription = null, tint = DeepGreen, modifier = Modifier.size(20.dp))
-            }
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = stringResource(
-                    R.string.admin_logs_type_and_time,
-                    stringResource(typeLabel(notification.type)),
-                    sentAtText(notification.sentAt),
-                ),
-                style = MaterialTheme.typography.labelSmall,
-                color = CampSecondaryText,
-            )
-            Text(recipientName, style = MaterialTheme.typography.titleMedium, color = CampOnSurface)
-            Text(notification.body, style = MaterialTheme.typography.bodyMedium, color = CampSecondaryText)
-        }
-    }
+    AdminLogCard(
+        icon = typeIcon(notification.type),
+        iconSurface = if (notification.type == NotificationType.WIN) InboxWinIconSurface else CampSurfaceContainer,
+        type = stringResource(typeLabel(notification.type)),
+        sentAt = notification.sentAt,
+        people = { Text(recipientName, style = MaterialTheme.typography.titleMedium, color = CampOnSurface) },
+        message = NoticeText.readable(notification.body),
+    )
 }
 
 @Composable
 private fun AdminMessageRow(row: AdminMessageLogRow) {
-    // Read as one item by TalkBack: type and time, sender and recipient, then the message.
-    Row(
-        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Surface(shape = CircleShape, color = CampSurfaceContainer, modifier = Modifier.size(40.dp)) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Email, contentDescription = null, tint = DeepGreen, modifier = Modifier.size(20.dp))
+    AdminLogCard(
+        icon = Icons.Default.Email,
+        iconSurface = CampSurfaceContainer,
+        type = stringResource(R.string.admin_logs_type_message),
+        sentAt = row.sentAt,
+        people = {
+            // Read as "sender to recipient", like the line it replaces.
+            val spoken = stringResource(R.string.admin_logs_sender_to_recipient, row.senderName, row.recipientName)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = spoken }) {
+                Text(row.senderName, style = MaterialTheme.typography.titleMedium, color = CampOnSurface)
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = CampSecondaryText,
+                    modifier = Modifier.size(16.dp))
+                Text(row.recipientName, style = MaterialTheme.typography.titleMedium, color = CampOnSurface)
             }
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = stringResource(
-                    R.string.admin_logs_type_and_time,
-                    stringResource(R.string.admin_logs_type_message),
-                    sentAtText(row.sentAt),
-                ),
-                style = MaterialTheme.typography.labelSmall,
-                color = CampSecondaryText,
-            )
-            Text(
-                text = stringResource(R.string.admin_logs_sender_to_recipient, row.senderName, row.recipientName),
-                style = MaterialTheme.typography.titleMedium,
-                color = CampOnSurface,
-            )
-            Text(row.text, style = MaterialTheme.typography.bodyMedium, color = CampSecondaryText)
+        },
+        message = row.text,
+    )
+}
+
+/**
+ * One log entry as a card: a type chip and the time on top, then who it's
+ * for, then the message. A long message shows three lines until it's
+ * tapped. TalkBack reads the card as one item.
+ */
+@Composable
+private fun AdminLogCard(
+    icon: ImageVector,
+    iconSurface: Color,
+    type: String,
+    sentAt: Timestamp,
+    people: @Composable () -> Unit,
+    message: String,
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = CampSurfaceHigh,
+        contentColor = CampOnSurface,
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .clickable { expanded = !expanded }.semantics(mergeDescendants = true) {},
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Surface(shape = CircleShape, color = iconSurface, modifier = Modifier.size(32.dp)) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(icon, contentDescription = null, tint = DeepGreen, modifier = Modifier.size(18.dp))
+                    }
+                }
+                Surface(shape = RoundedCornerShape(8.dp), color = Mint) {
+                    Text(type, style = MaterialTheme.typography.labelMedium, color = DeepGreen,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+                }
+                Spacer(Modifier.weight(1f))
+                Text(sentAtText(sentAt), style = MaterialTheme.typography.labelSmall, color = CampSecondaryText)
+            }
+            people()
+            Text(message, style = MaterialTheme.typography.bodyMedium, color = CampSecondaryText,
+                maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
         }
     }
 }

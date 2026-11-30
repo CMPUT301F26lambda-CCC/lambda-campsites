@@ -17,9 +17,26 @@
  * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
  * Addanki disable Remove campsite while the removal runs (#41), on November
  * 28, 2026. Sashreek Addanki reviewed it.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki lay out the campsite's details in cards on November 30, 2026: a
+ * status pill, an info card with icons for the owner, location, guests and
+ * price, and separate cards for the description, amenity chips and rules.
+ * Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Group
+import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.lambda.campsite.view.components.CampsiteReadingTags
+import com.lambda.campsite.view.theme.CampOutline
+import com.lambda.campsite.view.theme.CampPositive
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -249,15 +266,16 @@ private fun ModerationLists(
 }
 
 /**
- * The campsite's full details (US 03.04.01): its photo, name, owner,
- * location, description, amenities, occupancy, price, rules and published
- * state, with its live average rating.
+ * The campsite's full details (US 03.04.01): its photo, name, published
+ * state and live average rating, then a card with the owner, location,
+ * guests and price, and cards for the description, amenities and rules.
  */
 @Composable
 private fun CampsiteDetails(camp: Campsite, photoUrl: String?) {
-    Column(Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(Modifier.fillMaxWidth().height(160.dp)
+    val none = stringResource(R.string.admin_campsite_details_none)
+    Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Box(Modifier.fillMaxWidth().height(180.dp)
             .clip(RoundedCornerShape(16.dp)).background(CampSurfaceHigh),
             contentAlignment = Alignment.Center) {
             if (photoUrl != null) {
@@ -269,36 +287,70 @@ private fun CampsiteDetails(camp: Campsite, photoUrl: String?) {
                     style = MaterialTheme.typography.labelMedium, color = CampSecondaryText)
             }
         }
-        Text(camp.name, style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.semantics { heading() })
-        DetailLine(stringResource(R.string.admin_campsite_details_owner),
-            camp.ownerName.ifBlank { stringResource(R.string.admin_owner_unknown) })
-        DetailLine(stringResource(R.string.admin_campsite_details_location), camp.location)
-        CampsiteRating(camp.averageRating, camp.ratingCount)
-        Text(stringResource(if (camp.published) R.string.admin_campsite_published
-            else R.string.admin_campsite_unpublished),
-            style = MaterialTheme.typography.labelLarge, color = CampSecondaryText)
-        DetailLine(stringResource(R.string.admin_campsite_details_description),
-            camp.description.ifBlank { stringResource(R.string.admin_campsite_details_none) })
-        DetailLine(stringResource(R.string.heading_amenities),
-            camp.amenities.joinToString(", ").ifBlank {
-                stringResource(R.string.admin_campsite_details_none)
-            })
-        DetailLine(stringResource(R.string.admin_campsite_details_occupancy),
-            stringResource(R.string.admin_campsite_details_occupancy_format, camp.maxOccupancy))
-        DetailLine(stringResource(R.string.admin_campsite_details_price),
-            camp.pricePerNight?.let { stringResource(R.string.price_per_night_format, it) }
-                ?: stringResource(R.string.admin_campsite_details_no_price))
-        DetailLine(stringResource(R.string.owner_rules_label),
-            camp.rules.ifBlank { stringResource(R.string.admin_campsite_details_none) })
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(camp.name, style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.semantics { heading() })
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Surface(shape = RoundedCornerShape(8.dp),
+                    color = if (camp.published) CampPositive else MaterialTheme.colorScheme.errorContainer) {
+                    Text(stringResource(if (camp.published) R.string.admin_campsite_published
+                        else R.string.admin_campsite_unpublished),
+                        style = MaterialTheme.typography.labelLarge, color = CampOnSurface,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                }
+                CampsiteRating(camp.averageRating, camp.ratingCount)
+            }
+        }
+        DetailsCard {
+            DetailRow(Icons.Outlined.Person, stringResource(R.string.admin_campsite_details_owner),
+                camp.ownerName.ifBlank { stringResource(R.string.admin_owner_unknown) })
+            HorizontalDivider(color = CampOutline)
+            DetailRow(Icons.Outlined.LocationOn, stringResource(R.string.admin_campsite_details_location), camp.location)
+            HorizontalDivider(color = CampOutline)
+            DetailRow(Icons.Outlined.Group, stringResource(R.string.admin_campsite_details_occupancy),
+                stringResource(R.string.admin_campsite_details_occupancy_format, camp.maxOccupancy))
+            HorizontalDivider(color = CampOutline)
+            DetailRow(Icons.Outlined.Payments, stringResource(R.string.admin_campsite_details_price),
+                camp.pricePerNight?.let { stringResource(R.string.price_per_night_format, it) }
+                    ?: stringResource(R.string.admin_campsite_details_no_price))
+        }
+        DetailsCard(stringResource(R.string.admin_campsite_details_description)) {
+            Text(camp.description.ifBlank { none }, style = MaterialTheme.typography.bodyMedium)
+        }
+        DetailsCard(stringResource(R.string.heading_amenities)) {
+            if (camp.amenities.isEmpty()) Text(none, style = MaterialTheme.typography.bodyMedium)
+            else CampsiteReadingTags(camp.amenities)
+        }
+        DetailsCard(stringResource(R.string.owner_rules_label)) {
+            Text(camp.rules.ifBlank { none }, style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 
+/** A rounded card for part of the campsite's details, with an optional title. */
 @Composable
-private fun DetailLine(label: String, value: String) {
-    Column {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = CampSecondaryText)
-        Text(value, style = MaterialTheme.typography.bodyMedium)
+private fun DetailsCard(title: String? = null, content: @Composable ColumnScope.() -> Unit) {
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = CampSurfaceHigh,
+        contentColor = CampOnSurface) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (title != null) Text(title, style = MaterialTheme.typography.titleSmall, color = ForestGreen,
+                modifier = Modifier.semantics { heading() })
+            content()
+        }
+    }
+}
+
+/** An icon, a small label and its value. */
+@Composable
+private fun DetailRow(icon: ImageVector, label: String, value: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(36.dp).background(Mint, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = ForestGreen, modifier = Modifier.size(20.dp))
+        }
+        Column {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = CampSecondaryText)
+            Text(value, style = MaterialTheme.typography.bodyLarge)
+        }
     }
 }
 

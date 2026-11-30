@@ -24,5 +24,10 @@
         <item quantity="other">Partially sent · %d recipients reached</item>
     </plurals>
     <string name="waitlist_message_resume">Resume send</string>
+    <!-- Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek Addanki, November 30, 2026. -->
+    <plurals name="waitlist_message_sent_to">
+        <item quantity="one">Sent to %d person</item>
+        <item quantity="other">Sent to %d people</item>
+    </plurals>
     <string name="waitlist_message_resume_failed">Couldn’t resume the send. Try again.</string>
 </resources>
