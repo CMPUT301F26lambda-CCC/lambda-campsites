@@ -10,11 +10,14 @@
 // [myLotteries] include lotteries this user helps run; human review pending.
 // Purpose: Provide in-memory lottery data for Android UI tests.
 // Outstanding issues: None known.
+// Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek Addanki
+// add openLotteries on November 30, 2026. Sashreek Addanki reviewed it.
 package com.lambda.campsite.model.repository
 
 import com.google.firebase.Timestamp
 import com.lambda.campsite.model.Lottery
 import com.lambda.campsite.model.LotteryEntry
+import com.lambda.campsite.model.LotteryStatus
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,6 +58,9 @@ class FakeLotteryRepository(
 
     override fun lotteriesFor(campsiteId: String): Flow<List<Lottery>> =
         stored.map { lotteries -> lotteries.values.filter { campsiteId in it.campsiteIds } }
+
+    override fun openLotteries(): Flow<List<Lottery>> =
+        stored.map { lotteries -> lotteries.values.filter { it.status == LotteryStatus.OPEN } }
 
     override fun myLotteries(): Flow<List<Lottery>> =
         stored.map { lotteries -> lotteries.values.filter { it.isOwnedBy(myUserId) } }

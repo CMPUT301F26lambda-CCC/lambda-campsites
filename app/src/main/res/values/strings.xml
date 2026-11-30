@@ -455,6 +455,20 @@
     <string name="campsite_rating_submit">Submit</string>
     <string name="campsite_no_active_badge">No active lottery</string>
     <string name="campsite_open_badge">Lottery open</string>
+    <!-- Home Lotteries list and badge count (Claude Opus 5.5 helped Sashreek Addanki, November 30, 2026). -->
+    <plurals name="campsite_open_lotteries_badge">
+        <item quantity="one">%d lottery open</item>
+        <item quantity="other">%d lotteries open</item>
+    </plurals>
+    <string name="entrant_lotteries_chip">Lotteries</string>
+    <string name="entrant_lotteries_chip_description">Open the list of lotteries you can join</string>
+    <string name="entrant_lotteries_title">Lotteries you can join</string>
+    <string name="entrant_lotteries_campsite_label">Campsite</string>
+    <string name="entrant_lotteries_any_campsite">Any campsite</string>
+    <string name="entrant_lotteries_multi_only">More than one campsite</string>
+    <string name="entrant_lotteries_join_until">Join until %1$s</string>
+    <string name="entrant_lotteries_empty">No lotteries match. Try another campsite.</string>
+    <string name="entrant_lotteries_load_failed">Couldn\'t load the lotteries.</string>
     <string name="campsite_status_loading">Checking lottery status…</string>
     <string name="campsite_status_unknown">Lottery status unavailable</string>
     <string name="campsite_available_dates">Open %1$s</string>

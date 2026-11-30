@@ -6,6 +6,9 @@
  * Layout follow-up (#154): Lalith Valluru, 2026-11-03. OpenAI GPT-6 (OpenAI),
  * through Codex, assisted with Figma layout/status/navigation-color integration
  * or its regression checks. Follow-up human review remains pending.
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek Addanki
+ * add openLotteries to the lottery fixture on November 30, 2026. Sashreek
+ * Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -62,6 +65,7 @@ class EntrantCampsiteFlowTest {
     private val lotteryRepository = object : LotteryRepository {
         override fun lottery(id: String) = lotteries.map { all -> all.firstOrNull { it.id == id } }
         override fun lotteriesFor(campsiteId: String) = lotteries.map { all -> all.filter { campsiteId in it.campsiteIds } }
+        override fun openLotteries() = lotteries.map { all -> all.filter { it.status == LotteryStatus.OPEN } }
         override fun myLotteries() = lotteries
         override fun newLotteryId() = "unused"
         override suspend fun save(lottery: Lottery) = error("Unused fixture operation")

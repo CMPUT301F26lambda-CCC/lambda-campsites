@@ -12,6 +12,9 @@
 // Issue #194: DeepSeek V4.1 Flash Free (DeepSeek), through OpenCode, helped document
 // multi-owner lotteries; human review pending.
 // Outstanding issues: manual TalkBack review and rules deployment remain pending.
+// Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek Addanki
+// add openLotteries for the Home Lotteries list on November 30, 2026. Sashreek
+// Addanki reviewed it.
 package com.lambda.campsite.model.repository
 
 import com.lambda.campsite.model.Lottery
@@ -39,6 +42,13 @@ interface LotteryRepository {
      * (US 01.01.06).
      */
     fun lotteriesFor(campsiteId: String): Flow<List<Lottery>>
+
+    /**
+     * Every lottery that hasn't been drawn or ended, in no particular order,
+     * sent again whenever one changes (US 01.01.06). The Home Lotteries list
+     * shows the ones whose registration is open.
+     */
+    fun openLotteries(): Flow<List<Lottery>>
 
     /**
      * The lotteries this device's profile helps run, in no particular order,

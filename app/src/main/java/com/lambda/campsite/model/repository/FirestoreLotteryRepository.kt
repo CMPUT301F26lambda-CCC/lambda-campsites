@@ -13,6 +13,9 @@
 // creator and participating-owner queries in [myLotteries] and translate rules
 // refusals into LotteryNotAllowedException; human review pending.
 // Outstanding issues: manual TalkBack review and rules deployment remain pending.
+// Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek Addanki
+// add openLotteries for the Home Lotteries list on November 30, 2026. Sashreek
+// Addanki reviewed it.
 package com.lambda.campsite.model.repository
 
 import com.google.firebase.Timestamp
@@ -25,6 +28,7 @@ import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Transaction
 import com.lambda.campsite.model.Lottery
 import com.lambda.campsite.model.LotteryEntry
+import com.lambda.campsite.model.LotteryStatus
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -78,6 +82,11 @@ class FirestoreLotteryRepository(
     override fun lotteriesFor(campsiteId: String): Flow<List<Lottery>> =
         auth.signedInUserId().flatMapLatest {
             lotteries.whereArrayContains(LotteryFields.CAMPSITE_IDS, campsiteId).liveSnapshots().map { it.toLotteries() }
+        }
+
+    override fun openLotteries(): Flow<List<Lottery>> =
+        auth.signedInUserId().flatMapLatest {
+            lotteries.whereEqualTo(LotteryFields.STATUS, LotteryStatus.OPEN.name).liveSnapshots().map { it.toLotteries() }
         }
 
     override fun myLotteries(): Flow<List<Lottery>> =

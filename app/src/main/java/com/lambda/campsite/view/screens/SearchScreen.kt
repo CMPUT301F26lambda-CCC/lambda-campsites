@@ -24,6 +24,10 @@
 // Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
 // Addanki pass each result's photo to its card (US 01.01.04), on November 29,
 // 2026. Sashreek Addanki reviewed it.
+//
+// Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+// Addanki add the Lotteries chip and its sheet (US 01.01.06, 02.04.02), on
+// November 30, 2026. Sashreek Addanki reviewed it.
 package com.lambda.campsite.view.screens
 
 import androidx.compose.foundation.Image
@@ -66,8 +70,13 @@ import com.lambda.campsite.model.MatchScore
 fun SearchScreen(controller: SearchController, onCampsiteClick: (String) -> Unit, profileName: String? = null,
                  onInbox: (() -> Unit)? = null, unreadCount: Int = 0, onNearbyClick: (() -> Unit)? = null,
                  filterController: CampsiteFilterController = viewModel(factory = CampsiteFilterController.Factory),
-                 featuredController: FeaturedCampsitesController = viewModel(factory = FeaturedCampsitesController.Factory)) {
+                 featuredController: FeaturedCampsitesController = viewModel(factory = FeaturedCampsitesController.Factory),
+                 onLotteryClick: ((campsiteId: String, lotteryId: String) -> Unit)? = null) {
     val state by controller.state.collectAsStateWithLifecycle()
+    // The Lotteries chip only shows when Home can open a lottery.
+    val lotteries: OpenLotteriesController? =
+        if (onLotteryClick != null) viewModel(factory = OpenLotteriesController.Factory) else null
+    val lotteryState = lotteries?.state?.collectAsStateWithLifecycle()?.value
     val filters by filterController.state.collectAsStateWithLifecycle()
     val featured by featuredController.state.collectAsStateWithLifecycle()
     // The filters work on whatever the entrant searched for (Flow 15).
@@ -85,6 +94,15 @@ fun SearchScreen(controller: SearchController, onCampsiteClick: (String) -> Unit
         filters = filters, onApplyFilters = filterController::onApplyFilters, onClearFilters = filterController::onClearFilters,
         onInbox = onInbox, unreadCount = unreadCount, onRetryCalendars = filterController::onRetry,
         onNearbyClick = onNearbyClick,
+        lotteriesFiltered = lotteryState?.isFiltered == true,
+        lotteriesSheet = if (lotteries != null && lotteryState != null && onLotteryClick != null) { onDismiss ->
+            LaunchedEffect(Unit) { lotteries.onRefreshTime() }
+            OpenLotteriesSheet(lotteryState, lotteries::onCampsiteSelected, lotteries::onMultiCampsiteOnlyChange,
+                lotteries::onRetry, onLotteryClick = { campsiteId, lotteryId ->
+                    onDismiss()
+                    onLotteryClick(campsiteId, lotteryId)
+                }, onDismiss = onDismiss)
+        } else null,
         featured = { FeaturedCampsiteCarousel(featured, onCampsiteClick, featuredController::onRetry) },
         status = { camp ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -112,7 +130,10 @@ fun SearchScreen(controller: SearchController, onCampsiteClick: (String) -> Unit
  * @param onApplyFilters applies the location, check-in, check-out and guests chosen in
  * the Filters sheet when the entrant presses Apply filter.
  * @param onClearFilters clears every filter, so the plain search results show again.
- *
+ * @param lotteriesSheet draws the Lotteries sheet, closed with its argument,
+ * or `null` to leave out the Lotteries chip.
+ * @param lotteriesFiltered whether the Lotteries sheet has a campsite picked or
+ * "More than one campsite" on, so its chip shows as selected.
  */
 @Composable
 fun SearchContent(state: SearchUiState, onSearch: (String) -> Unit, onRetry: () -> Unit,
@@ -122,9 +143,12 @@ fun SearchContent(state: SearchUiState, onSearch: (String) -> Unit, onRetry: () 
                   filters: CampsiteFilterUiState = CampsiteFilterUiState(),
                   onApplyFilters: (String, LocalDate?, LocalDate?, Int?) -> Unit = { _, _, _, _ -> },
                   onClearFilters: () -> Unit = {}, onRetryCalendars: () -> Unit = onRetry,
-                  featured: @Composable () -> Unit = {}, onNearbyClick: (() -> Unit)? = null) {
+                  featured: @Composable () -> Unit = {}, onNearbyClick: (() -> Unit)? = null,
+                  lotteriesSheet: (@Composable (onDismiss: () -> Unit) -> Unit)? = null,
+                  lotteriesFiltered: Boolean = false) {
     val keyboard = LocalSoftwareKeyboardController.current
     var showFilters by rememberSaveable { mutableStateOf(false) }
+    var showLotteries by rememberSaveable { mutableStateOf(false) }
     val submit = { onSubmitSearch(); keyboard?.hide(); Unit }
     StatusBarIconStyle(darkIcons = false)
     Scaffold(containerColor = ForestGreen, topBar = { EntrantSearchHeader(profileName, onInbox, unreadCount) }) { padding ->
@@ -160,7 +184,9 @@ fun SearchContent(state: SearchUiState, onSearch: (String) -> Unit, onRetry: () 
                     CampsiteFilterChips(
                         filters.location, filters.checkIn, filters.checkOut, filters.guests,
                         onClick = { keyboard?.hide(); showFilters = true },
-                        onNearbyClick = onNearbyClick?.let { open -> { keyboard?.hide(); open() } })
+                        onNearbyClick = onNearbyClick?.let { open -> { keyboard?.hide(); open() } },
+                        onLotteriesClick = lotteriesSheet?.let { { keyboard?.hide(); showLotteries = true } },
+                        lotteriesSelected = lotteriesFiltered)
                 }
                 if (filters.failedCalendarCount > 0) item {
                     Text(stringResource(R.string.flow15_availability_partial),
@@ -226,8 +252,8 @@ fun SearchContent(state: SearchUiState, onSearch: (String) -> Unit, onRetry: () 
                 },
                 onClear = onClearFilters,
                 onDismiss = { showFilters = false })
-
     }
+    if (showLotteries) lotteriesSheet?.invoke { showLotteries = false }
 }
 
 /** Existing Home brand artwork with the Figma typography and the actual user's greeting. */
