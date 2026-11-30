@@ -39,6 +39,9 @@
 // assisted me with the Home scan button and full-screen scanner route.
 // Flow 17 (#192): GPT-6 (OpenAI), through Codex, assisted Sreeman Reddy with
 // the entrant campsite review controller route. Human review is pending.
+// Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek Addanki
+// give the lottery wins screen a back arrow on November 30, 2026. Sashreek
+// Addanki reviewed it.
 // Flow 27 (#195, #196): GLM 5.3 Flash (Z.ai), through OpenCode, helped Raghav
 // Sethi route the admin campsites tab and its moderation screen; human review
 // is pending.
@@ -508,7 +511,7 @@ fun LambdaCampsiteApp(
                     val offers: WinnerOffersController = viewModel(factory = WinnerOffersController.Factory)
                     WinnerOffersScreen(offers, onOpen = { id ->
                         navController.navigate("entrant/reservations/book/${Uri.encode(id)}")
-                    })
+                    }, onBack = { navController.popBackStack() })
                 }
 
                 composable(WINNER_BOOKING_ROUTE,

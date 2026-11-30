@@ -56,6 +56,16 @@
     <string name="flow9_rules_required">Please agree to the campsite rules before confirming.</string>
     <string name="flow9_wins_title">Your lottery wins</string>
     <string name="flow9_no_wins">No lottery wins yet.</string>
+    <!-- Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek Addanki with the wins
+         screen redesign strings on November 30, 2026. Sashreek Addanki reviewed them. -->
+    <string name="flow9_no_wins_hint">Join a lottery\'s waiting list. If you win, it shows up here so you can book your nights.</string>
+    <plurals name="flow9_wins_ready_heading">
+        <item quantity="one">%d win ready to book</item>
+        <item quantity="other">%d wins ready to book</item>
+    </plurals>
+    <string name="flow9_wins_ready_hint">Winners pick their nights first come, first served, so book soon.</string>
+    <string name="flow9_wins_history_heading">Past wins</string>
+    <string name="flow9_wins_stay">Stay %1$s</string>
     <string name="flow9_open_win">View win</string>
     <string name="flow9_unused">Ready to book</string>
     <string name="flow9_booked">Booked</string>
