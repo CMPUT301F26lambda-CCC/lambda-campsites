@@ -7,7 +7,8 @@
  *
  * AI use: Claude Opus 5.5 (Anthropic), used through Claude Code, helped
  * Sashreek Addanki write these tests on November 29, 2026. It helped with
- * the test cases and the Kotlin code. Sashreek Addanki reviewed them.
+ * the test cases and the Kotlin code. Sashreek Addanki reviewed them. On
+ * November 30, 2026 it helped add the campsite photo test.
  */
 package com.lambda.campsite.controller
 
@@ -53,6 +54,19 @@ class NearbyMapControllerTest {
         assertEquals(50, state.radiusKm)
         assertEquals(listOf("st-albert", "elk"), state.results.map { it.campsite.id })
         assertEquals(1, state.cameraMoves)
+    }
+
+    @Test fun `each nearby campsite gets its photo URL`() {
+        val withPhoto = stAlbert.copy(imageId = "photo-big-lake")
+        val images = com.lambda.campsite.model.repository.FakeImageRepository(
+            initial = listOf(com.lambda.campsite.model.Image("photo-big-lake", "owner")))
+        val control = NearbyMapController(FakeCampsiteRepository(initial = listOf(withPhoto, elkIsland, jasper)),
+            DeviceLocationRepository { edmonton }, null, images)
+
+        control.onLocationPermissionResult(granted = true)
+
+        assertEquals("fake://images/photo-big-lake.jpg", control.state.value.photoUrl(withPhoto))
+        assertNull(control.state.value.photoUrl(elkIsland))
     }
 
     @Test fun `refusing the location asks for a place instead`() {

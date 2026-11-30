@@ -10,7 +10,8 @@
  * Sashreek Addanki write this file on November 29, 2026, following
  * MapLocationScreen. It helped with the Maps Compose code, the location
  * permission request, the TalkBack semantics and KDoc. Sashreek Addanki
- * reviewed it.
+ * reviewed it. On November 30, 2026 it helped add each campsite's photo to
+ * the selected card and the list.
  */
 package com.lambda.campsite.view.screens
 
@@ -93,6 +94,7 @@ import com.lambda.campsite.controller.NearbyMapUiState
 import com.lambda.campsite.model.NearbyCampsite
 import com.lambda.campsite.model.NearbyCampsites
 import com.lambda.campsite.model.PlaceLocation
+import com.lambda.campsite.view.components.CampsiteThumbnail
 import com.lambda.campsite.view.theme.StatusBarIconStyle
 import java.util.Locale
 import kotlin.math.log2
@@ -213,7 +215,8 @@ fun NearbyMapContent(
             Box(Modifier.fillMaxWidth().height(280.dp)) {
                 NearbyGoogleMap(state, onCampsiteSelected)
                 state.selected?.let { selected ->
-                    SelectedCampsiteCard(selected, onCampsiteClick, Modifier.align(Alignment.BottomCenter))
+                    SelectedCampsiteCard(selected, state.photoUrl(selected.campsite), onCampsiteClick,
+                        Modifier.align(Alignment.BottomCenter))
                 }
             }
             NearbyList(state, onCampsiteClick, onUseMyLocation, onRetry, Modifier.weight(1f))
@@ -360,14 +363,17 @@ private fun NearbyGoogleMap(state: NearbyMapUiState, onCampsiteSelected: (String
 private fun zoomFor(radiusKm: Int): Float = (log2(13000.0 / radiusKm) - 0.3).toFloat()
 
 @Composable
-private fun SelectedCampsiteCard(selected: NearbyCampsite, onCampsiteClick: (String) -> Unit, modifier: Modifier) {
+private fun SelectedCampsiteCard(selected: NearbyCampsite, photoUrl: String?, onCampsiteClick: (String) -> Unit,
+    modifier: Modifier) {
     Card(
         modifier = modifier.fillMaxWidth().padding(12.dp),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
     ) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            CampsiteThumbnail(photoUrl)
             Column(Modifier.weight(1f).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
                 Text(selected.campsite.name, style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.nearby_distance_and_place, distanceLabel(selected.distanceKm),
@@ -415,13 +421,18 @@ private fun NearbyList(
             }
         }
         items(state.results, key = { it.campsite.id }) { nearby ->
-            Column(
+            Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { onCampsiteClick(nearby.campsite.id) }
                     .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(nearby.campsite.name, style = MaterialTheme.typography.bodyLarge)
-                Text(stringResource(R.string.nearby_distance_and_place, distanceLabel(nearby.distanceKm),
-                    nearby.campsite.location), style = MaterialTheme.typography.bodySmall)
+                CampsiteThumbnail(state.photoUrl(nearby.campsite), size = 48.dp)
+                Column(Modifier.weight(1f)) {
+                    Text(nearby.campsite.name, style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.nearby_distance_and_place, distanceLabel(nearby.distanceKm),
+                        nearby.campsite.location), style = MaterialTheme.typography.bodySmall)
+                }
             }
             HorizontalDivider()
         }

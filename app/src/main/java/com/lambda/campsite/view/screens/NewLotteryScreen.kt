@@ -29,6 +29,10 @@
 // November 28, 2026. Sashreek Addanki reviewed it.
 //
 // Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+// Addanki show each campsite's photo in the campsite step, on November 30,
+// 2026. Sashreek Addanki reviewed it.
+//
+// Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
 // Addanki name the campsite and its season when the stay misses it, on
 // November 29, 2026. Sashreek Addanki reviewed it.
 //
@@ -97,6 +101,7 @@ import com.lambda.campsite.controller.NewLotteryError
 import com.lambda.campsite.controller.NewLotteryUiState
 import com.lambda.campsite.model.Campsite
 import com.lambda.campsite.model.Lottery
+import com.lambda.campsite.view.components.CampsiteThumbnail
 import com.lambda.campsite.view.theme.StatusBarIconStyle
 import java.time.Instant
 import java.time.LocalDate
@@ -235,6 +240,7 @@ fun NewLotteryScreen(
                     campsites = state.campsites,
                     myUserId = state.myUserId,
                     joinedEntrants = state.joinedEntrants,
+                    photoUrls = state.photoUrls,
                 )
                 2 -> DatesStep(controller, state)
                 3 -> SettingsStep(controller, state)
@@ -303,6 +309,7 @@ private fun CampsitesStep(
     campsites: List<Campsite>,
     myUserId: String?,
     joinedEntrants: Int,
+    photoUrls: Map<String, String> = emptyMap(),
 ) {
     val locked = joinedEntrants > 0
     FormSectionTitle(stringResource(R.string.new_lottery_select_campsites))
@@ -314,6 +321,7 @@ private fun CampsitesStep(
             listedBy = campsite.listedByText(myUserId),
             locked = locked,
             onClick = { controller.onCampsiteToggled(campsite.id) },
+            photoUrl = campsite.imageId?.let(photoUrls::get),
         )
     }
     Spacer(Modifier.size(4.dp))
@@ -343,6 +351,7 @@ private fun CampsitePickRow(
     listedBy: String?,
     locked: Boolean,
     onClick: () -> Unit,
+    photoUrl: String? = null,
 ) {
     OutlinedCard(
         modifier = Modifier
@@ -359,6 +368,7 @@ private fun CampsitePickRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Checkbox(checked = selected, onCheckedChange = null)
+            CampsiteThumbnail(photoUrl, size = 48.dp)
             Column(Modifier.weight(1f)) {
                 Text(campsite.name, style = MaterialTheme.typography.bodyMedium)
                 Text(
