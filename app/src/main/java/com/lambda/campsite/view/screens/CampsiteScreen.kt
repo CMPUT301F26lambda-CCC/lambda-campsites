@@ -12,6 +12,10 @@
  * placeholder from TalkBack (#76), and show its real location on a Google
  * map instead of the placeholder drawing (US 01.01.05), on November 28,
  * 2026. Sashreek Addanki reviewed it.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki show the campsite's QR code to entrants on November 30, 2026.
+ * Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -36,7 +40,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import android.graphics.Bitmap
+import androidx.compose.material.icons.filled.QrCode
+import androidx.compose.ui.graphics.asImageBitmap
 import com.lambda.campsite.R
+import com.lambda.campsite.model.Campsite
+import com.lambda.campsite.model.QRCode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.lambda.campsite.controller.*
 import com.lambda.campsite.view.components.*
 import com.lambda.campsite.view.theme.*
@@ -57,11 +68,13 @@ import androidx.compose.foundation.layout.aspectRatio
  * @param onLotteryClick opens the selected active lottery.
  * @param reviewController loads and posts written reviews for this campsite.
  * @param ratingController loads and saves this entrant's star rating.
+ * @param onQrCodeClick opens the full-size QR code to share or save, or
+ * `null` to leave the QR code section out.
  */
 @Composable
 fun CampsiteScreen(controller: CampsiteController, lotteryController: LotteryController, onBack: () -> Unit,
     onLotteryClick: (String) -> Unit = {}, reviewController: CampsiteReviewController? = null,
-    ratingController: CampsiteRatingController? = null) {
+    ratingController: CampsiteRatingController? = null, onQrCodeClick: (() -> Unit)? = null) {
     val state by controller.state.collectAsStateWithLifecycle()
     val reviewState = reviewController?.state?.collectAsStateWithLifecycle()?.value
     val ratingState = ratingController?.state?.collectAsStateWithLifecycle()?.value
@@ -82,7 +95,8 @@ fun CampsiteScreen(controller: CampsiteController, lotteryController: LotteryCon
                 CampsiteReviewsSection(reviewState, reviewController::onReviewRequested,
                     reviewController::onRetry)
             }
-        }) {
+        },
+        qrSection = { campsite -> if (onQrCodeClick != null) CampsiteQrSection(campsite, onQrCodeClick) }) {
         CampsiteLotteryLinks(lotteryController, onLotteryClick)
     }
     val campsiteName = state.campsite?.name
@@ -106,6 +120,7 @@ fun CampsiteScreen(controller: CampsiteController, lotteryController: LotteryCon
  * @param lotteryStatus optional live status under the campsite title.
  * @param ratingSection action to rate the campsite after a completed stay.
  * @param reviewSection written reviews after the rating summary.
+ * @param qrSection the campsite's QR code, after its location.
  * @param lotterySection active-lottery navigation after the reading sections.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -113,7 +128,8 @@ fun CampsiteScreen(controller: CampsiteController, lotteryController: LotteryCon
 fun CampsiteContent(state: CampsiteUiState, onRetry: () -> Unit, onBack: () -> Unit,
     lotteryStatus: @Composable () -> Unit = {},
     ratingSection: @Composable () -> Unit = {},
-    reviewSection: @Composable () -> Unit = {}, lotterySection: @Composable () -> Unit) {
+    reviewSection: @Composable () -> Unit = {}, qrSection: @Composable (Campsite) -> Unit = {},
+    lotterySection: @Composable () -> Unit) {
     StatusBarIconStyle(darkIcons = false)
     Scaffold(containerColor = ForestGreen, topBar = {
         TopAppBar(title = { Text(stringResource(R.string.campsite_header_title)) }, navigationIcon = {
@@ -204,6 +220,7 @@ fun CampsiteContent(state: CampsiteUiState, onRetry: () -> Unit, onBack: () -> U
                                 }
                                 Text(camp.location, style = MaterialTheme.typography.bodyMedium, color = CampSecondaryText)
                             }
+                            qrSection(camp)
                             CampsiteDivider()
                             CampsiteReadingSection(stringResource(R.string.campsite_ratings_heading)) {
                                 CampsiteRating(camp.averageRating, camp.ratingCount)
@@ -221,3 +238,29 @@ fun CampsiteContent(state: CampsiteUiState, onRetry: () -> Unit, onBack: () -> U
 
 @Composable
 private fun CampsiteDivider() { HorizontalDivider(color = CampOutline) }
+
+/**
+ * The campsite's QR code, the same one the owner prints, drawn from its ID
+ * (US 01.12.01, 02.02.01). An entrant can show it to a friend, who scans it
+ * to open the campsite, or open it full size to share or save it.
+ */
+@Composable
+private fun CampsiteQrSection(campsite: Campsite, onViewQrCode: () -> Unit) {
+    val qr by produceState<Bitmap?>(null, campsite.id) {
+        value = withContext(Dispatchers.Default) { QRCode.generate(campsite.id, 256) }
+    }
+    CampsiteReadingSection(stringResource(R.string.campsite_qr_title)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            qr?.let { bitmap ->
+                Image(bitmap.asImageBitmap(), contentDescription = stringResource(R.string.owner_qr_preview, campsite.name),
+                    modifier = Modifier.size(120.dp))
+            }
+            Text(stringResource(R.string.qr_scan_prompt), style = MaterialTheme.typography.bodyMedium)
+        }
+        OutlinedButton(onClick = onViewQrCode, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Default.QrCode, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.action_view_qr_code))
+        }
+    }
+}

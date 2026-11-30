@@ -29,6 +29,8 @@
  */
 // Flow 5: Lalith Valluru, 2026-11-03. OpenAI GPT-6 (OpenAI), through Codex,
 // assisted with read-only draw metadata/results integration; human review pending.
+// Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek Addanki
+// add the entrant QR code route on November 30, 2026. Sashreek Addanki reviewed it.
 // Flow 11 feature owner: Sreeman Reddy. GPT-6 (OpenAI), through Codex,
 // also helped route the owner reservation lists
 // and booked-date calendar for Flow 11 (US 02.06.01 and 02.07.01 to 02.07.03).
@@ -212,6 +214,7 @@ private const val WINNER_BOOKING_ROUTE = "entrant/reservations/book/{lotteryId}"
 private const val ENTRANT_INBOX_ROUTE = "entrant/home/inbox"
 private const val WINNER_OFFERS_ROUTE = "entrant/reservations/wins"
 private const val ENTRANT_LOTTERY_ROUTE = "entrant/home/details/{campsiteId}/lottery/{lotteryId}"
+private const val ENTRANT_QR_ROUTE = "entrant/home/details/{campsiteId}/qr"
 private const val ENTRANT_RESERVATION_DETAILS_ROUTE = "entrant/reservations/details/{reservationId}"
 private const val ENTRANT_CONVERSATION_ROUTE = "entrant/reservations/conversation/{reservationId}"
 private const val ENTRANT_SCAN_ROUTE = "entrant/home/scan"
@@ -654,7 +657,20 @@ fun LambdaCampsiteApp(
                     CampsiteScreen(campsiteController, lotteryController, onBack = { navController.popBackStack() },
                         onLotteryClick = { lotteryId -> navController.navigate(
                             "entrant/home/details/${Uri.encode(campsiteId)}/lottery/${Uri.encode(lotteryId)}") },
-                        reviewController = reviewController, ratingController = ratingController)
+                        reviewController = reviewController, ratingController = ratingController,
+                        onQrCodeClick = { navController.navigate("entrant/home/details/${Uri.encode(campsiteId)}/qr") })
+                }
+
+                // The full-size QR code, so an entrant can share or save it.
+                composable(ENTRANT_QR_ROUTE, arguments = listOf(
+                    navArgument("campsiteId") { type = NavType.StringType },
+                )) { entry ->
+                    val campsiteId = requireNotNull(entry.arguments?.getString("campsiteId"))
+                    val qrController: CampsiteQrCodeController = viewModel(
+                        key = "entrant-qr-$campsiteId",
+                        factory = CampsiteQrCodeController.createFactory(campsiteId),
+                    )
+                    CampsiteQrCodeScreen(controller = qrController, onBack = { navController.popBackStack() })
                 }
 
                 composable(ENTRANT_LOTTERY_ROUTE, arguments = listOf(
