@@ -8,6 +8,10 @@
  * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
  * Addanki make the campsite choices and dates say whether they're selected
  * (#78), on November 28, 2026. Sashreek Addanki reviewed it.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki show each campsite's photo on its card on November 30, 2026.
+ * Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -147,7 +151,7 @@ fun WinnerBookingContent(
                                             Column(Modifier.weight(1f)) {
                                                 CampsiteSummaryCard(camp.name, camp.location, camp.maxOccupancy, camp.averageRating, camp.ratingCount,
                                                     onDetails = { onCampsite(camp.id) }, onSelect = { onSelectSite(camp.id) },
-                                                    selected = camp.id == state.selectedCampsiteId)
+                                                    selected = camp.id == state.selectedCampsiteId, photoUrl = state.photoUrl(camp))
                                             }
                                         }
                                     }

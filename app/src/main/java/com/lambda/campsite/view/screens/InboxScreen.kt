@@ -9,6 +9,13 @@
  * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
  * Addanki add the Mark as read TalkBack action to unread rows (#83), on
  * November 28, 2026. Sashreek Addanki reviewed it.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki list unread notices first and read ones below, bold unread titles,
+ * keep each row to two lines, show the notice text with readable dates
+ * (NoticeText), and redesign an opened notice with a header for every type,
+ * campsite photos, readable dates, full-width actions and a message card,
+ * on November 30, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.view.screens
 
@@ -28,6 +35,13 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Campaign
+import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.EventAvailable
+import androidx.compose.material.icons.outlined.EventBusy
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.ui.graphics.vector.ImageVector
+import coil3.compose.AsyncImage
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,6 +53,8 @@ import com.lambda.campsite.controller.WinnerBookingUiState
 import com.lambda.campsite.controller.WinnerBookingStep
 import com.lambda.campsite.view.components.CampsiteSummaryCard
 import com.lambda.campsite.view.components.LotteryCelebrationArtwork
+import com.lambda.campsite.view.components.NoticeText
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -117,7 +133,6 @@ fun InboxContent(
     val showingDetail = state.selectedId != null
     val listState = key(state.selectedId) { rememberLazyListState() }
     val back = if (showingDetail) onBackToInbox else onBack
-    val win = showingDetail && state.selected?.type == NotificationType.WIN
     val lose = showingDetail && state.selected?.type == NotificationType.LOSE
     val today = LocalDate.now(ZoneId.systemDefault())
     Scaffold(containerColor = MaterialTheme.colorScheme.primary,
@@ -129,10 +144,10 @@ fun InboxContent(
         topBar = { NoticeHeader(stringResource(if (showingDetail) R.string.flow8_result_title else R.string.flow8_inbox),
             onBack = back, backDescription = stringResource(if (showingDetail) R.string.flow8_back_inbox else R.string.flow8_back_home)) }) { padding ->
         Surface(Modifier.fillMaxSize().padding(padding),
-            shape = RoundedCornerShape(topStart = if (win) 0.dp else 28.dp, topEnd = if (win) 0.dp else 28.dp),
+            shape = RoundedCornerShape(topStart = if (showingDetail) 0.dp else 28.dp, topEnd = if (showingDetail) 0.dp else 28.dp),
             color = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
-        LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(top = if (win) 0.dp else 12.dp, bottom = 16.dp),
+        LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(top = if (showingDetail) 0.dp else 12.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp)) {
             when {
                 state.isLoading -> item { Column(Modifier.padding(24.dp)) { CircularProgressIndicator(); Text(stringResource(R.string.flow8_loading)) } }
@@ -148,16 +163,22 @@ fun InboxContent(
                 }
                 state.notifications.isEmpty() -> item { Text(stringResource(R.string.flow8_empty), Modifier.padding(horizontal = 24.dp, vertical = 12.dp)) }
                 else -> {
-                    val (recent, earlier) = state.notifications.partition {
-                        it.sentAt.toDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate() == today
+                    // Unread notices stay on top, newest first. Opening one marks it
+                    // read, so it moves down into Read.
+                    val sentToday = { notice: Notification ->
+                        notice.sentAt.toDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate() == today
                     }
-                    if (recent.isNotEmpty()) {
-                        item { NoticeGroupTitle(stringResource(R.string.flow8_today)) }
-                        items(recent, key = { it.id }) { notice -> NoticeRow(notice, true, { onMarkRead(notice.id) }) { onOpen(notice.id) } }
+                    if (state.unread.isNotEmpty()) {
+                        item(key = "unread-title") { NoticeGroupTitle(stringResource(R.string.flow8_section_unread)) }
+                        items(state.unread, key = { it.id }) { notice ->
+                            NoticeRow(notice, sentToday(notice), { onMarkRead(notice.id) }) { onOpen(notice.id) }
+                        }
                     }
-                    if (earlier.isNotEmpty()) {
-                        item { NoticeGroupTitle(stringResource(R.string.flow8_earlier)) }
-                        items(earlier, key = { it.id }) { notice -> NoticeRow(notice, false, { onMarkRead(notice.id) }) { onOpen(notice.id) } }
+                    if (state.read.isNotEmpty()) {
+                        item(key = "read-title") { NoticeGroupTitle(stringResource(R.string.flow8_section_read)) }
+                        items(state.read, key = { it.id }) { notice ->
+                            NoticeRow(notice, sentToday(notice), { onMarkRead(notice.id) }) { onOpen(notice.id) }
+                        }
                     }
                 }
             }
@@ -233,9 +254,11 @@ private fun NoticeRow(notice: Notification, today: Boolean, onMarkRead: () -> Un
                     contentDescription = null, modifier = Modifier.size(40.dp).padding(9.dp))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(notice.title.ifBlank { stringResource(typeTitle(notice.type)) }, style = MaterialTheme.typography.bodyLarge)
-                Text(notice.body.ifBlank { stringResource(R.string.flow8_no_body) },
-                    style = MaterialTheme.typography.bodyMedium, color = InboxSecondaryText)
+                Text(notice.title.ifBlank { stringResource(typeTitle(notice.type)) }, style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (notice.read) FontWeight.Normal else FontWeight.SemiBold)
+                Text(NoticeText.readable(notice.body).ifBlank { stringResource(R.string.flow8_no_body) },
+                    style = MaterialTheme.typography.bodyMedium, color = InboxSecondaryText,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val format = if (today) DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT) else DateTimeFormatter.ofPattern("MMM d", Locale.getDefault())
@@ -248,79 +271,188 @@ private fun NoticeRow(notice: Notification, today: Boolean, onMarkRead: () -> Un
 }
 
 
+/**
+ * One notice, opened. Every notice gets a green header: the win celebration,
+ * or an icon and title for its type. Under it come the lottery's campsites
+ * with their photos, the stay or registration dates, the win's actions, the
+ * message itself and when it arrived.
+ */
 @Composable
 private fun NoticeDetails(notice: Notification, pending: Boolean, result: WinnerBookingUiState?,
     onAccept: () -> Unit, onCampsite: (String) -> Unit, onRetry: () -> Unit, onDecline: () -> Unit) {
     val won = notice.type == NotificationType.WIN
-    Column(Modifier.fillMaxWidth().background(if (won) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer)) {
-        if (won) Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primary).padding(top = 8.dp, bottom = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            LotteryCelebrationArtwork()
-            Text(stringResource(R.string.flow8_won), color = MaterialTheme.colorScheme.onPrimary,
-                fontFamily = FontFamily(Font(R.font.fraunces, weight = FontWeight.SemiBold)), fontWeight = FontWeight.SemiBold, fontSize = 34.sp, lineHeight = 40.sp,
-                modifier = Modifier.semantics { heading() })
-            if (notice.title.isNotBlank()) Text(result?.lottery?.name ?: notice.title, color = MaterialTheme.colorScheme.primaryContainer,
-                style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 24.dp))
-        }
+    val lottery = result?.lottery
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primary)) {
+        if (won) WinHero(if (notice.title.isNotBlank()) lottery?.name ?: notice.title else null)
+        else NoticeHero(notice, lottery?.name)
         Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = InboxText, shape = RoundedCornerShape(topStart = if (won) 28.dp else 0.dp, topEnd = if (won) 28.dp else 0.dp)) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                if (!won && notice.title.isNotBlank()) Text(notice.title, style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.semantics { heading() })
-                if (!won) Surface(shape = RoundedCornerShape(8.dp), color = InboxNeutralSurface,
-                    border = BorderStroke(1.dp, InboxOutline), contentColor = InboxSecondaryText) {
-                    Text(stringResource(typeTitle(notice.type)), style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+            contentColor = InboxText, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                when {
+                    result?.isLoading == true -> CircularProgressIndicator()
+                    result?.loadFailed == true -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.flow8_result_failed))
+                        OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.flow9_retry)) }
+                    }
+                    result != null && lottery != null -> {
+                        if (won) WinDetails(result, onAccept, onCampsite, onDecline)
+                        else LotteryDetails(result)
+                    }
+                    won || notice.type == NotificationType.LOSE -> Text(stringResource(R.string.flow8_legacy),
+                        style = MaterialTheme.typography.bodyMedium, color = InboxSecondaryText)
                 }
-                if (!won) HorizontalDivider(color = InboxOutline)
-                if (result?.isLoading == true) CircularProgressIndicator()
-                else if (result?.loadFailed == true) {
-                    Text(stringResource(R.string.flow8_result_failed))
-                    OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.flow9_retry)) }
-                } else if (result?.lottery != null) {
-                    val lottery = result.lottery
-                    if (!won) Text(lottery.name, style = MaterialTheme.typography.titleLarge)
-                    result.sites.forEach { site ->
-                        val camp = site.campsite
-                        if (camp == null) Text(stringResource(R.string.flow9_site_missing))
-                        else if (won) CampsiteSummaryCard(camp.name, camp.location, camp.maxOccupancy, camp.averageRating, camp.ratingCount,
-                            onDetails = { onCampsite(camp.id) })
-                        else Text("${camp.name} · ${camp.location}")
+                Surface(shape = RoundedCornerShape(16.dp), color = InboxNeutralSurface, border = BorderStroke(1.dp, InboxOutline)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(stringResource(R.string.flow8_message_heading), style = MaterialTheme.typography.labelLarge,
+                            color = InboxSecondaryText, modifier = Modifier.semantics { heading() })
+                        Text(NoticeText.readable(notice.body).ifBlank { stringResource(R.string.flow8_no_body) },
+                            style = MaterialTheme.typography.bodyLarge)
                     }
-                    if (won) {
-                        Text(stringResource(R.string.flow8_stay_period), style = MaterialTheme.typography.labelMedium)
-                        Text("${lottery.stayStart.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))} – ${lottery.stayEnd.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))}")
-                        when {
-                            result.step == WinnerBookingStep.DECLINED -> Text(stringResource(R.string.flow9_declined),
-                                Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                            result.step == WinnerBookingStep.CONFIRMED -> TextButton(onClick = onAccept) { Text(stringResource(R.string.flow8_view_booking)) }
-                            result.canBook -> {
-                                Button(onClick = onAccept, enabled = !result.saving, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                                    Text(stringResource(R.string.flow8_accept))
-                                }
-                                TextButton(onClick = onDecline, enabled = !result.saving, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                                    Text(stringResource(R.string.flow9_decline), color = MaterialTheme.colorScheme.error)
-                                }
-                            }
-                            else -> Text(stringResource(R.string.flow9_winner_only))
-                        }
-                    } else {
-                        Text(stringResource(R.string.flow8_registration), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-                        val dateFormat = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withZone(ZoneId.systemDefault())
-                        Text(stringResource(R.string.flow8_opened, dateFormat.format(lottery.registrationOpens.toDate().toInstant())))
-                        Text(stringResource(R.string.flow8_closed, dateFormat.format(lottery.registrationCloses.toDate().toInstant())))
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.flow8_received, receivedAt(notice)), style = MaterialTheme.typography.labelMedium,
+                        color = InboxSecondaryText, modifier = Modifier.weight(1f))
+                    Surface(shape = RoundedCornerShape(8.dp), color = if (notice.read) InboxNeutralSurface else InboxUnreadSurface,
+                        border = BorderStroke(1.dp, InboxOutline)) {
+                        Text(stringResource(if (notice.read) R.string.flow8_read else R.string.flow8_unread),
+                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                .semantics { liveRegion = LiveRegionMode.Polite })
                     }
-                } else if (notice.type == NotificationType.WIN || notice.type == NotificationType.LOSE) Text(stringResource(R.string.flow8_legacy))
-                Text(notice.body.ifBlank { stringResource(R.string.flow8_no_body) }, style = MaterialTheme.typography.bodyMedium)
-                Text(sentAt(notice), style = MaterialTheme.typography.labelSmall, color = InboxSecondaryText)
-                Text(stringResource(if (notice.read) R.string.flow8_read else R.string.flow8_unread),
-                    style = MaterialTheme.typography.labelSmall, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                if (pending) Text(stringResource(R.string.flow8_saving_read))
-
+                }
+                if (pending) Text(stringResource(R.string.flow8_saving_read), style = MaterialTheme.typography.labelMedium)
             }
         }
     }
+}
+
+/** The win celebration: artwork, "You won!" and the lottery's name. */
+@Composable
+private fun WinHero(subtitle: String?) {
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LotteryCelebrationArtwork()
+        Text(stringResource(R.string.flow8_won), color = MaterialTheme.colorScheme.onPrimary,
+            fontFamily = FontFamily(Font(R.font.fraunces, weight = FontWeight.SemiBold)), fontWeight = FontWeight.SemiBold,
+            fontSize = 34.sp, lineHeight = 40.sp, modifier = Modifier.semantics { heading() })
+        subtitle?.let {
+            Text(it, color = MaterialTheme.colorScheme.primaryContainer, style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
+        }
+    }
+}
+
+/** Any other notice's header: an icon for its type, its title and what it's about. */
+@Composable
+private fun NoticeHero(notice: Notification, lotteryName: String?) {
+    val typeName = stringResource(typeTitle(notice.type))
+    Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.size(72.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+            contentAlignment = Alignment.Center) {
+            if (notice.type == NotificationType.LOSE) Image(painterResource(R.drawable.flow8_tent), null,
+                Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
+            else Icon(typeIcon(notice.type), contentDescription = null, tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(36.dp))
+        }
+        Text(typeName, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimary,
+            textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+        val subtitle = lotteryName ?: notice.title.takeIf { it.isNotBlank() && it != typeName }
+        subtitle?.let {
+            Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primaryContainer,
+                textAlign = TextAlign.Center)
+        }
+    }
+}
+
+/** A won lottery: its campsites with photos, the stay dates and what to do next. */
+@Composable
+private fun WinDetails(result: WinnerBookingUiState, onAccept: () -> Unit, onCampsite: (String) -> Unit, onDecline: () -> Unit) {
+    val lottery = result.lottery ?: return
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        result.sites.forEach { site ->
+            val camp = site.campsite
+            if (camp == null) Text(stringResource(R.string.flow9_site_missing))
+            else CampsiteSummaryCard(camp.name, camp.location, camp.maxOccupancy, camp.averageRating, camp.ratingCount,
+                onDetails = { onCampsite(camp.id) }, photoUrl = result.photoUrl(camp))
+        }
+    }
+    DetailInfoRow(Icons.Outlined.Event, stringResource(R.string.flow8_stay_period),
+        NoticeText.dateRange(lottery.stayStart, lottery.stayEnd))
+    when {
+        result.step == WinnerBookingStep.DECLINED -> Text(stringResource(R.string.flow9_declined),
+            Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        result.step == WinnerBookingStep.CONFIRMED -> OutlinedButton(onClick = onAccept,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.flow8_view_booking)) }
+        result.canBook -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Button(onClick = onAccept, enabled = !result.saving, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                Text(stringResource(R.string.flow8_accept))
+            }
+            TextButton(onClick = onDecline, enabled = !result.saving, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.flow9_decline), color = MaterialTheme.colorScheme.error)
+            }
+        }
+        else -> Text(stringResource(R.string.flow9_winner_only))
+    }
+}
+
+/** Any other lottery notice: the lottery's campsites with photos and when registration ran. */
+@Composable
+private fun LotteryDetails(result: WinnerBookingUiState) {
+    val lottery = result.lottery ?: return
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.flow8_campsites_heading), style = MaterialTheme.typography.titleSmall,
+            color = InboxSecondaryText, modifier = Modifier.semantics { heading() })
+        result.sites.forEach { site ->
+            val camp = site.campsite
+            if (camp == null) Text(stringResource(R.string.flow9_site_missing))
+            else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.semantics(mergeDescendants = true) {}) {
+                Box(Modifier.size(52.dp).clip(RoundedCornerShape(10.dp)).background(InboxNeutralSurface),
+                    contentAlignment = Alignment.Center) {
+                    val photo = result.photoUrl(camp)
+                    if (photo != null) AsyncImage(photo, contentDescription = null, modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop)
+                    else Image(painterResource(R.drawable.flow8_tent), null, Modifier.size(24.dp))
+                }
+                Column {
+                    Text(camp.name, style = MaterialTheme.typography.titleSmall)
+                    Text(camp.location, style = MaterialTheme.typography.bodySmall, color = InboxSecondaryText)
+                }
+            }
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(R.string.flow8_registration), style = MaterialTheme.typography.titleSmall,
+            color = InboxSecondaryText, modifier = Modifier.semantics { heading() })
+        Text(stringResource(R.string.flow8_opened, NoticeText.dateTime(lottery.registrationOpens.toDate().toInstant())),
+            style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.flow8_closed, NoticeText.dateTime(lottery.registrationCloses.toDate().toInstant())),
+            style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+/** An icon beside a small label and its value, read by TalkBack as one stop. */
+@Composable
+private fun DetailInfoRow(icon: ImageVector, label: String, value: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.semantics(mergeDescendants = true) {}) {
+        Box(Modifier.size(40.dp).background(InboxNeutralSurface, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
+        }
+        Column {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = InboxSecondaryText)
+            Text(value, style = MaterialTheme.typography.bodyLarge)
+        }
+    }
+}
+
+/** The header icon for a notice that isn't a win or a loss. */
+private fun typeIcon(type: NotificationType): ImageVector = when (type) {
+    NotificationType.RESERVATION_CONFIRMED -> Icons.Outlined.EventAvailable
+    NotificationType.RESERVATION_REJECTED -> Icons.Outlined.EventBusy
+    NotificationType.WAITING_LIST_MESSAGE -> Icons.Outlined.Campaign
+    else -> Icons.Outlined.Info
 }
 
 private fun typeTitle(type: NotificationType): Int = when (type) {
@@ -332,10 +464,5 @@ private fun typeTitle(type: NotificationType): Int = when (type) {
     NotificationType.WAITING_LIST_MESSAGE -> R.string.waitlist_message_title
 }
 
-@Composable
-private fun sentAt(notice: Notification): String {
-    val zone = ZoneId.systemDefault()
-    val format = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
-        .withLocale(Locale.getDefault()).withZone(zone)
-    return stringResource(R.string.flow8_sent_at, format.format(notice.sentAt.toDate().toInstant()), zone.id)
-}
+/** When [notice] arrived, like "Dec 1, 2026, 2:22 AM", in the phone's time zone. */
+private fun receivedAt(notice: Notification): String = NoticeText.dateTime(notice.sentAt.toDate().toInstant())

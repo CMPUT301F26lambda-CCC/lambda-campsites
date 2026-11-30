@@ -4,6 +4,10 @@
  * Outstanding issues: manual TalkBack/device review remains pending (#126).
  * AI use: OpenAI GPT-6 (OpenAI), through Codex, assisted with state, validation,
  * repository integration and KDoc; human review pending.
+ *
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
+ * Addanki look up each campsite's photo for the win and booking screens, on
+ * November 30, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.controller
 
@@ -39,6 +43,7 @@ enum class WinnerBookingError { DATES_TAKEN, INVALID_DATES, GUESTS, NOT_A_WINNER
  * @property savedId committed reservation ID; prevents repeated submissions while its receipt loads.
  * @property receipt actual repository reservation matching [savedId], never a reconstructed receipt.
  * @property today earliest selectable check-in; refreshed when the screen resumes.
+ * @property photoUrls each campsite photo's download URL, by image ID.
  */
 data class WinnerBookingUiState(
     val lottery: Lottery? = null,
@@ -59,7 +64,10 @@ data class WinnerBookingUiState(
     val error: WinnerBookingError? = null,
     val savedId: String? = null,
     val receipt: Reservation? = null,
+    val photoUrls: Map<String, String> = emptyMap(),
 ) {
+    /** [campsite]'s photo URL, once it has loaded. */
+    fun photoUrl(campsite: Campsite): String? = campsite.imageId?.let(photoUrls::get)
     /** Only an unused, drawn win authorizes access to selection or a mutation. */
     val canBook: Boolean get() = entry?.status == EntryStatus.WON && lottery?.status == LotteryStatus.DRAWN &&
         savedId == null && step != WinnerBookingStep.DECLINED
@@ -101,12 +109,16 @@ class WinnerBookingController(
     private val lotteries: LotteryRepository,
     private val campsites: CampsiteRepository,
     private val reservations: ReservationRepository,
+    images: ImageRepository? = null,
     private val currentDate: () -> LocalDate = LocalDate::now,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(WinnerBookingUiState(today = currentDate()))
     /** Live state consumed by the booking screen. */
     val state: StateFlow<WinnerBookingUiState> = mutableState.asStateFlow()
     private var listener: Job? = null
+    private val photos = PhotoUrlLoader(viewModelScope, images) { imageId, url ->
+        mutableState.update { it.copy(photoUrls = it.photoUrls + (imageId to url)) }
+    }
     init { observe() }
 
     private fun observe() {
@@ -141,6 +153,7 @@ class WinnerBookingController(
                             else -> old.step
                         }, savedId = savedId, receipt = receipt, isLoading = false, loadFailed = false)
                 }
+                photos.load(sites.mapNotNull { it.campsite })
             }
         }
     }
@@ -248,7 +261,8 @@ class WinnerBookingController(
         /** Injects the shared repositories for one explicit lottery ID, never parsed from notice text. */
         fun createFactory(lotteryId: String): ViewModelProvider.Factory = viewModelFactory { initializer {
             val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as LambdaApplication
-            WinnerBookingController(lotteryId, app.container.lotteryRepository, app.container.campsiteRepository, app.container.reservationRepository)
+            WinnerBookingController(lotteryId, app.container.lotteryRepository, app.container.campsiteRepository,
+                app.container.reservationRepository, app.container.imageRepository)
         } }
     }
 }

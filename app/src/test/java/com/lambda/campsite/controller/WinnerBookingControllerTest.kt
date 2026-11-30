@@ -3,6 +3,8 @@
  * Feature owner: Lalith Valluru. Last updated: 2026-11-03.
  * Outstanding issues: device/TalkBack verification is separate (#126).
  * AI use: OpenAI GPT-6 (OpenAI), through Codex, assisted with regression cases; human review pending.
+ * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek Addanki
+ * write the campsite photo test on November 30, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.controller
 
@@ -34,6 +36,16 @@ class WinnerBookingControllerTest {
             initialEntries = listOf(entry.copy(status = status)))
     private fun reservations() = FakeReservationRepository(campsites = listOf(camp, other), wins = listOf(lottery.id))
     private fun range(control: WinnerBookingController) { control.onDate(start); control.onDate(start.plusDays(2)); control.onContinue() }
+
+    @Test fun `each campsite in the lottery gets its photo URL`() {
+        val withPhoto = camp.copy(imageId = "photo-camp")
+        val sites = FakeCampsiteRepository(initial = listOf(withPhoto, other),
+            initialCalendars = mapOf(camp.id to calendar, other.id to calendar))
+        val images = FakeImageRepository(initial = listOf(Image("photo-camp", "owner")))
+        val control = WinnerBookingController(lottery.id, lotteries(multiple = true), sites, reservations(), images) { start }
+        assertEquals("fake://images/photo-camp.jpg", control.state.value.photoUrl(withPhoto))
+        assertNull(control.state.value.photoUrl(other))
+    }
 
     @Test fun `single campsite skips selection but foreign campsite cannot be chosen`() {
         val control = WinnerBookingController(lottery.id, lotteries(), camps(), reservations()) { start }

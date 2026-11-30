@@ -6,7 +6,8 @@
  *
  * Claude Opus 5.5 (Anthropic), used through Claude Code, helped Sashreek
  * Addanki add onMarkRead for the inbox's Mark as read action (#83), on
- * November 28, 2026. Sashreek Addanki reviewed it.
+ * November 28, 2026, and split the notices into unread and read, on
+ * November 30, 2026. Sashreek Addanki reviewed it.
  */
 package com.lambda.campsite.controller
 
@@ -51,6 +52,10 @@ data class NotificationUiState(
     val selected: Notification? get() = notifications.firstOrNull { it.id == selectedId }
     /** Count for a non-color-only unread summary. */
     val unreadCount: Int get() = notifications.count { !it.read }
+    /** Notices not opened yet, newest first. The inbox lists them on top. */
+    val unread: List<Notification> get() = notifications.filter { !it.read }
+    /** Notices already opened, newest first, listed under the unread ones. */
+    val read: List<Notification> get() = notifications.filter { it.read }
 }
 
 /**
